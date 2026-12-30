@@ -23,6 +23,49 @@ export class RenderBudget {
   }
 }
 
+/** On dense screens the lens and the metal finishes are fill limited. Leave
+ * the first frames after a resize out of the measurement. Only step down
+ * during motion: a change reallocates all the targets in the lens. */
+export class MotionResolution {
+  private frames = -8
+  private elapsed = 0
+  private last = -1
+  private peak = 0
+  private previousPeak = 0
+
+  reset() {
+    this.frames = -8
+    this.last = -1
+    this.elapsed = 0
+    this.peak = this.previousPeak = 0
+  }
+
+  sample(seconds: number, dpr: number, now?: CSSNumberish | null) {
+    if (dpr <= 1.5) return
+    // Match the browser's frame timestamps even if a callback ran late.
+    // Keep the movement itself on the unmodified simulation clock.
+    if (typeof now === 'number') {
+      if (this.last >= 0) seconds = (now - this.last) / 1000
+      this.last = now
+    }
+    if (!(seconds > 0 && seconds < .25)) { this.reset(); return }
+    if (++this.frames <= 0) return
+    this.peak = Math.max(this.peak, seconds)
+    this.elapsed += Math.min(seconds, 1 / 30)
+    if (this.frames < 30) return
+    const mean = this.elapsed / this.frames
+    // One missed refresh in every 30 still averages 58 fps. Look for a
+    // miss in both windows. Above 60 fps only react to longer stalls.
+    const recurring = Math.min(this.peak, this.previousPeak)
+    this.previousPeak = this.peak
+    this.peak = this.elapsed = this.frames = 0
+    if (mean < 1 / 58 && recurring <= (mean > 1 / 60 ? .02 : .03)) return
+    // Cost scales with pixel area. Leave a little room for compositing.
+    this.reset()
+    return Math.max(1.5, Math.floor(8 * dpr / Math.sqrt(64 * Math.max(mean, 1 / 60))) / 8)
+  }
+}
+
 /** The same upper bound for the mechanism, camera and withdrawal of the
  * teaching stop. A hidden tab discards its first interval on return. */
 export const frameSeconds = (dt: number) => Math.min(dt, .2)

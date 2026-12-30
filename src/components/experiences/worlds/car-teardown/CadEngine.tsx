@@ -1,6 +1,7 @@
-import { useContext, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { startTransition, useContext, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { AnimationScope, useFrame } from './animation'
 import { guardHiddenGroup } from './visibility'
+import { useOwnedResource } from './resource-lifetime'
 import { primeMaterials } from './prime-materials'
 import * as T from 'three'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
@@ -19,6 +20,7 @@ import { carryForce, REACH } from './force'
 import type { TransmissionState } from './transmission-model'
 import { engineGroupOf, useMeshPartInspection, type PartInspection } from './mesh-parts'
 const cylinders = [1, 2, 3, 4] as const
+const firstCylinder = [1] as const
 const firstX = I.cylinder1X - I.engineCenterX
 const rearPair = [-0.017]
 const bothPairs = [-0.017, 0.017]
@@ -75,7 +77,8 @@ export function camGeometry(cylinder: CylinderNumber, valve: ValveType) {
 }
 function Cam({ side, angleRef, section }: { side: -1 | 1; angleRef: RefObject<number>; section: boolean }) {
 	const group = useRef<T.Group>(null)
-	const lobes = useMemo(() => cylinders.map((c) => camGeometry(c, side < 0 ? 'intake' : 'exhaust')), [side])
+	const visible = section ? firstCylinder : cylinders
+	const lobes = useMemo(() => visible.map((c) => camGeometry(c, side < 0 ? 'intake' : 'exhaust')), [side, visible])
 	useEffect(() => () => lobes.forEach((g) => g.dispose()), [lobes])
 	useFrame(() => {
 		if (group.current) group.current.rotation.x = (angleRef.current * Math.PI) / 360
@@ -103,15 +106,13 @@ function Cam({ side, angleRef, section }: { side: -1 | 1; angleRef: RefObject<nu
 					</mesh>
 				</group>
 			)}
-			{cylinders
-				.filter((c) => !section || c === 1)
-				.flatMap((c) =>
-					(section ? rearPair : bothPairs).map((dx) => (
-						<mesh key={`${c}/${dx}`} position={[cylinderX(c) - ENGINE_CENTER_X + dx, 0, 0]} geometry={lobes[c - 1]}>
-							<meshStandardMaterial {...steel} />
-						</mesh>
-					)),
-				)}
+			{visible.flatMap((c) =>
+				(section ? rearPair : bothPairs).map((dx) => (
+					<mesh key={`${c}/${dx}`} position={[cylinderX(c) - ENGINE_CENTER_X + dx, 0, 0]} geometry={lobes[c - 1]}>
+						<meshStandardMaterial {...steel} />
+					</mesh>
+				)),
+			)}
 		</group>
 	)
 }
@@ -150,13 +151,8 @@ function ValveSpring({
 		})
 		return new T.TubeGeometry(new T.CatmullRomCurve3(pts), 120, 0.001, 6, false)
 	}, [])
-	useEffect(
-		() => () => {
-			geometry.dispose()
-			material.dispose()
-		},
-		[geometry, material],
-	)
+	useOwnedResource(geometry)
+	useOwnedResource(material)
 	useFrame(() => {
 		const lift = valveLift(cycleAngle(angleRef.current, cylinder), side < 0 ? 'intake' : 'exhaust')
 		if (material.userData.height) material.userData.height.value = 0.025 - lift
@@ -236,6 +232,7 @@ export function CadEngine({
 	stateRef,
 	cutaway = 'single',
 	enclosed = false,
+	layersPhase,
 	rpm,
 	mode,
 	explode = 0,
@@ -251,6 +248,7 @@ export function CadEngine({
 	stateRef?: RefObject<TransmissionState>
 	cutaway?: 'single' | 'bank'
 	enclosed?: boolean
+	layersPhase?: RefObject<number>
 	rpm: number
 	mode: Mode
 	explode?: number
@@ -259,7 +257,10 @@ export function CadEngine({
 	const active = useContext(AnimationScope)
 	const section = mode === 'section'
 	const single = section && cutaway === 'single'
-	const oneBore = single || mode === 'bay'
+	const [ready, setReady] = useState(false)
+	const preview = ready && !!layersPhase && enclosed
+	const narrow = single || preview
+	const oneBore = narrow || mode === 'bay'
 	const travel = mode === 'assembly' ? explode : 0
 	const offsets = useMemo(() => displayLanes(travel), [travel])
 	const { scene, disposeDetails, planes } = useMemo(() => {
@@ -290,14 +291,18 @@ export function CadEngine({
 		frame.current = group
 		setRoot(group)
 	}, [])
-	// Prime the real casting, gas and spark programs during the bay shot.
-	// Wait for the first pose and the studio passes, then prepare the
-	// section before the main draw (1) can synchronize on each material.
+	// The tour goes straight from the exploded car into the cylinder. Once
+	// the layers settle, build the hidden cut and compile its real materials
+	// before the camera flies in. The closed car still pays none of this cost.
+	const requested = useRef(false)
 	const prepared = useRef(false)
 	useFrame(({ gl, camera, scene: stage }) => {
-		if (mode !== 'bay' || prepared.current || !frame.current) return
-		prepared.current = true
-		primeMaterials(gl, camera, stage, frame.current)
+		if (layersPhase?.current === 1 && !requested.current) {
+			requested.current = true
+			startTransition(() => setReady(true))
+		}
+		if (prepared.current || !frame.current || (mode !== 'bay' && !preview)) return
+		prepared.current = primeMaterials(gl, camera, stage, frame.current)
 	}, 0.9)
 	useEffect(
 		() => () => {
@@ -361,22 +366,27 @@ export function CadEngine({
 	return (
 		<group ref={bindRoot} name="cad-engine" position={[I.engineCenterX, S.engine.crankY, 0]} {...handlers}>
 			<primitive object={scene} />
-			{!enclosed && ([-1, 1] as const).map((side) => (
-				<group key={side} position={offsets[side < 0 ? 'intake-camshaft' : 'exhaust-camshaft']}>
-					<Cam side={side} section={single} angleRef={angleRef} />
+			{(!enclosed || preview) && (
+				<group visible={!enclosed} onUpdate={guardHiddenGroup}>
+					<AnimationScope.Provider value={active && !enclosed}>
+						{([-1, 1] as const).map((side) => (
+							<group key={side} position={offsets[side < 0 ? 'intake-camshaft' : 'exhaust-camshaft']}>
+								<Cam side={side} section={narrow} angleRef={angleRef} />
+							</group>
+						))}
+						<group position={offsets['valve-springs']}>
+							{(narrow ? firstCylinder : cylinders).flatMap((c) =>
+								([-1, 1] as const).flatMap((side) =>
+									(narrow ? rearPair : bothPairs).map((dx) => (
+										<ValveSpring key={`${c}/${side}/${dx}`} cylinder={c} side={side} dx={dx} angleRef={angleRef} />
+									)),
+								),
+							)}
+						</group>
+						{narrow && <CrankPinFace angleRef={angleRef} />}
+					</AnimationScope.Provider>
 				</group>
-			))}
-			<group position={offsets['valve-springs']}>
-				{!enclosed && cylinders
-					.filter((c) => !single || c === 1)
-					.flatMap((c) =>
-						([-1, 1] as const).flatMap((side) =>
-							(single ? rearPair : bothPairs).map((dx) => (
-								<ValveSpring key={`${c}/${side}/${dx}`} cylinder={c} side={side} dx={dx} angleRef={angleRef} />
-							)),
-						),
-					)}
-			</group>
+			)}
 			{!section && (
 				<>
 					<CombustionDress bay={mode === 'bay'} offsets={offsets} />
@@ -387,8 +397,7 @@ export function CadEngine({
 					/>
 				</>
 			)}
-			{single && <CrankPinFace angleRef={angleRef} />}
-			{mode !== 'assembly' && (
+			{(mode !== 'assembly' || preview) && (
 				<AnimationScope.Provider value={active && section}>
 					<group
 						visible={section}
@@ -397,18 +406,16 @@ export function CadEngine({
 						rotation-y={oneBore ? Math.PI / 2 : 0}
 					>
 						<CombustionCasting single={oneBore} />
-						{!fuelCut && cylinders
-							.filter((c) => !oneBore || c === 1)
-							.map((c) => (
-								<group key={c} position-x={oneBore ? 0 : cylinderX(c) - ENGINE_CENTER_X}>
-									<Combustion
-										{...{ angleRef, unwrappedAngleRef, pausedRef, rpm }}
-										single={oneBore}
-										flash={single ? flash : undefined}
-										cylinder={c}
-									/>
-								</group>
-							))}
+						{!fuelCut && (oneBore ? firstCylinder : cylinders).map((c) => (
+							<group key={c} position-x={oneBore ? 0 : cylinderX(c) - ENGINE_CENTER_X}>
+								<Combustion
+									{...{ angleRef, unwrappedAngleRef, pausedRef, rpm }}
+									single={oneBore}
+									flash={single ? flash : undefined}
+									cylinder={c}
+								/>
+							</group>
+						))}
 					</group>
 				</AnimationScope.Provider>
 			)}

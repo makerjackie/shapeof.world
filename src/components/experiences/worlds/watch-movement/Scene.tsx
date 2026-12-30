@@ -15,7 +15,7 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { trialLens, type Trial } from './challenge'
 import { STOP, type Press } from './repair'
 import { makeStudio } from './finish'
-import { frameSeconds, RenderBudget } from './renderBudget'
+import { frameSeconds, MotionResolution, RenderBudget } from './renderBudget'
 import { MARKS, TALL_MARKS, type Mark, type PieceId } from './content'
 import { BALANCE, FORK, handSeconds, LINE, smallSeconds, wheel, type Point, type WatchState } from './model'
 import { useShareCapture, type ShareCapture } from '~/components/experiences/useShareableState'
@@ -137,6 +137,9 @@ function Lamps({ stage, sun, reduced }: { stage: Stage; sun: T.DirectionalLight;
     sun.shadow.intensity = stage === 'apart' ? .12 : 1
   }, [stage, sun])
   useFrame(({ scene, camera, controls }, delta) => {
+    // N8AO renders the transparent parts again for its masks. Only the
+    // first (complete) scene of this frame should update the lamp's map.
+    sun.shadow.needsUpdate = true
     const target = (controls as unknown as { target?: T.Vector3 } | null)?.target
     if (!target) return
     const way = kit.way.copy(camera.position).sub(target).normalize(), now = Math.atan2(way.x, way.z), last = bearing.current ?? now
@@ -153,19 +156,27 @@ function Lamps({ stage, sun, reduced }: { stage: Stage; sun: T.DirectionalLight;
   return null
 }
 
-function Clock({ onTick, onSlow, animated, reduced, pose, movement, trial }: {
-  animated: boolean; reduced: boolean; pose: string; movement: WatchState; trial: Trial | null
-  onTick: (dt: number) => void; onSlow?: () => void
+function Clock({ onTick, onSlow, onDensity, animated, reduced, pose, movement, trial }: {
+  animated: boolean; reduced: boolean; pose: string; movement: RefObject<WatchState>; trial: Trial | null
+  onTick: (dt: number) => void; onSlow?: () => void; onDensity?: (dpr: number) => void
 }) {
   const skip = useRef(true), budget = useMemo(() => new RenderBudget(), [])
+  const density = useMemo(() => new MotionResolution(), [])
   const invalidate = useThree(s => s.invalidate), tail = useRef(0)
   const orbit = useThree(s => s.controls) as ComponentRef<typeof OrbitControls> | null
   // Allow a flight and its moving hardware to settle. A shell update alone
   // (such as hiding the controls) must not restart a stopped movement.
-  useLayoutEffect(() => {
+  const wake = useCallback(() => {
     tail.current = reduced ? .08 : 1.9
     invalidate()
-  }, [pose, movement, trial, animated, invalidate, reduced])
+  }, [invalidate, reduced])
+  useLayoutEffect(wake, [pose, trial, animated, wake])
+  // Distinguish a scrub from the last tick before pausing. Restoring the
+  // full canvas can be the first React commit to see that tick.
+  const drawn = useRef(movement.current)
+  useLayoutEffect(() => {
+    if (drawn.current !== movement.current) wake()
+  })
   useEffect(() => {
     if (!orbit) return
     // OrbitControls also moves the camera directly, including by keyboard.
@@ -180,16 +191,31 @@ function Clock({ onTick, onSlow, animated, reduced, pose, movement, trial }: {
     document.addEventListener('visibilitychange', reset)
     return () => { off(); document.removeEventListener('visibilitychange', reset) }
   }, [budget, invalidate])
-  useFrame((_, delta) => {
+  useFrame(({ viewport }, delta) => {
     if (document.hidden || isWorldPaused()) return
-    if (skip.current) { skip.current = false; invalidate(); return }
+    if (skip.current) { skip.current = false; density.reset(); invalidate(); return }
     if (animated || tail.current > 0) {
       tail.current -= Math.min(delta, .1)
+      if (onDensity) {
+        const limit = density.sample(delta, viewport.dpr, document.timeline?.currentTime)
+        if (limit !== undefined) onDensity(limit)
+      }
       invalidate()
-    } else skip.current = true
+    } else {
+      // Restoring the canvas size invalidates one last full-detail frame.
+      onDensity?.(2)
+      skip.current = true
+    }
     // Preserve real cadence on a slow GPU, without replaying an idle tab.
-    if (onSlow && budget.over(delta)) onSlow()
+    if (onSlow && budget.over(delta)) {
+      if (onDensity && viewport.dpr > 1.5) {
+        onDensity(1.5)
+        budget.reset()
+        density.reset()
+      } else onSlow()
+    }
     onTick(frameSeconds(delta))
+    drawn.current = movement.current
   }, -2)
   return null
 }
@@ -514,6 +540,7 @@ export function Scene({ state, view, bearing, stage, animated, open, quiet, focu
   const light = useMemo(() => {
     const l = new T.DirectionalLight('#fff2e0', 1.5), side = modest ? 1024 : 2048
     l.shadow.mapSize.set(side, side); l.shadow.radius = 5; l.shadow.bias = -.0004
+    l.shadow.autoUpdate = false
     return l
   }, [modest])
   useEffect(() => () => light.dispose(), [light])
@@ -522,24 +549,42 @@ export function Scene({ state, view, bearing, stage, animated, open, quiet, focu
   const touch = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches, [])
   const simple = touch || modest
   const [sharp, setSharp] = useState(2), [glow, setGlow] = useState<T.Texture | null>(null)
+  const [motionDpr, setMotionDpr] = useState(2)
   useEffect(() => { const t = backdrop(); setGlow(t); return () => t.dispose() }, [])
-  // At 1× a second hand or a coil can be narrower than a pixel on a
-  // small screen. The performance monitor may still ease the floor to 1.
-  const ceiling = lean ? 1 : Math.min(sharp, modest ? 1.55 : 2)
+  // Fine already measures supersampling on low-density displays. Only
+  // budget native pixels here, and keep the thin hands and coils resolved.
+  const dense = !simple && typeof window !== 'undefined' && window.devicePixelRatio >= 1.5
+  const ceiling = dense ? (lean ? 1.5 : 2) : lean ? 1 : Math.min(sharp, modest ? 1.55 : 2)
   const [dpr, watching] = useFine([touch ? 1.35 : 1, ceiling], .5, true)
+  const adaptive = dense && !lean && !reduced && dpr > 1.5 && !('__film' in globalThis)
   const composer = useRef<Composer>(null), capture = useRef<ShareCapture>(null)
+  const setup = useCallback((fx: Composer | null) => {
+    composer.current = fx
+    if (!fx || simple || lean) return
+    // Scene → AO → lens and colour on screen. Only the scene rasterizes
+    // edges. Its resolved depth stays intact until both readers are done.
+    const { inputBuffer, outputBuffer, passes } = fx
+    const depth = inputBuffer.depthTexture
+    if (passes.length !== 3 || !passes[2].renderToScreen || !depth) return
+    outputBuffer.samples = 0
+    outputBuffer.depthBuffer = false
+    outputBuffer.depthTexture = null
+    passes[0].needsDepthBlit = false
+    passes[1].setDepthTexture(depth)
+    passes[2].setDepthTexture(depth)
+  }, [simple, lean])
   // New children make the composer register another EffectPass on each
   // shared effect. Keep the passes for the lifetime of the quality setting.
   // Changing shots only updates focus uniforms in Lens.
   const effects = useMemo(() => (
-    <EffectComposer key={lean ? 'lean' : 'full'} ref={composer} multisampling={simple || lean ? 0 : 4}>
+    <EffectComposer key={lean ? 'lean' : 'full'} ref={setup} multisampling={simple || lean ? 0 : 4}>
       {lean ? <></> : <N8AO aoRadius={1.1} distanceFalloff={.6} intensity={3.2} color="#05060a" halfRes quality={simple ? 'performance' : 'medium'} />}
       {simple || lean ? <></> : <Lens view={view} />}
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       <Vignette offset={.28} darkness={.26} />
       {simple && !lean ? <SMAA /> : <></>}
     </EffectComposer>
-  ), [lean, simple, view])
+  ), [lean, simple, view, setup])
   useShareCapture(useCallback(() => capture.current?.() ?? null, []))
   const { board, tall, margins, measure } = useLabels()
   const pose = [stage, back, reset, open, picked, hover, focus?.step, focus?.exit, focus?.landing,
@@ -547,9 +592,9 @@ export function Scene({ state, view, bearing, stage, animated, open, quiet, focu
   const hide = quiet || (stage === 'apart' && open < .55)
   const marks = useMemo(() => hide ? [] : pins ?? marksFor(stage, focus, tall), [hide, stage, focus, tall, pins])
   return (<>
-    <Canvas frameloop="demand" shadows={{ type: T.PCFShadowMap }} dpr={dpr} camera={{ fov: 26, near: 1, far: 900 }} gl={{ antialias: false, powerPreference: 'high-performance' }}>
+    <Canvas frameloop="demand" shadows={{ type: T.PCFShadowMap }} dpr={adaptive ? Math.min(dpr, motionDpr) : dpr} camera={{ fov: 26, near: 1, far: 900 }} gl={{ antialias: false, powerPreference: 'high-performance' }}>
       {watching}
-      <PerformanceMonitor flipflops={2} onDecline={() => setSharp(d => Math.max(1, d - .35))} />
+      {!dense && <PerformanceMonitor flipflops={2} onDecline={() => setSharp(d => Math.max(1, d - .35))} />}
       {glow ? <primitive attach="background" object={glow} /> : <color attach="background" args={['#424e60']} />}
       <primitive object={light} castShadow={!lean} />
       <Table stage={stage} />
@@ -562,7 +607,8 @@ export function Scene({ state, view, bearing, stage, animated, open, quiet, focu
         {!loaded && <FirstFrame ready={ready} />}
         <ProjectLabels board={board} watch={watch} parts={parts} view={view} />
       </Suspense>
-      <Clock pose={pose} movement={state.current} trial={trial} animated={animated} reduced={reduced} onTick={onTick} onSlow={lean ? undefined : () => setLean(true)} />
+      <Clock pose={pose} movement={state} trial={trial} animated={animated} reduced={reduced} onTick={onTick}
+        onDensity={adaptive && loaded ? setMotionDpr : undefined} onSlow={lean ? undefined : () => setLean(true)} />
       <Lamps stage={stage} sun={light} reduced={reduced} />
       {effects}
     </Canvas>

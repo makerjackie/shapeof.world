@@ -135,6 +135,15 @@ const CLOTHS: Record<Cloth, string> = {
     normal = bumped(normal, (smoothstep(0., .8, loops) * .22 + fuzz * .12) * near1);`,
 }
 
+// The studio has one shadow-casting lamp. Its direct light and its
+// reflection use exactly the same filtered visibility at this fragment.
+const LIGHTS = `
+#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+  DirectionalLightShadow lamp = directionalLightShadows[0];
+  float lit = getShadow(directionalShadowMap[0], lamp.shadowMapSize, lamp.shadowIntensity, lamp.shadowBias, lamp.shadowRadius, vDirectionalShadowCoord[0]);
+#endif
+${T.ShaderChunk.lights_fragment_begin.replace(/getShadow\( directionalShadowMap\[ i \],[^)]+\)/, 'lit')}`
+
 function finish(name: string, look: Look, part?: string): T.Material {
   const metal = look.metal ?? 1, tone: Tone = { fade: { value: 0 }, dim: { value: 0 }, glow: { value: 0 } }
   const material = new T.MeshPhysicalMaterial({ color: look.color, metalness: metal, roughness: look.rough, name })
@@ -208,6 +217,7 @@ vec3 fanDir = normalize(vAxisX * across.x + vAxisY * across.y + vAxisZ * axial +
 float mark = scratches(groove) * uScratch;
 ${grain === 'none' ? '' : 'normal = normalize(normal + vAxisX * tilt.x + vAxisY * tilt.y + fanDir * mark * .11);'}
 diffuseColor.rgb *= shade * (1. + mark * .3);`)
+      .replace('#include <lights_fragment_begin>', LIGHTS)
       .replace('#include <lights_fragment_maps>', T.ShaderChunk.lights_fragment_maps
         .replace('radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', look.gem
           ? `radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);
@@ -238,9 +248,6 @@ diffuseColor.rgb *= shade * (1. + mark * .3);`)
 `))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-  // Whatever hides the lamp also hides it from the mirror finish.
-  DirectionalLightShadow lamp = directionalLightShadows[0];
-  float lit = getShadow(directionalShadowMap[0], lamp.shadowMapSize, lamp.shadowIntensity, lamp.shadowBias, lamp.shadowRadius, vDirectionalShadowCoord[0]);
   reflectedLight.indirectSpecular *= mix(1., mix(.42, 1., lit), uShade);
   ${cloth ? 'reflectedLight.indirectDiffuse *= mix(.55, 1., lit);' : ''}
 #endif

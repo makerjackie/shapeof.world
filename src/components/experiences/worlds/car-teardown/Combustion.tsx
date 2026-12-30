@@ -2,7 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, type RefObject
 import * as T from 'three'
 import { isWorldPaused } from '~/lib/world-playback'
 import { AnimationScope, useFrame } from './animation'
-import { GAS_ROOF, chamberFrame } from './combustion-model'
+import { GAS_ROOF, GAS_NOISE, chamberFrame, gasNoiseRG } from './combustion-model'
 import { plugCeramic, plugMetal } from './combustion-ignition'
 import { mergeOwned } from './repeated-geometry'
 import { VEHICLE_SPEC, type CylinderNumber } from './vehicle-spec'
@@ -10,16 +10,9 @@ import { VEHICLE_SPEC, type CylinderNumber } from './vehicle-spec'
 const radius = VEHICLE_SPEC.engine.bore / 2
 const skipPick = () => {}
 
-// A tiny repeatable noise tile supplies the volume's turbulence. All motion
-// is a function of crank phase, including the noise advection during a scrub.
+const { size, sliceX, sliceY } = GAS_NOISE
 function turbulence() {
-	const pixels = new Uint8Array(128 * 128)
-	let seed = 38731
-	for (let i = 0; i < pixels.length; i++) {
-		seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-		pixels[i] = seed >>> 24
-	}
-	const map = new T.DataTexture(pixels, 128, 128, T.RedFormat)
+	const map = new T.DataTexture(gasNoiseRG(), size, size, T.RGFormat)
 	map.minFilter = map.magFilter = T.LinearFilter
 	map.wrapS = map.wrapT = T.RepeatWrapping
 	map.needsUpdate = true
@@ -51,9 +44,10 @@ const gasFragment = `
 		vec3 a=floor(p);
 		vec3 b=fract(p);
 		b=b*b*(3.0-2.0*b);
-		vec2 delta=vec2(37.0,17.0);
+		vec2 delta=vec2(${sliceX}.0,${sliceY}.0);
 		vec2 uv=a.xy+b.xy+delta*a.z+0.5;
-		return mix(texture2D(grain,uv/128.0).r,texture2D(grain,(uv+delta)/128.0).r,b.z);
+		vec2 slices=texture2D(grain,uv/${size}.0).rg;
+		return mix(slices.r,slices.g,b.z);
 	}
 
 	void main() {
@@ -88,21 +82,29 @@ const gasFragment = `
 			float bulk=noise3(q*4.3+drift*3.2);
 			float eddies=noise3(q*13.0+drift*4.6+bulk*1.8);
 			float plume=smoothstep(.16,.84,mix(bulk,eddies,.41));
-			float turbulence=(plume-.5)*(.34+.17*gas.z);
-			vec3 fromSpark=p+vec3(0,.073,0);
-			float radial=length(fromSpark*vec3(1.0,.76,1.0));
-			float front=radial+min(.95,radial*3.0)*turbulence-gas.w;
-			float sheet=1.0-smoothstep(.003,.078,abs(front));
-			float burned=1.0-smoothstep(-.12,.03,front);
-			float ion=ignition.x*exp(-9.0*length(fromSpark));
 			float jet=valveOpen*smoothstep(.0,.65,plume)*(1.0-smoothstep(.02,.9,strata));
-			float core=pow(plume,2.4);
-			vec3 hot=mix(vec3(.56,.018,.002),vec3(2.7,.56,.032),plume)+core*vec3(2.2,.97,.15);
-			hot*=1.-.33*smoothstep(.5,1.,strata);
-			hot+=vec3(6.,2.45,.62)*sheet;
-			vec3 color=mix(base*(.4+plume+jet),hot,gas.z*max(burned,sheet));
-			color+=vec3(2.0,5.0,19.0)*ion;
-			float extinction=.15+.56*plume+.16*compressed+.55*jet+2.1*gas.z*burned+3.1*sheet*gas.z+7.0*ion;
+			vec3 color=base*(.4+plume+jet);
+			float extinction=.15+.56*plume+.16*compressed+.55*jet;
+			vec3 fromSpark=p+vec3(0,.073,0);
+			// Heat and discharge are independent and uniform across the bore.
+			if(gas.z>0.) {
+				float turbulence=(plume-.5)*(.34+.17*gas.z);
+				float radial=length(fromSpark*vec3(1.0,.76,1.0));
+				float front=radial+min(.95,radial*3.0)*turbulence-gas.w;
+				float sheet=1.0-smoothstep(.003,.078,abs(front));
+				float burned=1.0-smoothstep(-.12,.03,front);
+				float core=pow(plume,2.4);
+				vec3 hot=mix(vec3(.56,.018,.002),vec3(2.7,.56,.032),plume)+core*vec3(2.2,.97,.15);
+				hot*=1.-.33*smoothstep(.5,1.,strata);
+				hot+=vec3(6.,2.45,.62)*sheet;
+				color=mix(color,hot,gas.z*max(burned,sheet));
+				extinction+=2.1*gas.z*burned+3.1*sheet*gas.z;
+			}
+			if(ignition.x>0.) {
+				float ion=ignition.x*exp(-9.0*length(fromSpark));
+				color+=vec3(2.0,5.0,19.0)*ion;
+				extinction+=7.0*ion;
+			}
 			// Feather the colour under the two bevels at the head seat.
 			float shoulder=max(0.,abs(p.x)-.887)*.74;
 			float seal=smoothstep(shoulder-.003,shoulder+.005,-p.y);
@@ -167,6 +169,7 @@ function portGeometry(intake: boolean) {
 }
 
 function PortFlow({ intake, frame }: { intake: boolean; frame: RefObject<ReturnType<typeof chamberFrame>> }) {
+	const mesh = useRef<T.Mesh>(null)
 	const geometry = useMemo(() => portGeometry(intake), [intake])
 	const uniforms = useMemo(
 		() => ({
@@ -178,10 +181,12 @@ function PortFlow({ intake, frame }: { intake: boolean; frame: RefObject<ReturnT
 	useEffect(() => () => geometry.dispose(), [geometry])
 	useFrame(() => {
 		const current = frame.current
-		uniforms.flow.value.set(Math.sqrt(intake ? current.intake : current.exhaust), current.phase / 49, GAS_ROOF - current.height)
+		const lift = intake ? current.intake : current.exhaust
+		if (mesh.current) mesh.current.visible = lift > 0
+		if (lift > 0) uniforms.flow.value.set(Math.sqrt(lift), current.phase / 49, GAS_ROOF - current.height)
 	})
 	return (
-		<mesh geometry={geometry} raycast={skipPick} renderOrder={3}>
+		<mesh ref={mesh} geometry={geometry} raycast={skipPick} renderOrder={3}>
 			<shaderMaterial
 				uniforms={uniforms}
 				vertexShader={flowVertex}
@@ -220,6 +225,8 @@ const insulator = { color: '#ece4d5', roughness: 0.27, metalness: 0.035 }
 const copper = { color: '#c6864b', roughness: 0.38, metalness: 0.78 }
 
 function SparkPlug({ pulse }: { pulse: { value: T.Vector2 } }) {
+	const flare = useRef<T.Mesh>(null)
+	useFrame(() => { if (flare.current) flare.current.visible = pulse.value.x > 0 })
 	const metal = useMemo(plugMetal, [])
 	const ceramic = useMemo(plugCeramic, [])
 	const uniforms = useMemo(() => ({ ignition: pulse }), [pulse])
@@ -242,7 +249,7 @@ function SparkPlug({ pulse }: { pulse: { value: T.Vector2 } }) {
 				<cylinderGeometry args={[0.0074, 0.0074, 0.0015, 32]} />
 				<meshStandardMaterial {...copper} />
 			</mesh>
-			<mesh position={[0, -0.00347, 0.0055]} raycast={skipPick} renderOrder={4}>
+			<mesh ref={flare} position={[0, -0.00347, 0.0055]} raycast={skipPick} renderOrder={4}>
 				<planeGeometry args={[0.025, 0.025]} />
 				<shaderMaterial
 					uniforms={uniforms}

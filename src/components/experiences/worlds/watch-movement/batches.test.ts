@@ -21,6 +21,16 @@ function mechanism() {
 }
 
 describe('watch finishes shared across moving parts', () => {
+  it('shares a single filtered lamp shadow between direct light and reflections', () => {
+    const steel = makeFinish('steelPolish')
+    const shader = { ...T.ShaderLib.physical, uniforms: {} } as T.WebGLProgramParametersWithUniforms
+    steel.onBeforeCompile(shader, {} as T.WebGLRenderer)
+    const source = shader.fragmentShader
+    expect(source.match(/getShadow\(\s*directionalShadowMap/g)).toHaveLength(1)
+    expect(source).toMatch(/directLight\.color \*= .*\? lit :/)
+    expect(source).toMatch(/reflectedLight\.indirectSpecular \*= .*lit/)
+    steel.dispose()
+  })
   it('retains separate pick targets, pivots and highlights, leaving the escapement on its own shader', async () => {
     await MeshoptSimplifier.ready
     const { display, batch, pivots } = mechanism()

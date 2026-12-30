@@ -1,5 +1,5 @@
 import { useOwnedGroup, useOwnedResource } from './resource-lifetime'
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import * as T from 'three'
 import { mergeOwned } from './repeated-geometry'
 import { CYLINDERS, cylinderX, ENGINE_CENTER_X } from './engine-geometry'
@@ -521,14 +521,9 @@ export function CombustionCasting({ single }: { single: boolean }) {
 	}, [single])
 	const edge = useMemo(() => new T.TorusGeometry(0.046, 0.00067, 6, 60, Math.PI).rotateX(-Math.PI / 2).translate(0, DECK, 0), [])
 	useOwnedResource(liner)
-	useEffect(
-		() => () => {
-			finish.dispose()
-			hone.dispose()
-			edge.dispose()
-		},
-		[finish, hone, edge],
-	)
+	useOwnedResource(finish)
+	useOwnedResource(hone)
+	useOwnedResource(edge)
 	return (
 		<group name={single ? 'transverse-section' : 'longitudinal-section'}>
 			{single ? <SingleCasting finish={finish} /> : <BankCasting finish={finish} />}
