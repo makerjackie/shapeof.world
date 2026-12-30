@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-30-turbofan-engine',
+    date: '2026-12-30',
+    title: '喷气客机，主要靠风扇推着飞？',
+    titleEn: 'Does a fan really do most of the pushing on a jet?',
+    body: '拨动三米多宽的风扇，跟着一把细尘钻进发动机。看看多少空气绕过了火焰，再让两股风各吹起一块布。',
+    bodyEn: 'Spin a fan over three metres across and follow the dust inside a jet engine. See how much air goes around the flame, then watch the two streams lift a pair of cloth strips.',
+    worldIds: ['turbofan-engine'],
+  },
+  {
     id: '2026-12-30-watch-smoother',
     date: '2026-12-30',
     title: '机械表走得更顺了',
