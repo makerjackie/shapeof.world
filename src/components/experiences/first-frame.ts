@@ -130,10 +130,10 @@ export function watchFirstFrame(stage: HTMLElement, show: (phase: 'fade' | 'done
       free += Math.min(100, now - then); then = now
       if (free > FRAME_TIMEOUT) return finish()
     }
-    const root = stage.querySelector('.scoped-world-stage')?.shadowRoot ?? stage
+    const host = stage.querySelector('.scoped-world-stage'), root = host?.shadowRoot ?? stage
     const next = mainCanvas(root)
-    // A world with a page of its own adds its canvas a moment later.
-    if (!next && root !== stage && app) return again()
+    // On a busy phone the canvas may come a moment after the world. Those with a page of their own always bring one.
+    if (!next && app && (host || free < 300)) return again()
     if (!next) return finish()
     if (canvas !== next) {
       if (failed(stage) || root !== stage && failed(root)) return finish()

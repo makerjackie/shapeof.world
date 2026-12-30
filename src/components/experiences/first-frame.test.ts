@@ -148,6 +148,20 @@ describe('the poster after the renderer mounts', () => {
       vi.advanceTimersByTime(400)
       expect(show).not.toHaveBeenCalled()
     })
+    it('waits for a canvas that comes after the world, and not long for a world without one', () => {
+      canvas.remove()
+      dispose = watchFirstFrame(stage, show)
+      vi.advanceTimersByTime(200)
+      expect(show).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(300)
+      expect(show.mock.calls).toEqual([['done']])
+      dispose()
+      show.mockReset()
+      stage.appendChild(document.createElement('div')).className = 'scoped-world-stage'
+      dispose = watchFirstFrame(stage, show)
+      vi.advanceTimersByTime(2000)
+      expect(show).not.toHaveBeenCalled()
+    })
     it('gives a page that is free to draw four seconds, and a busy one more', () => {
       dispose = watchFirstFrame(stage, show)
       vi.advanceTimersByTime(FRAME_TIMEOUT + 200)
