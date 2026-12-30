@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { TROUGH } from './model'
 
-const section = `
+export const section = `
 float settled(float x) {
   float d = abs(x) / ${TROUGH.toFixed(4)};
   float t = 1.0 / (1.0 + 0.2316419*d);
@@ -265,6 +265,31 @@ void main(){
     vec3 d=s-follow;
     vec3 lamp=follow+vec3(.589,1.02,1.443);
     light+=inspection*(lampLight(ns,lamp-s,2.64)+vec3(.183,.207,.24)*(.43+.56*n.y));
+    if((kind==5||kind==17)&&s.x< -9.38){
+      // Damp, broken faces catch a narrow reflection of the work strip.
+      vec3 eye=mat3(machineFrame)*V;
+      vec3 bulb=s.x< -19.?vec3(-21.12,1.572,-.781):lamp;
+      vec3 halfV=normalize(eye+normalize(bulb-s));
+      // Sample three perpendicular planes in the rock's own coordinates.
+      // A thin flake can face any way as it comes off the belt.
+      #ifdef USE_INSTANCING
+        vec3 q=vLocal*.29;
+      #else
+        vec3 q=vLocal*(kind==17?.377:2.414);
+      #endif
+      vec4 xy=texture2D(grain,q.xy),yz=texture2D(grain,q.yz),zx=texture2D(grain,q.zx);
+      vec3 grainN=vec3(xy.b+zx.a,xy.a+yz.b,yz.a+zx.b)-1.;
+      float gloss=sat(dot(normalize(ns+.518*grainN),halfV));
+      float noise=xy.g+yz.g+zx.g-1.5;
+      float wet=smoothstep(-.19,.147,noise+.17*fine);
+      if(kind==5){
+        base=mix(base,vColor.rgb*(.952+.83*noise+.621*(xy.r+yz.r+zx.r-1.5)),.637)*(.986-.179*wet);
+        ao*=.427+.642*sqrt(vColor.a);
+        spec*=.62;
+      }
+      if(kind==17)base*=.962-.119*wet+.29*noise;
+      spec+=vec3(.913,.809,.661)*(.018*pow(gloss,12.)+.317*pow(gloss,58.))*(.216+wet);
+    }
     if(kind!=17)light*=1.-inspection*.659*exp(-dot2((d.xy+vec2(0.,.137))/.227))*(1.-smoothstep(.01,.28,d.z));
     float beads=fract((s.x+seconds*3.25)*3.);
     if(s.x< -10.1&&s.x> -20.44 && s.y>.422&&s.y<.483&&kind!=5&&kind!=17)
@@ -488,13 +513,6 @@ void main(){
     ao*=.5+.64*smoothstep(2.24,5.4,p.y-roadHeight);
   } else if(kind==14){
     base*=.84+.763*bump(uv*vec2(6.,.5))+.21*grainy;
-  } else if(kind==15){
-    vec2 tufts=vec2(pos.x+.39*pos.z,pos.y+.31*pos.z);
-    float coat=bump(vec2(tufts.x+tufts.y*.34,tufts.y)*vec2(13.,3.31));
-    float flick=rand((tufts+cloud*.011)*vec2(2.92,.834));
-    base*=.949+.24*coat+.384*flick+.123*grainy;
-    n=bent(n,m.ba-.5,.32);
-    gloss=.002;
   } else {
     base*=.937+.24*cloud+.231*grainy;
     gloss=kind==1?.42:.031;
@@ -523,13 +541,7 @@ void main(){
       return;
     }
   }
-  if(kind==15){
-    float ground=smoothstep(2.212,2.39,p.y-roadHeight+(p.z+.994)*.234);
-    lit=vec3(.296,.312,.346)*(.781+.362*n.y)+vec3(1.427,.969,.677)*ndl*(.184+.816*direct);
-    lit+=vec3(.247,.137,.082)*(1.-n.y);
-    lit+=vec3(1.,.77,.482)*reflected*max(0.,dot(n,sun))*.88;
-    ao=(.117+.908*ao)*(.43+.57*ground);
-  }else if(kind==10&&p.y>roadHeight+1.94){
+  if(kind==10&&p.y>roadHeight+1.94){
     vec2 footprint=q+vec2(.134,.959);
     float sleeping=dot2(footprint*vec2(2.923,3.317));
     float flattened=dot2((footprint+vec2(.05,-.063))*vec2(3.46,4.14));
@@ -579,10 +591,14 @@ vec3 pebbles(vec2 p,vec3 brown,float density,float wet){
   for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++) {
     vec2 off=vec2(float(i),float(j));
     vec3 h=hash(g+off);
+    if(h.z<=1.03-density) continue;
     vec2 z=f-off-.19-.62*h.xy;
     z.x+=z.y*(h.x-.5)*.73;
     z.y*=1.+.89*h.y;
     float r=.034+.451*h.z*h.z;
+    // The warp below is at least .787. Beyond sqrt(3.5) radii even the
+    // outermost shadow (d = 1.47) cannot reach this sample.
+    if(dot(z,z)>3.5*r*r) continue;
     float d=length(z)/r*(.93+.086*sin((z.x+z.y)*12.+h.x*10.)+.057*cos((z.x-z.y)*16.+h.y*10.));
     float vis=smoothstep(1.03-density,1.12-density,h.z);
     c*=1.-vis*.35*(1.-smoothstep(.71,1.47,d));

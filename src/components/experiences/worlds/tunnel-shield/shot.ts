@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { TURN } from './cut'
 import type { Journey } from './journey'
-import { clodAt, mix, part, shoe } from './drive'
+import { clodAt, mix, part, shoe, leaveAwning, reachBowl } from './drive'
 import { passed, TABLE_X } from './model'
 
 export type Screen = (where: T.Vector3) => T.Vector2
@@ -188,7 +188,7 @@ export class Director {
     )
     cat.above = 0.614
     cat.roof = 1
-    if (t <= 15.926) {
+    if (t <= leaveAwning) {
       const wide = pose(
         vec(TABLE_X - 0.462, this.road - 2.918, 0),
         Math.max(6.516, 5.16 / aspect),
@@ -199,12 +199,12 @@ export class Director {
         tall ? 0.593 : 0.474,
       )
       wide.above = 0.334
-      const ascend = part(t, 13.446, 14.962)
+      const ascend = part(t, 13.446, 14.712)
       const s = blend(wide, cat, ascend)
       s.center.y += 1.184 * Math.sin(ascend * Math.PI)
       return s
     }
-    const down = part(t, 15.926, 17.421)
+    const down = part(t, leaveAwning, reachBowl)
     const s = blend(cat, this.pull(0, 0), down)
     s.height += 4 * down * (1 - down) * 0.826
     return s

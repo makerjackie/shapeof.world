@@ -1,3 +1,5 @@
+import * as T from 'three'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   PI,
   cos,
@@ -14,7 +16,7 @@ import {
   pipe,
   sheet,
   bolt,
-  ellipsoid,
+  mesh,
   steel,
   paint,
   cement,
@@ -32,6 +34,55 @@ import {
 } from './solids.mjs'
 import { shield } from '../../src/components/experiences/worlds/tunnel-shield/model.ts'
 import { bounds, centerAngle } from '../../src/components/experiences/worlds/tunnel-shield/drive.ts'
+
+// The wet load is continuous below the exposed crust. Break that crust
+// into scales and splinters of clay, with coarser pieces buried at random.
+function muck() {
+  const ridge = (x, z) =>
+    0.052 * sin(8 * x + z * 6) * cos(12 * z - 2 * x) + 0.038 * cos(x * 17 - 6 * z) + 0.034 * sin(34 * z + 21 * x)
+  const top = (x, z) => -0.818 - 0.106 * x * x - 0.192 * z * z - 0.157 * z + ridge(x, z)
+  const load = new T.PlaneGeometry(1, 1, 84, 41)
+  const p = load.getAttribute('position')
+  const colors = []
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i) * 2,
+      v = p.getY(i) * 2
+    const edge = Math.abs(u) === 1 || Math.abs(v) === 1
+    const x = 1.609 * u + (edge ? 0 : random(-0.011, 0.011))
+    const z = -0.709 * v + (edge ? 0 : random(-0.011, 0.011))
+    const y = edge ? -1.317 : top(x, z) + random(-0.042, 0.035)
+    p.setXYZ(i, x, y, z)
+    colors.push(tint(dirt(0x77533e), random(0.75, 1.16) + 0.71 * ridge(x, z)))
+  }
+  load.computeVertexNormals()
+  mesh(colors, load)
+  const spall = mergeVertices(new T.IcosahedronGeometry(1, 0).deleteAttribute('uv').deleteAttribute('normal'))
+  const clump = mergeVertices(new T.IcosahedronGeometry(1, 1).deleteAttribute('uv').deleteAttribute('normal'))
+  for (let i = 0; i < 767; i++) {
+    const r = 0.0093 + 0.147 * random() ** 3.71
+    const x = random(-1, 1) * (1.581 - r * 1.481),
+      z = random(-1, 1) * (0.697 - 1.27 * r)
+    const y = top(x, z) + 0.026 - 0.156 * r
+    const piece = (r < 0.086 ? spall : clump).clone()
+    const pos = piece.attributes.position
+    const a = random(-0.62, 0.76),
+      b = random(0.18, 1.16)
+    for (let k = 0; k < pos.count; k++) {
+      const u = pos.getX(k),
+        v = pos.getY(k),
+        w = pos.getZ(k)
+      const h = random(0.643, 1.239) + 0.122 * sin(w * 11 - v * 7 + a * 4)
+      pos.setXYZ(k, (u * h + a * v * 0.46) * 1.15, Math.min(0.72, v * h) * b + 0.19 * w * a, w * h * 0.819 + 0.18 * u)
+    }
+    piece.scale(r * random(0.843, 1.319), r, r)
+    piece.computeVertexNormals()
+    const mineral = random()
+    const color = mineral < 0.063 ? 0x8f7a65 : mineral < 0.34 ? 0x5a4233 : 0x81563d
+    frame([x, y, z], [random(-0.58, 0.59), random(-PI, PI), random(-0.64, 0.63)], () => {
+      mesh(tint(dirt(color), random(0.697, 1.187)), piece)
+    })
+  }
+}
 
 // A narrow gauge muck skip under the discharge end of the trailing conveyor.
 function wagon() {
@@ -75,13 +126,7 @@ function wagon() {
   }
   box(iron, [0, -1.53, 0], [3.33, 0.114, 1.47], 0.014)
   box(dirt(0x543c2a), [0, -1.416, 0], [3.196, 0.278, 1.37], 0.058)
-  for (let i = 0; i < 686; i++) {
-    const x = random(-1.479, 1.479),
-      z = random(-0.58, 0.58),
-      r = random(0.064, 0.197)
-    const y = -1.241 + (0.416 - 0.102 * x * x - 0.27 * z * z) * random(0.026, 0.89)
-    ellipsoid(tint(dirt(0x885437), random(0.53, 1.2)), [x, y, z], [r * 1.153, r, r], 6, 4)
-  }
+  muck()
   // The near post is outside the cut.
   const far = -1.058
   rod(iron, [1.185, -2.25, far], [1.185, 1.68, far], 0.082, 8)

@@ -2575,5 +2575,34 @@
     "evidence": "modeled",
     "accent": "#ffc05d",
     "posterPosition": "62% 50%"
+  },
+  {
+    "id": "tunnel-shield",
+    "index": "89",
+    "poster": "/assets/posters/tunnel-shield.webp",
+    "posterMobile": "/assets/posters/mobile/tunnel-shield.webp",
+    "posterDesktop": "/assets/posters/desktop/tunnel-shield.webp",
+    "title": "在城市底下挖一条路",
+    "posterTitle": "在城市底下挖一条路",
+    "posterHook": "早点摊下，六米多高的刀盘正在转。",
+    "question": "地铁从楼底下挖过去，楼怎么不塌？",
+    "topicLabel": "盾构隧道",
+    "translations": {
+      "en": {
+        "title": "Tunnelling beneath the city",
+        "posterTitle": "Tunnelling beneath the city",
+        "posterHook": "Under a breakfast stall, a steel wheel over six metres across turns slowly.",
+        "question": "How do you dig a subway without the street sinking?",
+        "topicLabel": "Shield tunnelling"
+      }
+    },
+    "primaryCategoryId": "computing-engineering",
+    "renderer": "tunnel-shield",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 100,
+    "evidence": "modeled",
+    "accent": "#ffb04a",
+    "posterPosition": "68% 56%"
   }
 ]

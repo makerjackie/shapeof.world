@@ -123,6 +123,7 @@ export class Plant {
   private train = new T.Group()
   hero = new T.Group()
   private packed: T.InstancedMesh
+  private stream: T.InstancedMesh
   private plug = new T.Group()
   private material: T.Material
   private jacks: T.InstancedMesh
@@ -181,9 +182,13 @@ export class Plant {
       instance(chips, i)
     }
     this.hero.add(load, chips)
-    this.packed = new T.InstancedMesh(clodGeometry([124, 74, 48, 223]), m, 1544)
-    this.packed.frustumCulled = false
-    this.train.add(this.hero, this.packed)
+    this.packed = new T.InstancedMesh(clodGeometry([124, 74, 48, 223]), m, 1092)
+    this.stream = new T.InstancedMesh(irregular(716, [118, 78, 53, 236], 5, 0), m, 1201)
+    for (const mesh of [this.packed, this.stream]) {
+      mesh.frustumCulled = false
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    }
+    this.train.add(this.hero, this.packed, this.stream)
     // The near half of the soil has been cut back with the casing. Between
     // the rotating flights the plug occupies the whole visible cross-section.
     const core = earthMat(
@@ -292,13 +297,18 @@ export class Plant {
     this.u.follow.value.copy(this.hero.position)
     // Read the clod through the opened half of the case. Leave the crown of
     // each blade visible so one can see the continuous load between flights.
-    for (let i = 0; i < this.packed.count; i++) {
+    this.packed.visible = t < beltStart + 1.917
+    this.stream.visible = t > outlet - 2.336
+    const first = this.packed.visible ? 0 : this.packed.count
+    const last = this.packed.count + (this.stream.visible ? this.stream.count : 0)
+    for (let i = first; i < last; i++) {
       const [a, b, c, d, e, f] = this.seed[i % this.seed.length]
-      let r = 0.051 + 0.071 * d
+      let r = 0.051 + 0.071 * d,
+        spin = 0
       if (i < 477) {
         const depth = (a + (t * 1.742 + f * 0.368) / 5.172) % 1
         pose.position.set(-1.537 + 0.985 * b, 2.546 - depth * 5.18, 0.038 + 0.059 * c)
-      } else if (i < 1092) {
+      } else if (i < this.packed.count) {
         const w = (i - 477) / 615
         const u = (1 + w + phase / (circle * shield.flights)) % 1
         const side = (e - 0.5) * 0.541
@@ -314,27 +324,38 @@ export class Plant {
         // A steady stream; each piece traverses the two drops, not a
         // scrolling pattern which starts over just before the end pulley.
         const span = land - outlet
-        const u = outlet + ((((i - 1092) / 452) * span + t) % span)
+        const u = outlet + ((((i - this.packed.count) / this.stream.count) * span + t) % span)
         const other = clodAt(u)
-        const falling = u > beltEnd || u < beltStart
+        const drop = part(u, beltEnd, land)
+        const settle = part(u, outlet, beltStart)
+        const spread = 0.068 + 0.192 * (1 - settle) + drop * 0.728
+        // Mud lies on the upper belt at 0.4675 m. Small fines fill gaps
+        // beneath the clumps and fling farther once they clear the drum.
+        const crumbs = i % 5 === 1
+        r = crumbs ? 0.006 + 0.023 * e : 0.013 + 0.099 * d ** 2.11
+        const loose = crumbs ? 1.31 : 1
+        const z = other.z - 0.174 + (f - 0.5) * 0.476
+        const resting = 0.474 + r * (0.446 + 0.467 * c) + 0.044 * e
+        const bed = settle * (1 - drop)
         pose.position.set(
-          other.x + (b - 0.5) * (falling ? 0.273 : 0.07),
-          other.y + (e - 0.71) * 0.17,
-          other.z - 0.171 + (f - 0.5) * 0.444,
+          other.x + (b - 0.5) * spread * loose,
+          other.y + (resting - 0.632) * bed + drop * (d - 0.53) * 0.296 + (1 - settle) * (e - 0.67) * 0.177,
+          z + drop * (a - 0.5) * 0.327 * loose,
         )
-        if (falling) {
-          const fromDrum = part(u, beltEnd, land)
-          pose.position.x += fromDrum * (a - 0.5) * 0.718
-          pose.position.y += fromDrum * (d - 0.5) * 0.293
-          pose.position.z += fromDrum * (e - 0.5) * 0.326
-        }
-        r *= 0.948 + 0.063 * c
+        // Accumulated rotation is continuous at both transfers.
+        spin = (Math.min(u, beltStart) - beltStart + Math.max(0, u - beltEnd)) * (3.74 + 11.13 * a)
       }
       const dist = pose.position.distanceToSquared(this.hero.position)
       r *= 0.37 + 0.63 * part(dist, 0.003, 0.074)
-      pose.rotation.set(6 * b, 6 * c, 3 * d)
-      pose.scale.set(r * 1.26, r * 0.94, r)
-      instance(this.packed, i)
+      if (i < this.packed.count) {
+        pose.rotation.set(6 * b, 6 * c, 3 * d)
+        pose.scale.set(r * 1.26, r * 0.94, r)
+        instance(this.packed, i)
+      } else {
+        pose.rotation.set(0.675 * (b - 0.5) + spin, 6 * c + spin * 0.692, 1.475 * (a - 0.5) + spin * 0.47)
+        pose.scale.set(r * (1.011 + 0.891 * e), r * (0.376 + 0.655 * c), r * (0.627 + 0.565 * a))
+        instance(this.stream, i - this.packed.count)
+      }
     }
   }
   update(

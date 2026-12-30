@@ -7,7 +7,10 @@ export const cutterRate = (shield.cutterRpm * circle) / 60
 export const slope = Math.hypot(...screwFrom.map((x, i) => x - screwTo[i]))
 export const travelTime = 11.4
 export const pushTime = 4.8
-export const finaleTime = 18.8
+// Leave a full beat for the cat to yawn, settle and look up before returning to the bowl.
+export const leaveAwning = 17.106
+export const reachBowl = leaveAwning + 1.495
+export const finaleTime = 19.98
 export const ease = (n: number) => {
   const u = clamp(n, 0, 1)
   return u * u * (3 - 2 * u)

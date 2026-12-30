@@ -1,131 +1,65 @@
 import * as T from 'three'
 import { randomSequence, type MeshSource } from './load'
 import { finish, type Uniforms } from './finish'
-import { lamps, rubble, TURN, clodGeometry } from './cut'
-import { circle, part } from './drive'
+import { lamps, rubble, TURN } from './cut'
+import { part } from './drive'
+import { fracture, type Seam } from './fracture'
 
-// Fracture the diaphragm into a shared Voronoi partition. Neighbouring blocks
-// meet exactly before the crack propagates. Every vertex rides its own slab.
-function facets() {
-  const rng = randomSequence(761)
-  const points: number[] = [],
-    centers: number[] = [],
-    normals: number[] = [],
-    phases: number[] = []
-  const seeds = Array.from({ length: 169 }, (_, i) => {
-    const a = 2.39996 * i + 0.101 * (rng() - 0.5),
-      r = 3.53 * Math.sqrt((i + rng() * 0.861) / 169)
-    return new T.Vector2(Math.cos(a) * r + 0.23 * (rng() - 0.5), Math.sin(a) * r + 0.26 * (rng() - 0.5))
-  })
-  const limit = Array.from(
-    { length: 104 },
-    (_, i) => new T.Vector2(Math.cos((i * circle) / 104) * 3.346, Math.sin((i * circle) / 104) * 3.346),
-  )
-  for (const c of seeds) {
-    let poly = limit.slice()
-    for (const b of seeds) {
-      if (c === b || c.distanceToSquared(b) > 3.4) continue
-      const n = b.clone().sub(c)
-      const middle = b.clone().lerp(c, 0.5).dot(n)
-      const next: T.Vector2[] = []
-      poly.forEach((p, i) => {
-        const q = poly[(i + 1) % poly.length]
-        const u = n.dot(p) - middle,
-          v = n.dot(q) - middle
-        if (u <= 0) next.push(p)
-        if (u > 0 !== v > 0) next.push(p.clone().lerp(q, u / (u - v)))
-      })
-      poly = next
-    }
-    if (poly.length < 3) continue
-    const center = poly.reduce((a, p) => a.add(p), new T.Vector2()).divideScalar(poly.length)
-    const dist = center.distanceTo(new T.Vector2(0.28, -0.4))
-    const release = 0.839 + 0.487 * dist + 0.487 * rng() + center.x * 0.119
-    const wobble = rng(),
-      shade = rng()
-    const add = (p: T.Vector2, x: number, a: number, b: number, d: number) => {
-      points.push(x, p.x, p.y)
-      centers.push(0.668, center.x, center.y)
-      normals.push(a, b, d)
-      phases.push(release, wobble, shade)
-    }
-    poly.forEach((p, i) => {
-      const q = poly[(i + 1) % poly.length]
-      const outward = q.clone().sub(p).normalize()
-      add(center, 0.84 + 0.042 * wobble, 1, 0, 0)
-      add(p, 0.831, 1, 0, 0)
-      add(q, 0.831, 1, 0, 0)
-      add(center, 0.522, -1, 0, 0)
-      add(q, 0.522, -1, 0, 0)
-      add(p, 0.522, -1, 0, 0)
-      for (const [r, x] of [
-        [p, 0.831],
-        [q, 0.831],
-        [q, 0.522],
-        [p, 0.831],
-        [p, 0.522],
-        [q, 0.522],
-      ] as const)
-        add(r, x, 0, outward.y, -outward.x)
-    })
-  }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
-  geo.setAttribute('center', new T.Float32BufferAttribute(centers, 3))
-  geo.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
-  geo.setAttribute('phase', new T.Float32BufferAttribute(phases, 3))
-  return geo
-}
-
-function diaphragm(time: T.IUniform, shared: Uniforms) {
+function diaphragm(geometry: T.BufferGeometry, time: T.IUniform, shared: Uniforms) {
   return new T.Mesh(
-    facets(),
+    geometry,
     new T.ShaderMaterial({
       uniforms: { time, grain: shared.grain },
       side: T.DoubleSide,
       vertexShader: `
       uniform float time;
-      attribute vec3 center,phase;
-      varying vec3 uvw,n;
-      varying vec2 grainUV;
+      attribute vec4 center,phase;
+      attribute float incline;
+      varying vec3 uvw,rock;
+      varying float altitude;
       varying float noise,age,open;
       mat2 rotation(float r){return mat2(cos(r),sin(r),-sin(r),cos(r));}
       void main(){
         age=max(0.,time-phase.x);
         noise=phase.z;
-        open=smoothstep(.022+phase.x*.213,phase.x,time);
-        float shrink=1.-open*.044-.254*smoothstep(.019,.367,age);
-        float v=phase.y+.31;
-        float floorY=-3.776+.238*phase.z;
-        float impact=(v+sqrt(v*v+19.62*(center.y-floorY)))/9.81;
-        float bounce=max(0.,age-impact);
-        float travel=min(age,impact)+.125*(1.-exp(-5.1*bounce));
-        float spin=travel+.032*sin(bounce*18.)*exp(-4.83*bounce);
-        vec3 p=position-center;
-        n=normal;
+        open=smoothstep(.022+phase.x*.265,phase.x,time);
+        float shrink=1.-open*.009-.187*smoothstep(.014,.46,age);
+        float fall=min(age,phase.w);
+        float bounce=clamp(age-phase.w,0.,center.w);
+        // Move forwards during free fall, skid to a halt on the second
+        // touch. Turn over the front face and settle flat onto the cradle.
+        float travel=fall+.44*bounce*(1.-.5*bounce/center.w);
+        float spin=fall/phase.w;
+        float tilt=(phase.y<.29?-1.5708:phase.y>.76?-7.854:4.71239)*spin;
+        tilt+=.93*bounce*(1.-bounce/center.w);
+        vec3 p=position-center.xyz;
         p.yz*=shrink;
-        p.xy*=rotation(spin*(phase.y-.27)*6.1);
-        p.yz*=rotation(spin*(phase.z-.39)*5.74);
-        n.xy*=rotation(spin*(phase.y-.27)*6.1);
-        n.yz*=rotation(spin*(phase.z-.39)*5.74);
-        p+=center;
-        p.x+=travel*(.506+1.751*phase.y)+open*.145*phase.z;
-        p.y+=min(age,impact)*(v-4.905*min(age,impact))+.192*abs(sin(17.*bounce))*exp(-5.762*bounce);
-        p.z+=(phase.z-.41)*travel*1.46;
+        p.yz=rotation(spin*(noise-.49)*11.74)*p.yz;
+        p.xy=rotation(tilt)*p.xy;
+        p.xz=rotation(travel*(phase.y-.43)*3.67)*p.xz;
+        p.yz=rotation(incline*smoothstep(.51,1.,spin))*p.yz;
+        rock=p;
+        p+=center.xyz;
+        p.x+=travel*(.494+1.84*phase.y)+open*.113*noise;
+        p.y+=fall*(.3+phase.y-4.905*fall)+4.905*bounce*(center.w-bounce);
+        p.z+=(noise-.5)*travel*1.46;
+        altitude=p.y;
         uvw=position;
-        // The fracture edges have depth. Give each side a length coordinate
-        // along its edge so that the front texture cannot smear across it.
-        grainUV=abs(normal.x)>.5?position.yz:
-          vec2(dot(position.yz,vec2(-normal.z,normal.y)),position.x);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
       fragmentShader: `
       uniform sampler2D grain;
       uniform float time;
-      varying vec3 uvw,n;
-      varying vec2 grainUV;
+      varying vec3 uvw,rock;
+      varying float altitude;
       varying float noise,age,open;
       void main(){
+        vec3 flatNormal=normalize(cross(dFdx(rock),dFdy(rock)));
+        vec3 n=normalize(mix(vec3(1.,0.,0.),flatNormal,smoothstep(.37,1.,open)));
+        // Select the projection in the original stone frame, before spin.
+        vec3 f=abs(cross(dFdx(uvw),dFdy(uvw)));
+        vec2 grainUV=uvw.yz;
+        if(f.x<max(f.y,f.z))grainUV=f.y>f.z?uvw.xz:uvw.yx;
         vec4 a=texture2D(grain,grainUV*.39);
         vec4 b=texture2D(grain,grainUV*.084);
         vec4 grit=texture2D(grain,grainUV*.783+a.ba*.017);
@@ -154,30 +88,170 @@ function diaphragm(time: T.IUniform, shared: Uniforms) {
         float lightBehind=opening*(1.-smoothstep(.006,.034,trace*r))*smoothstep(.453,1.084,time-r*.093);
         c+=vec3(1.39,.91,.446)*(lightBehind+.361*opening*open);
         c+=vec3(1.,.663,.281)*wake*.147*exp(-.764*r*r);
-        c*=.54+.46*smoothstep(-3.86,-2.869,uvw.y);
+        c*=.39+.61*smoothstep(-3.71,-2.231,altitude);
+        c*=1.-.381*open*(1.-smoothstep(-.18,.08,rock.y))*(1.-smoothstep(-2.75,-1.85,altitude));
         gl_FragColor=vec4(c,1.);
       }`,
     }),
   )
 }
 
+// The grit and suspended fines start on the same fractures as the big
+// pieces. Only a single clock uniform changes, even when dragging backwards.
+function debris(seams: Seam[], time: T.IUniform, grain: T.IUniform, dust: boolean) {
+  const rnd = randomSequence(dust ? 751 : 2117)
+  const count = dust ? 291 : 3184
+  const source = dust ? new T.PlaneGeometry(1, 1) : new T.OctahedronGeometry(1)
+  const geo = new T.InstancedBufferGeometry()
+  geo.index = source.index
+  for (const attr of ['position', 'normal']) geo.setAttribute(attr, source.attributes[attr])
+  geo.instanceCount = count
+  const origins = new Float32Array(count * 3)
+  const seeds = new Uint8Array(count * 4)
+  for (let i = 0; i < count; i++) {
+    const p = seams[Math.floor(rnd() * seams.length)]
+    const ground = dust && i < 79
+    const y = ground ? -3.474 + rnd() * 0.297 : p.y
+    const birth = p.start + (ground ? Math.sqrt((p.y + 3.6) / 4.905) : rnd() * 0.341 - 0.196)
+    origins.set([y, p.z, birth], 3 * i)
+    for (let k = 0; k < 4; k++) seeds[i * 4 + k] = rnd() * 256
+  }
+  geo.setAttribute('origin', new T.InstancedBufferAttribute(origins, 3))
+  geo.setAttribute('seed', new T.InstancedBufferAttribute(seeds, 4, true))
+  const mat = new T.ShaderMaterial({
+    transparent: dust,
+    depthWrite: !dust,
+    defines: dust ? { POWDER: 1 } : {},
+    uniforms: { time, grain },
+    vertexShader: `
+      uniform float time;
+      attribute vec3 origin;
+      attribute vec4 seed;
+      varying vec4 color;
+      varying vec2 plane,offset;
+      mat2 go(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+      void main() {
+        float t=time-origin.z;
+        if(t<0.||t>1.923){gl_Position=vec4(2.,2.,0.,1.);return;}
+        vec3 center=vec3(.849,origin.xy);
+        float light=1.-smoothstep(1.,3.91,length(origin.xy));
+        #ifdef POWDER
+          float k=t*(1.-.242*t);
+          center+=vec3(.443+seed.w*1.225,.97*seed.z-.305,1.314*seed.x-.65)*k;
+          center.y+=origin.x< -3.39?.3*t:-.324*t*t;
+          float spread=(.184+seed.y*seed.y*1.459)*(.571+1.46*k);
+          vec4 p=modelViewMatrix*vec4(center,1.);
+          p.xy+=position.xy*spread;
+          gl_Position=projectionMatrix*p;
+          plane=position.xy;
+          offset=seed.xz+vec2(.025,-.086)*t;
+          float alpha=smoothstep(0.,.123,t)*(1.-smoothstep(.106,1.54+seed.y*.369,t));
+          vec3 tint=mix(vec3(.48,.376,.274),vec3(1.,.788,.536),.15+.43*light+.46*seed.w);
+          color=vec4(tint,alpha*(.143+.204*seed.z));
+        #else
+          float r=.0057+.062*pow(seed.z,4.);
+          float v=seed.x*2.36-.28;
+          float hit=(v+sqrt(v*v+19.62*(center.y+3.94)))/9.81;
+          float hop=min(.244,hit*.23);
+          float fall=min(t,hit);
+          float bounce=clamp(t-hit,0.,hop);
+          float travel=fall+bounce*.181;
+          center.x+=travel*(.47+3.18*seed.w);
+          center.y+=fall*(v-4.905*fall)+4.905*bounce*(hop-bounce);
+          center.z+=(seed.y-.5)*travel*2.08;
+          vec3 local=position*vec3(1.697,.789,.345+seed.w*.5);
+          vec3 n=normal;
+          mat2 a=go(6.283*seed.x+travel*(7.+10.*seed.y));
+          mat2 b=go(5.913*seed.w-9.*travel);
+          local.xy=a*local.xy;
+          local.yz=b*local.yz;
+          n.xy=a*n.xy;
+          n.yz=b*n.yz;
+          float reflectance=.153+.65*max(0.,dot(n,vec3(.318,.912,.259)))+.29*light;
+          vec3 base=mix(vec3(.35,.259,.18),vec3(1.,.825,.604),seed.w);
+          color=vec4(base*reflectance,1.);
+          float scale=smoothstep(.0,.043,t)*(1.-smoothstep(1.653,1.923,t));
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(center+local*r*scale,1.);
+        #endif
+      }`,
+    fragmentShader: `
+      uniform sampler2D grain;
+      varying vec2 plane,offset;
+      varying vec4 color;
+      void main(){
+        gl_FragColor=color;
+        #ifdef POWDER
+          float large=texture2D(grain,offset+plane*.217).g;
+          float fine=texture2D(grain,offset.yx+plane*.69).g;
+          float rho=length(plane)+(fine-.5)*.133;
+          gl_FragColor.a*=smoothstep(.135,.806,.816*large+.421*fine)*(1.-smoothstep(.08,.461,rho));
+        #endif
+      }`,
+  })
+  const particles = new T.Mesh(geo, mat)
+  particles.frustumCulled = false
+  return particles
+}
+
+// Soft contact beneath the pieces caught on the sloping steel supports.
+function contact(landings: number[], timing: number[], time: T.IUniform) {
+  const g = new T.InstancedBufferGeometry()
+  const plane = new T.PlaneGeometry(1, 1)
+  g.index = plane.index
+  g.setAttribute('position', plane.attributes.position)
+  g.setAttribute('landing', new T.InstancedBufferAttribute(new Float32Array(landings), 4))
+  g.setAttribute('timing', new T.InstancedBufferAttribute(new Float32Array(timing), 3))
+  g.instanceCount = landings.length / 4
+  const m = new T.ShaderMaterial({
+    uniforms: { time },
+    side: T.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+     attribute vec4 landing;
+     attribute vec3 timing;
+     uniform float time;
+     varying vec2 plane;
+     varying float opacity,edge;
+     void main(){
+       plane=position.xy;
+       float hop=clamp(time-timing.x,0.,timing.y);
+       opacity=.86*smoothstep(-.127,.0,time-timing.x)*(1.-7.2*hop*(timing.y-hop));
+       vec3 p=landing.xyz+vec3(plane.x,-sin(landing.w)*plane.y,cos(landing.w)*plane.y)*timing.z*1.47;
+       edge=abs(p.z)-1.23;
+       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+     }`,
+    fragmentShader: `
+     varying vec2 plane;
+     varying float opacity,edge;
+     void main(){
+       float mask=1.-smoothstep(.21,.249,abs(edge));
+       gl_FragColor=vec4(.038,.018,.012,mask*opacity*(1.-smoothstep(.122,.49,length(plane))));
+     }`,
+  })
+  m.forceSinglePass = true
+  const mesh = new T.Mesh(g, m)
+  mesh.frustumCulled = false
+  mesh.renderOrder = -1
+  return mesh
+}
+
 export class Shaft {
   group = new T.Group()
   private wall: T.Mesh
   private clock = { value: 0 }
-  private splinters: T.InstancedMesh
+  private splinters: T.Mesh
   private base: T.InstancedMesh
   private dust = new T.Group()
-  private seed: number[][]
   constructor(mesh: MeshSource, u: Uniforms) {
     const m = finish(u, 'PIT')
-    this.wall = diaphragm(this.clock, u)
+    const { geometry, seams, landings, timing } = fracture()
+    this.group.add(contact(landings, timing, this.clock))
+    this.wall = diaphragm(geometry, this.clock, u)
     this.base = rubble(m)
     this.group.rotation.y = TURN
-    this.splinters = new T.InstancedMesh(clodGeometry([146, 93, 53, 228]), m, 680)
-    this.splinters.frustumCulled = false
-    const rnd = randomSequence(6778)
-    this.seed = Array.from({ length: 680 }, () => Array.from({ length: 6 }, rnd))
+    this.splinters = debris(seams, this.clock, u.grain, false)
+    this.dust.add(debris(seams, this.clock, u.grain, true))
     const ray = new T.ShaderMaterial({
       transparent: true,
       blending: T.AdditiveBlending,
@@ -220,27 +294,7 @@ export class Shaft {
     this.clock.value = t
     this.base.position.y = -1.956 * (1 - part(t, 1.31, 3.58))
     this.wall.visible = t < 5.56
-    this.splinters.visible = t > 0.62 && t < 4.43
-    this.dust.visible = t > 0.55 && t < 4.75
-    if (!this.splinters.visible) return
-    const p = new T.Object3D()
-    for (let i = 0; i < this.seed.length; i++) {
-      const [a, b, c, d, e, f] = this.seed[i],
-        theta = circle * b,
-        r = Math.sqrt(c) * 3.186
-      const age = t - 0.723 - a * 1.235 - 0.228 * r
-      const k = Math.max(0, age)
-      const size = (0.017 + e * e * 0.079) * part(age, 0, 0.071) * (1 - part(age, 1.37, 1.83))
-      p.position.set(
-        0.804 + k * (0.58 + f * 3.16),
-        Math.cos(theta) * r + k * d - 4.905 * k * k,
-        Math.sin(theta) * r + (f - 0.5) * 2 * k,
-      )
-      p.scale.set(size * 1.428, size, size * 0.784)
-      p.rotation.set(7 * e + age * 3, 5 * d + age * e * 14, 3 * f + age * 4)
-      p.updateMatrix()
-      this.splinters.setMatrixAt(i, p.matrix)
-    }
-    this.splinters.instanceMatrix.needsUpdate = true
+    this.splinters.visible = t > 0.62 && t < 5.39
+    this.dust.visible = t > 0.55 && t < 5.56
   }
 }

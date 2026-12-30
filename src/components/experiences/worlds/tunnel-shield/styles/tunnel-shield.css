@@ -88,12 +88,20 @@
   left: 50%;
   transform: translateX(-50%);
   color: #fff5e9;
-  text-shadow: 0 1px 7px #130802;
+  text-shadow: 0 1px 3px #130802, 0 0 9px #130802;
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 14px;
   white-space: nowrap;
+  pointer-events: none;
+}
+.wk:has(.ts-stage[data-phase='roof']) .ts-gesture::before {
+  content: '';
+  position: absolute;
+  inset: -23px -42px;
+  z-index: -1;
+  background: radial-gradient(ellipse, #1a0f08b0 13%, #1d0d086b 45%, transparent 72%);
   pointer-events: none;
 }
 .ts-gesture svg {
@@ -110,6 +118,31 @@
 }
 .experience-page[data-overlays-hidden='true'] .ts-stage::after {
   display: none;
+}
+@container (min-width: 901px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
+  .wk:has(.ts-stage) .wk-title h1 {
+    font-size: clamp(50px, 5.35cqw, 106px);
+  }
+  .wk:has(.ts-stage) .wk-title h2 {
+    font-size: clamp(30px, 2.91cqw, 48px);
+  }
+  .wk:has(.ts-stage) .wk-title:not(.is-opening) {
+    max-width: min(26cqw, 368px);
+  }
+  .wk:has(.ts-stage) .wk-title > p {
+    font-size: 17px;
+    line-height: 1.58;
+  }
+  .ts-result {
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .ts-result strong {
+    font-size: 19px;
+  }
+  .wk .ts-gesture {
+    font-size: 15px;
+  }
 }
 @container (max-aspect-ratio:9/10) {
   .wk:has(.ts-stage[data-step])::before {
@@ -269,6 +302,8 @@
   }
   .wk:has(.ts-stage[data-step='bite']:not([data-detail]))::before,
   .wk:has(.ts-stage[data-step='balance'])::before {
-    background: linear-gradient(175deg, #140d08a6, #22120970 17%, transparent 28%);
+    background:
+      radial-gradient(ellipse 92% 19% at 29% 15%, #100b089e, #1a0f0b80 49%, transparent 100%),
+      linear-gradient(177deg, #140d085c, #160f0cba 12%, #190f095d 23%, transparent 31%);
   }
 }

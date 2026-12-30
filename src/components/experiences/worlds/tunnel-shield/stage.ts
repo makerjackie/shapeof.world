@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { clamp, balance, shield, PRESSURE_SWING, MAGNIFICATION, screwFrom, screwTo, TABLE_X } from './model'
-import { breakthroughAngle, part, clodAt, travelTime, finaleTime } from './drive'
+import { breakthroughAngle, part, clodAt, travelTime, finaleTime, reachBowl } from './drive'
 import { section, steam, TURN } from './cut'
 import { finish, type Uniforms } from './finish'
 import { geometry, grainMap, repeat, type MeshSource } from './load'
@@ -14,9 +14,10 @@ import { Lining, liningMeshes } from './lining'
 import { Shaft } from './shaft'
 import { Metro, railMeshes } from './metro'
 import { Foley } from './sound'
-import { coat } from './coat'
+import { Tabby } from './coat'
+import { prepare } from './prepare'
 
-const town = ['houses', 'road', 'tree', 'table', 'bowl', 'breakfast', 'cat', 'head', 'eyes']
+const town = ['houses', 'road', 'tree', 'table', 'bowl', 'breakfast', 'sleeping']
 type Contact = {
   id: number
   start: T.Vector2
@@ -39,9 +40,7 @@ export class Stage {
   private scene = new T.Scene()
   private city = new T.Group()
   private close = new T.Group()
-  private head = new T.Group()
-  private lids = new T.Group()
-  private tufts: T.Mesh[] = []
+  private cat?: Tabby
   private facade = new T.Group()
   private dough!: T.Mesh
   private morning = new Morning()
@@ -88,6 +87,8 @@ export class Stage {
   private played = 0
   private audio: Foley
   private tick = 0
+  private preload = 0
+  private handleState = ''
   private last = 0
   private t = 0
   private flight = 0
@@ -117,6 +118,9 @@ export class Stage {
     this.audio = new Foley()
     this.motion = new Journey(state, calm, this.audio.play)
     gl.domElement.className = 'ts-canvas'
+    // All our fragment shaders already produce display values. Match the
+    // offscreen path to avoid compiling a second version of each shader.
+    gl.outputColorSpace = T.LinearSRGBColorSpace
     gl.info.autoReset = false
     host.insertBefore(gl.domElement, host.firstChild)
     this.scene.add(this.overlap.quad)
@@ -148,22 +152,9 @@ export class Stage {
     this.close.traverse((node) => {
       node.frustumCulled = false
     })
-    const cat = new T.Group()
-    this.lids.add(mesh('eyes', s))
-    const face = mesh('head', s),
-      body = mesh('cat', s)
-    this.tufts = [coat(face, true), coat(body, false)]
-    this.head.add(face, this.lids)
-    cat.add(body, this.head)
-    cat.scale.setScalar(1.39)
-    cat.rotation.set(0.23, -0.16, 0)
-    cat.position.set(-0.124, 2.217, -0.984)
-    this.head.position.set(-0.123, 0.136, 0.095)
-    this.head.rotation.set(0.214, -0.04, -0.162)
-    this.lids.visible = false
-    cat.traverse((n) => (n.frustumCulled = false))
+    this.cat = new Tabby(mesh, this.uniforms)
     this.facade.add(mesh('houses', s))
-    this.city.add(cat, this.facade, mesh('road', s))
+    this.city.add(this.cat.group, this.facade, mesh('road', s))
     const trees = [
       [3.628, 0, -1.396, 0.876],
       [-8.425, 0, -1.328, 0.777],
@@ -210,21 +201,56 @@ export class Stage {
     this.loaded = true
     this.resize()
     this.host.dataset.ready = 'true'
+    // Let the bowl draw first. A gesture or a shared view can start the
+    // same promise immediately, even before this second frame.
+    if (!this.extra)
+      this.preload = requestAnimationFrame(() => {
+        void this.equipment()
+      })
   }
   private equipment() {
     if (!this.extra) this.extra = this.install().catch(this.failed)
     return this.extra
   }
   private async install() {
-    const mesh = await this.source([...plantMeshes, 'wagon', ...liningMeshes, ...railMeshes, 'pit'])
+    const mesh = await this.source([
+      ...plantMeshes,
+      'wagon',
+      ...liningMeshes,
+      ...railMeshes,
+      'pit',
+      'cat',
+      'head',
+      'eyes',
+    ])
     if (this.stop.signal.aborted) return
-    this.plant = new Plant(mesh, this.uniforms)
-    this.plant.addWagon(mesh)
-    this.lining = new Lining(mesh, this.uniforms)
-    this.shaft = new Shaft(mesh, this.uniforms)
-    this.metro = new Metro(mesh, this.uniforms)
-    this.scene.add(this.plant.group, this.lining.group, this.shaft.group, this.metro.group)
-    this.wake()
+    const plant = new Plant(mesh, this.uniforms)
+    plant.addWagon(mesh)
+    // Split the expensive constructors only on speculative street loads.
+    // Direct links to a later view should not wait for idle frames.
+    if (this.motion.step === 'street') await new Promise(requestAnimationFrame)
+    if (this.stop.signal.aborted) return
+    const lining = new Lining(mesh, this.uniforms)
+    if (this.motion.step === 'street') await new Promise(requestAnimationFrame)
+    if (this.stop.signal.aborted) return
+    const shaft = new Shaft(mesh, this.uniforms)
+    const metro = new Metro(mesh, this.uniforms)
+    this.cat!.install(mesh)
+    this.plant = plant
+    this.lining = lining
+    this.shaft = shaft
+    this.metro = metro
+    const roots = [plant.group, lining.group, shaft.group, metro.group]
+    for (const root of roots) root.visible = false
+    this.scene.add(...roots)
+    prepare(
+      this.gl,
+      this.camera,
+      this.cat!,
+      [this.soil, plant.group, this.plan, this.overlap.quad, lining.group, shaft.group, metro.group],
+      this.stop.signal,
+    )
+    if (this.motion.step !== 'street' || this.motion.pull !== null) this.wake()
   }
   private resize() {
     const w = this.host.clientWidth,
@@ -247,6 +273,7 @@ export class Stage {
     this.close.position.set(0, 0.75, 0)
     this.city.add(this.close)
     this.dough.visible = this.close.visible = this.city.visible = true
+    this.cat?.pose(0, 0)
     this.morning.bake(gl, this.city, this.uniforms, new T.Vector3(TABLE_X, d.road + 0.79, 0))
     this.scene.add(this.close)
     this.close.position.set(TABLE_X, d.road + 0.75, 0)
@@ -263,7 +290,9 @@ export class Stage {
   }
   go(step: StepId) {
     this.drag = undefined
-    if (step !== 'street') void this.equipment()
+    // The chapter bar is live while the street is still loading. In that
+    // case load() reads the selected step as soon as the awning exists.
+    if (this.loaded && step !== 'street') void this.equipment()
     this.audio.reset()
     this.from = this.current
     this.previous = { ...this.motion.read(), pickup: this.motion.pickup, retract: this.motion.retract }
@@ -454,8 +483,18 @@ export class Stage {
   }
   private handles() {
     const { step, time } = this.motion
-    const d = this.director,
-      screen = d.screen(this.camera)
+    const d = this.director
+    const state =
+      step +
+      ' ' +
+      d.w +
+      ' ' +
+      d.h +
+      ' ' +
+      (step === 'bite' || step === 'haul' || step === 'line' || step === 'push' ? time : 0)
+    if (state === this.handleState) return
+    this.handleState = state
+    const screen = d.screen(this.camera)
     const css = this.host.style
     const area = (at: T.Vector2, to: T.Vector2, h: number) => {
       const delta = to.clone().sub(at)
@@ -511,13 +550,7 @@ export class Stage {
     this.dough.visible = above > 0.206
     this.soil.visible = site && above < 0.86 && push < 0.621
     this.plan.visible = site && push > 0.3
-    const lift = ending ? part(film, 14.976, 15.529) : 0
-    this.head.position.set(-0.123 - 0.007 * lift, 0.136 + 0.084 * lift, 0.095 - 0.014 * lift)
-    for (const mesh of this.tufts) mesh.visible = view.roof > 0.32
-    this.head.rotation.set(0.214 - 0.461 * lift, -0.04 - 0.327 * lift, -0.162 + 0.315 * lift)
-    this.lids.visible = lift > 0.348
-    this.lids.scale.y =
-      part(lift, 0.348, 0.865) * (1 - 0.938 * part(film, 15.615, 15.712) * (1 - part(film, 15.719, 15.823)))
+    const lift = this.cat?.pose(ending ? film : 0, view.roof) ?? 0
     if (this.plant && this.lining && this.shaft && this.metro) {
       this.plant.group.visible = pit || (site && above < 0.204 && !ending)
       this.lining.group.visible = line
@@ -596,7 +629,7 @@ export class Stage {
     u.seconds.value = this.t
     u.displaced.value = b.peak * MAGNIFICATION
     u.ripple.value =
-      step === 'through' ? (calm && time >= finaleTime ? 0.421 : Math.max(0, (time - 17.38) / 1.317)) : -1
+      step === 'through' ? (calm && time >= finaleTime ? 0.421 : Math.max(0, (time - reachBowl + 0.041) / 1.317)) : -1
     const d = this.director
     const target = d.at(j, u.displaced.value)
     this.change = calm || j.pull !== null || !this.from ? 1 : Math.min(1, this.change + dt / this.length)
@@ -671,6 +704,7 @@ export class Stage {
     this.stop.abort()
     this.audio.dispose()
     cancelAnimationFrame(this.tick)
+    cancelAnimationFrame(this.preload)
     this.observer.disconnect()
     const materials = new Set<T.Material>([this.settlements, this.soil.material])
     const geos = new Set<T.BufferGeometry>([this.soil.geometry])
@@ -686,6 +720,7 @@ export class Stage {
     this.overlap.dispose()
     this.focus.dispose()
     this.morning.dispose()
+    this.cat?.dispose()
     this.grain.dispose()
     this.porcelain.dispose()
     this.gl.dispose()

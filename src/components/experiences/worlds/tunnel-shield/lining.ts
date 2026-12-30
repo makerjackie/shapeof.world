@@ -165,6 +165,8 @@ export class Lining {
     this.held = mat({ HELD: 1 })
     const parts = ['key', 'right', 'standard', 'standard', 'standard', 'left']
     this.pieces = parts.map((k) => mesh(k, m))
+    // Prepare the lit moving segment as well as the completed wall.
+    this.pieces[sequence[0]].material = this.held
     const tunnel = repeat(
       mesh('tunnel', m).geometry,
       m,

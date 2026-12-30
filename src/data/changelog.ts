@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-31-tunnel-shield',
+    date: '2026-12-31',
+    title: '地铁从楼底下挖过去，楼怎么不塌？',
+    titleEn: 'How do you dig a subway under a street without it sinking?',
+    body: '从早点摊的一碗豆浆往下看。转动刀盘，试试多运走一点土，街面会怎样。再让盾构机顶着刚砌好的墙往前走，亲手拼出下一圈。',
+    bodyEn: 'Look under a breakfast stall. Turn the cutterhead and watch the street as you take out more soil. Push the machine forward against the ring it just built, then fit the next ring yourself.',
+    worldIds: ['tunnel-shield'],
+  },
+  {
     id: '2026-12-30-home-shelves',
     date: '2026-12-30',
     title: '首页一打开，就看见好多个世界',

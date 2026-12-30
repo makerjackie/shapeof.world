@@ -1,6 +1,7 @@
-import { readNumber, readOption, type ShareState } from '~/lib/share-state'
+import { haptic } from '~/lib/app-bridge'
+import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
 import { clamp } from './model'
-import { circle, cutterRate, part, pushTime, travelTime, finaleTime } from './drive'
+import { circle, cutterRate, part, pushTime, travelTime, finaleTime, reachBowl } from './drive'
 
 export const VIEWS = ['street', 'bite', 'balance', 'haul', 'push', 'line', 'through'] as const
 export type StepId = (typeof VIEWS)[number]
@@ -8,17 +9,17 @@ export const snap = (speed: number) => (Math.abs(speed) < 0.055 ? 0 : Math.round
 export type Cue = 'bowl' | 'land' | 'latch' | 'gravel' | 'fracture' | 'train'
 export const stops = {
   haul: [0, 3.94, 8.01, travelTime],
-  through: [0, 2.34, 4.33, 7.24, 10.482, 15.55, finaleTime],
+  through: [0, 2.34, 4.33, 7.24, 10.482, 15.72, 16.67, finaleTime],
 }
 export const duration = { street: 1, bite: 1, balance: 1, haul: travelTime, push: 1, line: 7, through: finaleTime }
 
 export function arrival(params: Record<string, string>) {
   const step = readOption(params, 'step', VIEWS, 'street')
-  const speed = step === 'balance' || step === 'street' ? snap(readNumber(params, 'speed', 0)) : 0
+  const speed = step === 'balance' || step === 'street' ? snap(readNumber(params, 'speed', 0, { min: -1, max: 1 })) : 0
   const angle = readNumber(params, 'angle', 0.117, { min: -circle, max: circle })
   const time = readNumber(params, 'at', 0, { min: 0, max: duration[step] })
   const steer = readNumber(params, 'steer', 0, { min: -1, max: 1 })
-  const tried = !!speed || readNumber(params, 'tried', 0) === 1
+  const tried = !!speed || readBoolean(params, 'tried', false)
   return { step, speed, angle, time, steer, tried }
 }
 export type Place = ReturnType<typeof arrival>
@@ -113,7 +114,9 @@ export class Journey {
   balance(value: number) {
     this.playing = false
     this.tried = true
-    this.speed = snap(value)
+    const next = snap(value)
+    if (this.speed !== 0 && this.speed * next <= 0) haptic('tick', 0.63)
+    this.speed = next
   }
   spin(delta: number) {
     this.restored = this.playing = false
@@ -169,12 +172,13 @@ export class Journey {
     if (this.calm) {
       this.snapLength = 0
       this.time = this.destination
-      if (fit) this.sound(this.time >= 6 ? 'latch' : 'land')
+      if (fit) this.seated(this.time)
     }
   }
   private seated(count: number) {
     if (count < 6 && !this.calm) this.pickup = 0
-    this.sound('land', 0.824 + 0.064 * (count % 3))
+    haptic('tap', count === 6 ? 1 : 0.68)
+    if (!this.calm || count !== 6) this.sound('land', 0.824 + 0.064 * (count % 3))
     if (count === 6) this.sound('latch')
   }
   private grains() {
@@ -295,9 +299,16 @@ export class Journey {
         if (before < 10.597 && this.time >= 10.597) this.sound('gravel', 0.873)
       }
       if (s === 'through') {
-        if (before < 1.42 && this.time >= 1.42) this.sound('land', 0.634)
+        if (before < 1.42 && this.time >= 1.42) {
+          haptic('thud', 0.91)
+          this.sound('land', 0.634)
+        }
+        if (this.time > 10.32 && this.time < 11.96) {
+          const pass = part(this.time, 10.32, 10.72) * (1 - part(this.time, 10.86, 11.96))
+          haptic('rumble', 0.81 * pass)
+        }
         if (before < 6.42 && this.time >= 6.42) this.sound('train')
-        if (before < 17.31 && this.time >= 17.31) this.sound('bowl', 0.93)
+        if (before < reachBowl - 0.111 && this.time >= reachBowl - 0.111) this.sound('bowl', 0.93)
       }
       if (this.time >= duration[s]) this.playing = false
     }

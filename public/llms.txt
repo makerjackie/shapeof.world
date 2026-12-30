@@ -87,6 +87,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [How does a black hole tear a star apart? / 黑洞怎么撕碎一颗星？](https://shapeof.world/tidal-disruption): Drag a star closer. Which stream gets ahead? Could a heavier black hole swallow the Sun whole?
 - [Close one strait — how much farther must the world sail? / 关掉一条海峡，世界要多绕多远？](https://shapeof.world/trade-chokepoints): More than four fifths of world trade by weight goes by ship. Swing the Suez gate shut and ships between Asia and Europe turn round and sail the long way past Africa.
 - [A €29 T-shirt: how much went to the workers? / 一件 29 欧元的 T 恤，工人拿到多少？](https://shapeof.world/tshirt-world): Treat the price as cloth and cut the shirt by area. The workers’ piece is a sliver of the cuff.
+- [Tunnelling beneath the city / 在城市底下挖一条路](https://shapeof.world/tunnel-shield): Under a breakfast stall, a steel wheel over six metres across turns slowly.
 - [One Breath / 一口气](https://shapeof.world/turbofan-engine): Spin a fan over three metres across and follow the dust inside.
 - [Into the eye of a typhoon / 飞进台风眼](https://shapeof.world/typhoon-eye): Dive from space through the wildest wall of cloud, then look up at blue sky.
 - [How do four ukulele strings play a whole song? / 尤克里里的四根弦，怎么弹出一首歌？](https://shapeof.world/ukulele): One fret higher: 5.6% shorter string, one semitone up.
