@@ -1,4 +1,5 @@
 import { noiseBuffer } from '~/lib/ambient-audio'
+import { haptic } from '~/lib/app-bridge'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { ignitionArrival, soundField } from './acoustics'
 import type { Shot } from './camera'
@@ -105,7 +106,8 @@ export function sound() {
 	let ctx: AudioContext | undefined, voices: ReturnType<typeof mix> | undefined
 	let current: Shot['run'] | Shot['attempt']
 	let arrival = Infinity,
-		home = false
+		home = false,
+		struck = false
 	let last: Field | undefined
 	let disposed = false,
 		paused = false
@@ -158,6 +160,9 @@ export function sound() {
 				}
 			}
 			voices?.update(last)
+			if (last.impact > 0.2 && !struck) haptic('thud')
+			else if (playing && shot.chapter === 'fire' && last.motor > 0.15) haptic('rumble', last.motor)
+			struck = last.impact > 0.2
 			if (shot.chapter !== 'home' || shot.time < shot.run.outcomeTime) {
 				if (home) voices?.silenceClicks()
 				home = false

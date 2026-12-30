@@ -1,0 +1,36 @@
+apply plugin: 'com.android.library'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+group = 'world.shapeof.stage'
+version = '1.0.0'
+
+android {
+  namespace 'world.shapeof.stage'
+  compileSdk rootProject.ext.compileSdkVersion
+
+  defaultConfig {
+    minSdkVersion rootProject.ext.minSdkVersion
+    targetSdkVersion rootProject.ext.targetSdkVersion
+  }
+
+  buildFeatures.buildConfig = true
+  sourceSets.main.assets.srcDirs = [layout.buildDirectory.dir('page')]
+}
+
+// The offline page, written by `pnpm runtime`. Inside the app it sits at assets/www. Android's packer unpacks any
+// asset called .gz and drops the ending, so those get another one here; PageFiles.kt knows about it.
+def packPage = tasks.register('packPage', Sync) {
+  from('../../../runtime-dist')
+  into(layout.buildDirectory.dir('page'))
+  rename { it.endsWith('.gz') ? it + '.bin' : it }
+}
+tasks.named('preBuild') { dependsOn packPage }
+
+if (!file('../../../runtime-dist/www/index.html').exists()) {
+  throw new GradleException('runtime-dist/www is missing. Run `pnpm runtime` in apps/mobile first.')
+}
+
+dependencies {
+  implementation project(':expo-modules-core')
+  implementation 'androidx.core:core-ktx:1.16.0'
+}
