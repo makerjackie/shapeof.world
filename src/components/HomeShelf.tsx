@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowRight } from '@phosphor-icons/react'
 
 import { WorldCard } from '~/components/WorldCard'
+import { shortNames } from '~/data/short-names'
 import type { HomeSubject, HomeWorld } from '~/data/world-artifacts'
 import { useI18n, type Locale } from '~/i18n'
 import { shelfPoster } from '~/lib/home-hero'
@@ -29,30 +30,6 @@ function useShelfLink(locale: Locale) {
       void navigate({ to: worldRoute, params: { worldId } })
     },
   })
-}
-
-// Short titles where a full question would cover a small picture. Keep full titles on the wall.
-const shortNames: Record<string, { zh: string; en: string }> = {
-  'rocket-landing': { zh: '火箭着陆', en: 'Rocket landing' },
-  bianzhong: { zh: '编钟', en: 'Bronze bells' },
-  'deep-dive': { zh: '下潜一万米', en: 'Dive 10,000 metres' },
-  'webb-telescope': { zh: '韦布望远镜', en: 'Webb telescope' },
-  'galaxy-collision': { zh: '银河系和仙女座', en: 'Will our galaxies collide?' },
-  rainbow: { zh: '为什么有两道彩虹？', en: 'Why two rainbows?' },
-  'starry-night': { zh: '走进《星月夜》', en: 'Inside The Starry Night' },
-  'cafe-terrace': { zh: '夜间露天咖啡座', en: 'Café Terrace at Night' },
-  'ink-landscape': { zh: '一笔墨，画出远近', en: 'Depth in ink' },
-  'sewing-machine': { zh: '线是怎么锁住的？', en: 'How a stitch holds' },
-  'euv-lithography': { zh: '比病毒还细的线', en: 'Finer than a virus' },
-  'tshirt-world': { zh: '一件 T 恤的世界', en: 'The world in a T-shirt' },
-  'trade-chokepoints': { zh: '关掉一条海峡', en: 'Close a strait' },
-  'kakeya-needle': { zh: '一根针掉头', en: 'Turning a needle' },
-  airport: { zh: '机场如何运作？', en: 'Inside an airport' },
-  'follow-the-money': { zh: '你花的钱去哪了？', en: 'Where does your money go?' },
-  'neural-playground': { zh: '机器怎么学画画？', en: 'Learning to paint' },
-  'cnn-vision': { zh: '机器怎么认出 3？', en: 'Reading a 3' },
-  'brain-writing': { zh: '用意念写字', en: 'Writing by thought' },
-  fourier: { zh: '用圆画一只鹤', en: 'Drawing with circles' },
 }
 
 export function NewArrivals({ ids, strip, worldById, visited }: ShelfProps & { ids: readonly string[]; strip?: string }) {
