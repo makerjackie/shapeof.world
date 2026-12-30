@@ -1,8 +1,8 @@
 """Staggered four-place cabin, side trim, inner door skins and instrument hood."""
 
-from math import sin, pi
+from math import cos, sin, pi
 from surface import V, X, Y, Z, mix, seq, patch, loft, mesh, beam, tube, rod, box, lathe, round_rect, subd
-from body import DOOR_ROWS, side_door, rocker, flank, hip, upper, canopy, CUT
+from body import DOOR_ROWS, side_door, rocker, flank, hip, upper, canopy, CUT, shoulder_rows
 
 PART = 'Cabin'
 
@@ -15,7 +15,7 @@ def seat(x, z, y, scale):
 
     for sign in [-1, 1]:
         beam(
-            PART, 'Iron', [at(-0.186, -0.076, 0.159 * sign), at(0.21, -0.076, 0.159 * sign)], (0.034, 0.032), 0.005, n=1
+            'Seats', 'Iron', [at(-0.186, -0.076, 0.159 * sign), at(0.21, -0.076, 0.159 * sign)], (0.034, 0.032), 0.005, n=1
         )
     rows = [
         [at(a + p.x, b, p.y) for p in round_rect(l, w, 0.084, 2)]
@@ -27,7 +27,7 @@ def seat(x, z, y, scale):
             (0.019, 0.107, 0.395, 0.447),
         ]
     ]
-    subd(PART, 'Leather', rows, 1)
+    subd('Seats', 'Leather', rows, 1)
     rows = [
         [at(a, b + p.x, p.y) for p in round_rect(d, w, 0.027, 1)]
         for a, b, w, d in [
@@ -38,7 +38,7 @@ def seat(x, z, y, scale):
             (0.239, 0.089, 0.303, 0.022),
         ]
     ]
-    subd(PART, 'Hide', rows, 1)
+    subd('Seats', 'Hide', rows, 1)
     profiles = [
         (0.028, -0.153, 0.371, 0.102),
         (0.071, -0.163, 0.428, 0.136),
@@ -50,7 +50,7 @@ def seat(x, z, y, scale):
         (0.65, -0.296, 0.243, 0.094),
     ]
     rows = [[at(a + p.y, b, p.x) for p in round_rect(w, d, 0.051, 1)] for b, a, w, d in profiles]
-    subd(PART, 'Leather', rows, 1)
+    subd('Seats', 'Leather', rows, 1)
     for side in [-1, 1]:
         rows = [
             [at(a + p.y, b, side * (q + p.x)) for p in round_rect(w, d, 0.038, 1)]
@@ -64,9 +64,9 @@ def seat(x, z, y, scale):
                 (0.603, -0.258, 0.121, 0.044, 0.069),
             ]
         ]
-        subd(PART, 'Leather', rows, 1)
+        subd('Seats', 'Leather', rows, 1)
         tube(
-            PART,
+            'Seats',
             'Piping',
             [
                 at(a, b, q * side)
@@ -93,11 +93,11 @@ def seat(x, z, y, scale):
             (0.577, -0.229, 0.264),
         ]
     ]
-    subd(PART, 'Hide', rows, 1)
+    subd('Seats', 'Hide', rows, 1)
     for k in range(6):
         t = k / 5
         tube(
-            PART,
+            'Seats',
             'Leather',
             [
                 at(-0.085 - 0.1 * t - 0.022 * t * t + 0.009 * c * c, 0.16 + t * 0.36 - 0.014 * c * c, 0.148 * c)
@@ -107,7 +107,7 @@ def seat(x, z, y, scale):
             4,
         )
     for sign in [-1, 1]:
-        rod(PART, 'Trim', at(-0.284, 0.546, 0.068 * sign), at(-0.309, 0.691, 0.068 * sign), 0.009, 8)
+        rod('Seats', 'Trim', at(-0.284, 0.546, 0.068 * sign), at(-0.309, 0.691, 0.068 * sign), 0.009, 8)
     rows = [
         [at(a + p.y, b, p.x) for p in round_rect(w, d, 0.05, 2)]
         for b, a, w, d in [
@@ -118,9 +118,9 @@ def seat(x, z, y, scale):
             (0.831, -0.337, 0.164, 0.089),
         ]
     ]
-    subd(PART, 'Leather', rows, 1)
+    subd('Seats', 'Leather', rows, 1)
     tube(
-        PART,
+        'Seats',
         'Piping',
         [at(-0.26 - 0.023 * (p.y / 0.1), 0.728 + p.y, p.x) for p in round_rect(0.205, 0.15, 0.05, 3)],
         0.0028,
@@ -159,7 +159,7 @@ def door_trim():
         if side != 2:
             # Cap the curved shoulder, then roll the reveal onto the trim.
             p = line[0]
-            border = [upper(p.x, t) for t in seq(CUT, 1, 18)]
+            border = [upper(p.x, t) for t in shoulder_rows()]
             rim = [p] + [row[0] for row in rows[1:]] + border[::-1]
             rim.extend([border[0] - Y * 0.022, p + Y * 0.028])
             middle = sum(rim, V((0, 0, 0))) / len(rim) + axis * 0.002
@@ -260,10 +260,10 @@ def instrument_panel():
                 for p in round_rect(0.359 - 0.076 * q, 0.228 - 0.094 * q, 0.056, 3)
             ]
         )
-    loft(PART, 'Panel', rows, True, caps=True)
+    loft('Dashboard', 'Panel', rows, True, caps=True)
     for y, mat in [(0.708, 'Hide'), (0.664, 'Trim')]:
         beam(
-            PART,
+            'Dashboard',
             mat,
             [(0.251 - 0.071 * z * z, y - 0.048 * z * z, z) for z in seq(-0.783, 0.783, 18)],
             (0.021, 0.033 if mat == 'Hide' else 0.011),
@@ -273,10 +273,10 @@ def instrument_panel():
     for side in [-1, 1]:
         for z in [0.394, 0.689]:
             origin = V((0.252 - 0.071 * z * z, 0.691 - 0.048 * z * z, z * side))
-            lathe(PART, 'Trim', origin, -X, [(0, 0.054), (0.012, 0.053), (0.019, 0.049), (0.017, 0.044)], 19, caps=True)
-            rod(PART, 'Cavity', origin - X * 0.01, origin - X * 0.019, 0.042, 18)
+            lathe('Dashboard', 'Trim', origin, -X, [(0, 0.054), (0.012, 0.053), (0.019, 0.049), (0.017, 0.044)], 19, caps=True)
+            rod('Dashboard', 'Cavity', origin - X * 0.01, origin - X * 0.019, 0.042, 18)
             for k in [-1, 0, 1]:
-                tube(PART, 'Panel', [origin - X * 0.022 + Z * j + Y * (k * 0.016) for j in [-0.039, 0.039]], 0.003, 5)
+                tube('Dashboard', 'Panel', [origin - X * 0.022 + Z * j + Y * (k * 0.016) for j in [-0.039, 0.039]], 0.003, 5)
     rows = [
         [V((x, y + p.y, p.x)) for p in round_rect(w, h, 0.033, 2)]
         for x, y, w, h in [
@@ -286,21 +286,46 @@ def instrument_panel():
             (0.446, 0.718, 0.483, 0.11),
         ]
     ]
-    subd(PART, 'Leather', rows, 1)
+    subd('Dashboard', 'Leather', rows, 1)
     for z in [-0.094, 0.094]:
         p = V((0.162, 0.788, z))
-        lathe(PART, 'Trim', p, -X, [(-0.004, 0.067), (0.021, 0.069), (0.023, 0.065), (0.015, 0.057)], 24)
-        rod(PART, 'Cavity', p - X * 0.008, p - X * 0.016, 0.061, 24)
-        beam(PART, 'Caliper', [p - X * 0.017, p - X * 0.017 + Y * 0.037 - Z * 0.022], (0.003, 0.006), 0.001, up=X, n=1)
-    for z in [-0.112, 0, 0.112]:
-        beam(PART, 'Iron', [(0.451, 0.574, z), (0.466, 0.381, z), (0.419, 0.294, z)], (0.032, 0.015), 0.005, n=1)
-        box(PART, 'Seal', (0.413, 0.316, z), (0.036, 0.078, 0.064), 0.008, 1)
+        lathe('Dashboard', 'Trim', p, -X, [(-0.004, 0.067), (0.021, 0.069), (0.023, 0.065), (0.015, 0.057)], 24)
+        rod('Dashboard', 'Cavity', p - X * 0.008, p - X * 0.016, 0.061, 24)
+        beam('Dashboard', 'Caliper', [p - X * 0.017, p - X * 0.017 + Y * 0.037 - Z * 0.022], (0.003, 0.006), 0.001, up=X, n=1)
+        # Radial ticks and needle pivots are stationary on this display.
+        for i in range(25):
+            angle = -2.35 + 4.7*i/24
+            q = Y*cos(angle)+Z*sin(angle)
+            a = p-X*.017
+            beam('Dashboard','Trim',[a + q*(.042 if i%3==0 else .048), a+q*.053],(.002,.002),.0006,n=1,up=X)
+        rod('Dashboard','Trim',p-X*.016,p-X*.019,.006,12)
+    # Bellows, column shroud and the two short control stalks.
+    axis=V((-.966,.259,0))
+    hub=V((.067,.807,0))
+    lathe('Dashboard','Graphite', hub, axis, [(-.196,.055),(-.136,.066),(-.081,.047),(-.065,.043),(-.055,.04),(-.024,.04)],24)
+    lathe('Dashboard','Trim', hub, axis, [(-.072,.046),(-.066,.046),(-.063,.042)],24)
+    for side in [-1,1]:
+        a = hub-axis*.106+Z*(side*.046)-Y*.012
+        b = a + Z*(side*.149)+Y*.011
+        rod('Dashboard','Iron', a,b,.007,9)
+        lathe('Dashboard','Panel', b, side*Z,[(-.059,.009),(-.051,.015),(-.004,.016),(.005,.014),(.01,.008)],12,caps=True)
+    # The automatic has two suspended pedals. The brake pad is 160 mm
+    # wide in the finished car. Both clear the high central shaft tunnel.
+    for part,z,w,h in [('BrakePedal',-.081,.1914,.068),('Accelerator',.118,.066,.099)]:
+        pivot = V((.513,.608,z))
+        base = V((.417,.558,z))
+        rod(part,'Bright',pivot-Z*.021,pivot+Z*.021,.01,10)
+        beam(part,'Iron',[pivot,pivot-X*.058-Y*.011,base],(.028,.012),.004,n=1)
+        box(part, 'Bright', base, (.019,h,w), .007, 2)
+        box(part, 'Rubber', base-X*.009, (.012,h*.91,w*.956), .005,2)
+        for y in seq(-h*.345,h*.345,5):
+            tube(part,'Panel',[base-X*.015+Y*y+Z*dz for dz in [-w*.415,w*.415]],.0019,5)
     for z in [-0.61, 0.61]:
-        beam(PART, 'Panel', [(0.347, 0.653, z), (0.503, 0.603, z), (0.634, 0.62, z)], (0.147, 0.103), 0.024, n=1)
+        beam('Dashboard', 'Panel', [(0.347, 0.653, z), (0.503, 0.603, z), (0.634, 0.62, z)], (0.147, 0.103), 0.024, n=1)
     p = canopy(-0.087, 0)
-    rod(PART, 'Graphite', p - Y * 0.082, p - Y * 0.014, 0.012, 8)
-    box(PART, 'Panel', p - Y * 0.081, (0.041, 0.071, 0.218), 0.015, 2)
-    box(PART, 'Mirror', p - Y * 0.081 - X * 0.021, (0.004, 0.053, 0.196), 0.002, 1)
+    rod('Canopy', 'Graphite', p - Y * 0.082, p - Y * 0.014, 0.012, 8)
+    box('Canopy', 'Panel', p - Y * 0.081, (0.041, 0.071, 0.218), 0.015, 2)
+    box('Canopy', 'Mirror', p - Y * 0.081 - X * 0.021, (0.004, 0.053, 0.196), 0.002, 1)
 
 
 def cabin():
@@ -315,7 +340,7 @@ def cabin():
             beam(PART, 'Iron', [(x, 0.258, z * side) for x in [-0.723, -0.292]], (0.042, 0.034), 0.007, n=1)
             for x in [-0.682, -0.331]:
                 box(PART, 'Iron', (x, 0.248, z * side), (0.068, 0.051, 0.067), 0.005, n=1)
-        beam(PART, 'Panel', [(x, 0.246, side * 0.496) for x in [-0.876, 0.49]], (0.58, 0.032), 0.012, n=2)
+        beam('FloorMats', 'Panel', [(x, 0.246, side * 0.496) for x in [-0.876, 0.49]], (0.58, 0.032), 0.012, n=2)
         beam(PART, 'Panel', [(x, 0.318, side * 0.801) for x in [-0.918, 0.57]], (0.099, 0.127), 0.024, n=2)
     beam(
         PART,
@@ -329,4 +354,16 @@ def cabin():
         PART, 'Panel', [(-1.323, 0.602, -0.605), (-1.323, 0.643, 0), (-1.323, 0.602, 0.605)], (0.109, 0.326), 0.036, n=2
     )
     beam(PART, 'Leather', [(-1.37, 0.77, -0.614), (-1.401, 0.829, 0), (-1.37, 0.77, 0.614)], (0.277, 0.13), 0.037, n=2)
+    # The trimmed bulkhead joins the side footwells and covers the
+    # forward ends of the carpet. Keep the pedal carrier on this panel
+    # so it still has a mounting point in the footwell inspection.
+    for side in [-1,1]:
+        rows = [[V((x,y,side*z)) for z in [.155,.45,.729,.831]]
+                for x,y in [(.31,.256),(.51,.261),(.556,.332),(.567,.516),(.567,.621),(.514,.654)]]
+        loft(PART,'Leather',rows)
+        beam(PART,'Panel',[(.472,.264,side*.778),(.485,.471,side*.775),(.436,.589,side*.778)],(.093,.101),.014,n=2)
+        for j in range(6):
+            tube('FloorMats','Panel',[(.369+j*.017,.265,z*side) for z in [.283,.694]],.0028,5)
+    box(PART,'Panel',(.56,.561,0),(.069,.214,.478),.025,2)
+    beam(PART,'Iron',[(.538,.611,z) for z in [-.16,.17]],(.065,.04),.007,n=2)
     instrument_panel()

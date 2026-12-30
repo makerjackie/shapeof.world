@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as T from 'three'
 import { ASSET_INSTALL, CAR_ASSET_BASE, CAR_ASSET_BYTES, COUPE_ASSET_BASE, carAssetUrl } from './asset-config'
-import { coupeAnchor, coupeOffset, coupeSystem } from './coupe-layout'
+import { coupeAnchor, coupeOffset, coupeSystem, track } from './coupe-layout'
 import { displayBatches } from './display-batches'
 import { SYSTEMS } from './parts'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
@@ -14,6 +14,18 @@ const groups = [
 	'DoorL',
 	'DoorR',
 	'Canopy',
+	'Pillars',
+	'Windshield',
+	'Backlight',
+	'QuarterGlass',
+	'FloorMats',
+	'Underpan',
+	'Dashboard',
+	'Seats',
+	'BrakePedal',
+	'Accelerator',
+	'Handwheel',
+	...['DoorGlass', 'Mirror', 'Headlamp', 'Taillamp', 'Wiper'].flatMap((n) => [n + 'L', n + 'R']),
 	'Cell',
 	'Cabin',
 	'Electrical',
@@ -25,12 +37,13 @@ const groups = [
 ]
 const amounts = Array.from({ length: 101 }, (_, n) => n / 100)
 
-describe('original FR coupe in the two wide shots', () => {
-	it('loads the new body independently of the shared CAD and the legacy detail views', () => {
+describe('original FR coupe throughout the journey', () => {
+	it('uses one body throughout the journey and a separate CAD mechanism', () => {
 		expect(carAssetUrl('coupe.glb')).toBe(COUPE_ASSET_BASE + '/coupe.glb')
-		for (const file of ['engine.glb', 'car.glb', 'decoders/draco/gltf/', 'decoders/basis/']) {
+		for (const file of ['engine.glb', 'decoders/draco/gltf/']) {
 			expect(carAssetUrl(file)).toBe(CAR_ASSET_BASE + '/' + file)
 		}
+		expect(Object.keys(CAR_ASSET_BYTES).sort()).toEqual(['coupe.glb', 'engine.glb'])
 		expect(CAR_ASSET_BYTES['coupe.glb'] + CAR_ASSET_BYTES['engine.glb']).toBeLessThanOrEqual(3_000_000)
 	})
 
@@ -42,7 +55,13 @@ describe('original FR coupe in the two wide shots', () => {
 			expect(distance.every((n, i) => Number.isFinite(n) && (i === 0 || n >= distance[i - 1]))).toBe(true)
 		}
 		for (const t of amounts) {
-			expect(coupeOffset('Cell', t)).toEqual(coupeOffset('Cabin', t))
+			for (const name of ['Cabin', 'Seats', 'Dashboard', 'FloorMats', 'Underpan', 'BrakePedal', 'Accelerator'])
+				expect(coupeOffset('Cell', t)).toEqual(coupeOffset(name, t))
+			for (const side of ['R', 'L']) {
+				expect(coupeOffset('Door' + side, t)).toEqual(coupeOffset('Mirror' + side, t))
+				expect(coupeOffset('Door' + side, t)).toEqual(coupeOffset('DoorGlass' + side, t))
+			}
+			expect(coupeOffset('Steering', t)).toEqual(coupeOffset('Handwheel', t))
 			expect(coupeOffset('Shell', t)[1]).toBeGreaterThanOrEqual(coupeOffset('Cell', t)[1])
 			expect(coupeOffset('Hood', t)[1]).toBeGreaterThanOrEqual(coupeOffset('Shell', t)[1])
 		}
@@ -74,12 +93,12 @@ describe('original FR coupe in the two wide shots', () => {
 			for (const end of ['Front', 'Rear']) {
 				const rim = coupeOffset('Wheel' + end + 'R', t)[2]
 				const disc = coupeOffset('Disc' + end + 'R', t)[2]
-				// Wheel inboard lip at -143 mm, outboard stud face at +18 mm.
+				// Check the original 143 mm half-width too, for a conservative limit.
 				if (disc > 0) expect(rim - 0.143).toBeGreaterThan(disc + 0.018)
 				expect(rim).toBeGreaterThanOrEqual(disc)
 			}
 			const brake = coupeAnchor('brakes', t)
-			expect(brake).toEqual([S.dimensions.frontAxleX, S.wheels.radius, S.wheels.frontTrack / 2 + coupeOffset('DiscFrontR', t)[2]])
+			expect(brake).toEqual([S.dimensions.frontAxleX, S.wheels.radius, track.front / 2 + coupeOffset('DiscFrontR', t)[2]])
 		}
 	})
 

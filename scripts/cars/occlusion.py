@@ -8,15 +8,17 @@ from math import cos, sin, sqrt
 from mathutils.bvhtree import BVHTree
 from surface import basis
 
-SKIP = {'Glass', 'Cover', 'Smoke', 'Led', 'RedLed', 'Mirror'}
+# Millimetre-wide seams have their own dark finish. Treating them as
+# occluders would stamp dots on much coarser neighbouring leather vertices.
+SKIP = {'Glass', 'Cover', 'Smoke', 'Led', 'RedLed', 'Mirror', 'Signal', 'Stitch', 'Welt'}
 SETS = [
-    (['Shell', 'Liners'], 0.132),
-    (['Hood', 'Hatch', 'Canopy'], 0.074),
-    (['DoorR'], 0.096),
-    (['DoorL'], 0.096),
-    (['Cell', 'Cabin'], 0.19),
+    (['Shell', 'Liners', 'HeadlampR', 'HeadlampL', 'TaillampR', 'TaillampL'], 0.132),
+    (['Hood', 'Hatch', 'Canopy', 'Pillars', 'Windshield', 'Backlight', 'QuarterGlass', 'WiperL', 'WiperR'], 0.074),
+    (['DoorR', 'DoorGlassR', 'MirrorR'], 0.096),
+    (['DoorL', 'DoorGlassL', 'MirrorL'], 0.096),
+    (['Cell', 'Underpan', 'Cabin', 'Seats', 'FloorMats', 'Dashboard', 'Accelerator', 'BrakePedal'], 0.19),
     (['Suspension'], 0.14),
-    (['Transmission', 'Steering', 'Mounts'], 0.10),
+    (['Transmission', 'Steering', 'Handwheel', 'Mounts'], 0.10),
     (['Electrical'], 0.078),
     (['Wheel'], 0.19),
     (['DiscFront'], 0.095),
@@ -31,9 +33,9 @@ def hemisphere(samples):
         yield cos(t) * r, sin(t) * r, sqrt(1 - r * r)
 
 
-def bake(meshes):
+def bake(meshes, groups=None):
     directions = list(hemisphere(32))
-    for names, radius in SETS:
+    for names, radius in groups or SETS:
         positions, faces, mats = [], [], []
         for name in names:
             data = meshes[name]
@@ -83,3 +85,36 @@ def bake(meshes):
                 pixels.extend([a, a, a, 1])
             channel.data.foreach_set('color', pixels)
             base += len(data.vertices)
+
+
+def paint_edges(meshes, transform):
+    """Distance to the nearest physical panel edge in the spare green
+    channel. Only outer panels need it. Reflect the query about the midplane
+    so the two sides still have identical contours after Draco compression."""
+    from surface import V, ZERO, shut_lines
+
+    verts, faces = [], []
+    for line in shut_lines:
+        start = len(verts)
+        for p in line:
+            a = V(transform('Shell', p, ZERO)[0])
+            verts.extend((a, a + V((0.00001, 0.00001, 0.00001))))
+        for i in range(start, len(verts) - 2, 2):
+            faces.append((i, i + 1, i + 3, i + 2))
+    cuts = BVHTree.FromPolygons(verts, faces)
+    for data in meshes.values():
+        index = data.materials.find('Paint')
+        if index < 0:
+            continue
+        channel = data.color_attributes.active_color
+        if not channel:
+            channel = data.color_attributes.new(name='Contact', type='FLOAT_COLOR', domain='POINT')
+            data.color_attributes.active_color = channel
+            data.color_attributes.render_color_index = 0
+            channel.data.foreach_set('color', [1.0] * (4 * len(data.vertices)))
+        painted = {v for f in data.polygons if f.material_index == index for v in f.vertices}
+        for i in painted:
+            p = data.vertices[i].co.copy()
+            p.y = -abs(p.y)
+            distance = cuts.find_nearest(p, 0.13)[3]
+            channel.data[i].color[1] = min(1.0, distance / 0.13) if distance is not None else 1.0

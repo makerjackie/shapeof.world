@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { HILL, type DriveFrame } from '~/lib/drive-compare'
 import { temperatureColor } from './thermal'
+import { sectionProfile } from './section-profile'
 
 const width = 660, height = 274
 const cx = width / 2, cy = 176, angle = Math.atan(-HILL.grade / 100)
@@ -14,6 +15,15 @@ function pinAt(x:number,y:number) {
   }
 }
 export const sketchPins = { pack:pinAt(321,173), wheel:pinAt(hubX,hubY) }
+
+// Keep the lightweight hill view aligned to the actual fastback even
+// when the GPU is unavailable. X points rearward in the model. Both
+// hub centres are fixed by the road diagram (319 units per 2.9 metres).
+const [hood, windscreen, roof, backlight, deck, nose, tail] = sectionProfile
+const contour = [...nose,...hood,...windscreen,...roof,...backlight,...deck,...tail.slice().reverse()]
+  .map(([x,y]) => (329.5-x*110).toFixed(1)+' '+(hubY+(.36-y)*110).toFixed(1))
+const shell = 'M'+contour.join('L')+'H122V175A48 48 0 0 1 218 175V193H441V175A48 48 0 0 1 537 175V193Z'
+const windowStrip = 'M158 100Q184 79 216 66Q260 48 320 54C368 60 421 88 443 105Q446 109 439 109L233 106L163 104Q154 104 158 100Z'
 
 const paths = new Map<string,Path2D>()
 function shape(d:string) {
@@ -79,20 +89,21 @@ function drawSection(g:CanvasRenderingContext2D, f:DriveFrame) {
   line('M0 240H660','#648295',2)
   g.restore()
 
-  const shell = 'M68 178L60 161L70 109L110 95Q216 33 329 50Q379 53 466 100L547 114Q588 118 596 157L590 181H537A47 47 0 0 0 443 181H217A47 47 0 0 0 123 181Z'
-  const glass = 'M157 99Q192 65 256 61L283 60L296 103ZM300 60Q345 53 443 104L313 103Z'
-  const coat = g.createLinearGradient(0,48,0,185)
-  coat.addColorStop(0,'#84a8c4')
-  coat.addColorStop(.5,'#405f7e')
-  coat.addColorStop(1,'#12283c')
+  const coat = g.createLinearGradient(0,44,0,194)
+  coat.addColorStop(0,'#688fae')
+  coat.addColorStop(.42,'#6a96b6')
+  coat.addColorStop(.47,'#87b5d6')
+  coat.addColorStop(.68,'#1a3e5c')
+  coat.addColorStop(1,'#52789c')
   paint(shell,coat)
-  line(shell,'#b7d6e9',3)
-  paint(glass,'#081b2f')
-  line(glass,'#90adbf',2)
-  line('M180 109H450M210 120H237M318 120H345','#cbdfef',3)
-  line('M302 109V169M92 139H130M535 146H576','#233949',2)
-  paint('M67 117L146 119L134 127L66 126Z',f.pedal>0?'#ff845e':'#733c42')
-  paint('M518 116L570 126L581 135L536 130Z','#e7fbff')
+  line(shell,'#9cbad2',2)
+  paint(windowStrip,'#0e2134')
+  line(windowStrip,'#c6d9e7',2)
+  line('M320 106L327 54M188 105L199 74','#49647c',6)
+  line('M325 107L325 157M190 105L197 133M443 110L439 157','#163953',1.6)
+  line('M218 121H236M337 122H354','#d8e4ed',3)
+  paint('M66 116L113 117L121 126L107 122L67 123Z',f.pedal>0?'#ff845e':'#733c42')
+  paint('M527 134L587 136L583 142L539 140Z','#e7fbff')
   const pack = 'M225 158H434Q439 158 439 163V183Q439 188 434 188H225Q220 188 220 183V163Q220 158 225 158Z'
   paint(pack,'#112937')
   line(pack,'#a7c8d4',2)

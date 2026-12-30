@@ -1,6 +1,6 @@
 import { Shape, ShapeGeometry } from 'three'
 import { Bench, fade, surface, type Point } from './fabrication'
-import { cap, capTop, deck, JOIN } from './shellSections'
+import { centreCuts, sectionProfile } from './section-profile'
 
 /**
  * End grain for the stable centre cut. The viewer can slide the seats, so
@@ -28,57 +28,40 @@ export function sectionFaces() {
     b.add(new ShapeGeometry(shape,4),mat,[x,y,z+layer*.001],[0,0,angle])
   }
 
-  // The centre cushion and pivoting back show a dark shell under the foam.
-  // All coplanar inserts have their own small depth step.
-  for(const [x,y,w,h,r,a] of [
-    [.751,.546,.476,.123,.059,0],[.949,.843,.153,.531,.068,-.226],
-    [.876,.832,.056,.309,.027,-.226],[1.014,1.138,.145,.147,.063,0],
-  ]) {
-    sheet(core,liner,x,y,w,h,r,a,1)
-    sheet(core,foam,x,y,w-.014,h-.014,r-.008,a,2)
+  // Intersections of the real cushions, bridge, vents and dashboard
+  // with the clipping plane. Recess the base of each foam or tube insert.
+  const fills={shell:backing,trim:liner,tube:alloy,pad:liner}
+  for(const [i,[part,loop]] of centreCuts.entries()){
+    const shape=new Shape()
+    shape.moveTo(loop[0][0],loop[0][1])
+    for(const [x,y] of loop.slice(1))shape.lineTo(x,y)
+    shape.closePath()
+    const section=new ShapeGeometry(shape)
+    const depth=z+i*.00018
+    core.add(section,fills[part],[0,0,depth])
+    if(part==='pad'||part==='tube'){
+      section.computeBoundingBox()
+      const {min,max}=section.boundingBox!
+      const shrink=part==='pad'?.012:.007
+      const x=shrink/(max.x-min.x),y=shrink/(max.y-min.y)
+      core.add(section,part==='pad'?foam:liner,
+        [x*(min.x+max.x)*.5,y*(min.y+max.y)*.5,depth+.00009],[0,0,0],[1-x,1-y,1])
+    }
   }
-  sheet(core,liner,.757,.48,.336,.026,.012,0,3)
-  sheet(core,liner,.982,.828,.025,.398,.012,-.226,3)
-  sheet(core,backing,.773,.424,.218,.129,.026,0,0)
-  sheet(core,alloy,.773,.44,.142,.032,.009,0,1)
-  sheet(core,backing,.02,.342,2.405,.038,.017)
-  sheet(core,alloy,.023,.329,2.381,.006,.001,0,1)
-  sheet(core,backing,1.064,.418,.21,.157,.026)
-  sheet(core,backing,1.675,.54,1.12,.039,.012)
-  sheet(core,alloy,1.675,.523,1.094,.005,.002,0,1)
-  sheet(core,backing,2.2,.573,.072,.052,.01)
-  // The moulded cross sections of the instrument panel and armrest.
-  for(const [x,y,w,h,r,a] of [
-    [-1.052,.582,.268,.467,.067,0],[-1.02,.734,.269,.18,.052,-.083],
-    [-1.077,.846,.359,.104,.046,-.066],[-1.172,.857,.161,.059,.028,-.21],
-    [-.408,.451,.824,.207,.037,0],[-.456,.585,.826,.067,.03,0],
-    [-.708,.632,.241,.042,.013,-.22],[.001,.497,.043,.259,.019,-.048],
-  ])sheet(core,backing,x,y,w,h,r,a)
-  sheet(core,liner,-.159,.622,.34,.109,.038,0,1)
-  sheet(core,alloy,-.467,.579,.742,.008,.003,0,1)
-  sheet(core,alloy,-1.04,.821,.266,.009,.003,-.066,2)
-  sheet(core,liner,-1.037,.744,.231,.054,.024,-.083,1)
-  sheet(core,backing,-.188,.478,.303,.106,.019,0,2)
+  sheet(core,alloy,.023,.329,2.381,.006,.001,0,5)
+  sheet(core,alloy,1.675,.523,1.094,.005,.002,0,5)
+  sheet(core,alloy,-1.04,.821,.266,.009,.003,-.066,5)
+  sheet(core,liner,-1.037,.744,.231,.054,.024,-.083,5)
+  sheet(core,backing,-.827,.845,.024,.219,.007,.202,5)
 
-  // Form the hem from the same longitudinal sections as the painted skin.
-  for(const [a,b,r] of [[-JOIN,-1.134,.014],[-1.134,-.338,.0065],[-.338,.974,.011],[.974,1.854,.0065],[1.854,JOIN,.013]]) {
-    const n=Math.ceil((b-a)*39)
-    const route:Point[]=[]
-    for(let i=0;i<=n;i++) {
-      const u=a+(b-a)*i/n
-      const [x,y]=deck(u,z/deck(u,1)[2])
-      route.push([x,y-r*.69,z])
-    }
-    edges.wire(r>.009?alloy:bright,route,r,n,8)
-    if(r>.009)edges.wire(backing,route.map(([x,y])=>[x,y-r*1.22,z-.003]),.009,n,6)
-  }
-  for(const sign of [-1,1]) {
-    const path:Point[]=[]
-    for(let i=0;i<=38;i++) {
-      const y=.16+(capTop(sign,0)-.16)*i/38
-      path.push([cap(sign,0,y)[0]-sign*.006,y,z])
-    }
-    edges.wire(alloy,path,.011,48,7)
+  // The curves here come from the actual intersection of the Blender
+  // sheets with this plane. The front and rear windscreens are thinner.
+  for(const [i,line] of sectionProfile.entries()){
+    const glass=i===1||i===2||i===3
+    const r=glass?.0065:.012
+    const route:Point[]=line.map(([x,y])=>[x+(i===5?r*.65:i===6?-r*.65:0),y-(i<5?r*.65:0),z])
+    edges.wire(glass?bright:alloy,route,r,Math.max(line.length*2,24),8)
+    if(i===0||i===4)edges.wire(backing,route.map(([x,y])=>[x,y-r*1.22,z-.003]),.009,34,6)
   }
   // The second of the three cases sits astride the section plane.
   sheet(caseCore,backing,1.557,.683,.555,.224,.036)

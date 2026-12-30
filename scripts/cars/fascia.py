@@ -1,49 +1,70 @@
 """Recessed apertures on the front and rear sections of the body."""
 
 from math import sqrt
-from surface import X, Y, Z, V, loft, tube, lathe, rod, ccw, offset, seq, mix, path, chain, trimmed, smooth, round_rect
-from body import HUB, bottom, face, CUT, TAIL, upper, flank, AXLE, ARCH
+from surface import (
+    normal,
+    X,
+    Y,
+    Z,
+    V,
+    loft,
+    tube,
+    lathe,
+    rod,
+    ccw,
+    offset,
+    seq,
+    mix,
+    path,
+    chain,
+    trimmed,
+    smooth,
+    round_rect,
+)
+from body import land_normal, LIP, shoulder_rows, HUB, bottom, face, CUT, TAIL, upper, flank, AXLE, ARCH
 
 CENTRE = ccw(
     path(
-        (-0.484, 0.621),
-        (-0.41, 0.695),
-        (0, 0.72),
-        (0.41, 0.695),
-        (0.484, 0.621),
-        (0.48, 0.54),
-        (0.448, 0.226),
-        (0.38, 0.142),
-        (0, 0.129),
-        (-0.38, 0.142),
-        (-0.448, 0.226),
-        (-0.48, 0.54),
+        (-0.498, 0.515),
+        (-0.451, 0.574),
+        (-0.255, 0.587),
+        (0, 0.592),
+        (0.255, 0.587),
+        (0.451, 0.574),
+        (0.498, 0.515),
+        (0.493, 0.435),
+        (0.447, 0.201),
+        (0.393, 0.158),
+        (0, 0.151),
+        (-0.393, 0.158),
+        (-0.447, 0.201),
+        (-0.493, 0.435),
         cyclic=True,
     )
 )
 DUCT = ccw(
     path(
-        (0.543, 0.251),
-        (0.622, 0.539),
-        (0.657, 0.578),
-        (0.838, 0.606),
-        (0.863, 0.561),
-        (0.878, 0.316),
-        (0.851, 0.171),
-        (0.798, 0.136),
-        (0.568, 0.158),
-        (0.542, 0.192),
+        (0.555, 0.237),
+        (0.612, 0.464),
+        (0.663, 0.512),
+        (0.842, 0.555),
+        (0.874, 0.506),
+        (0.876, 0.324),
+        (0.843, 0.178),
+        (0.796, 0.151),
+        (0.572, 0.165),
+        (0.552, 0.187),
         cyclic=True,
     )
 )
 HEAD = ccw(
     chain(
-        (0.455, 0.855),
-        ((0.525, 0.892), (0.689, 0.955), (0.89, 0.964), 14),
-        ((0.949, 0.964), (0.947, 0.926), (0.921, 0.862), 7),
-        ((0.81, 0.657), (0.71, 0.673), (0.548, 0.711), 14),
-        ((0.51, 0.737), (0.503, 0.759), (0.455, 0.815), 6),
-        ((0.443, 0.829), (0.44, 0.847), (0.455, 0.855), 4),
+        (0.405, 0.826),
+        ((0.547, 0.889), (0.74, 0.954), (0.906, 0.959), 20),
+        ((0.956, 0.963), (0.956, 0.941), (0.928, 0.875), 7),
+        ((0.87, 0.737), (0.791, 0.724), (0.614, 0.725), 14),
+        ((0.533, 0.726), (0.459, 0.767), (0.403, 0.799), 9),
+        ((0.391, 0.806), (0.389, 0.820), (0.405, 0.826), 4),
     )[:-1]
 )
 TAIL_LIGHT = ccw(
@@ -91,9 +112,8 @@ def surface(d):
     return fn
 
 
-def recess(d, loop, *, lip=0.009, depth=0.093, finish='Graphite', lens=None):
+def recess(d, loop, *, lip=0.009, depth=0.093, finish='Graphite', lens=None, part='Shell'):
     fn = surface(d)
-    part = 'Shell'
 
     def ring(amount, x):
         return [fn(*p) + X * (x * d) for p in offset(loop, amount)]
@@ -118,25 +138,29 @@ def opening(d, contours, cutouts):
     loops = [*contours]
     for loop in cutouts:
         loops.extend((loop, ccw([(-p.x, p.y) for p in loop])))
-    half = seq(0, CUT, 28) + seq(CUT, 1, 18)[1:]
+    half = seq(0, CUT, 31) + shoulder_rows()[1:]
     ts = [-t for t in half[:0:-1]] + half
     vs = seq(0, 1, 25)
     boundary = (
         [(t, 0) for t in ts] + [(1, v) for v in vs[1:-1]] + [(t, 1) for t in ts[::-1]] + [(-1, v) for v in vs[-2:0:-1]]
     )
-    trimmed('Shell', 'Paint', fn, boundary, loops, [(t, v) for t in ts[1:-1] for v in vs[1:-1]], d > 0)
+
+    def shade(t, v):
+        if abs(t) > 0.999999:
+            p = fn(t, v)
+            return land_normal(p.x, p.y) * V((1, 1, t))
+        return normal(fn, t, v, 0.0007) * -d
+
+    samples = [(t, v) for t in ts[1:-1] for v in vs[1:-1]]
+    # A tight radius under the leading edge. Add support only near this
+    # return rather than multiplying the cost of the grilles.
+    samples.extend((t, v) for t in ts[1:-1] if abs(t) > 0.58 for v in [0.8958, 0.9375, 0.973, 0.986])
+    trimmed('Shell', 'Paint', fn, boundary, loops, samples, d > 0, shade)
     rows = [
         [fn(t, 0) + Y * dy + X * (d * dx * (1 - abs(t) ** 4)) + Z * (t * abs(t) ** 4 * dz) for t in ts]
-        for dx, dy, dz in [
-            (-0.025, 0.016, -0.016),
-            (0.018, 0.002, 0.013),
-            (0.033, -0.009, 0.017),
-            (0.034, -0.014, 0.017),
-            (0.026, -0.024, 0),
-            (-0.18, -0.024, -0.14),
-        ]
+        for dx, dy, dz in LIP
     ]
-    loft('Shell', 'Carbon', rows, reverse=d < 0)
+    loft('Shell', 'Carbon', rows, wrap=True, reverse=d < 0)
 
 
 def grille(loop, d):
@@ -144,7 +168,7 @@ def grille(loop, d):
     fn = surface(d)
     # Bordered blades are clipped to the actual curved aperture.
     inset = offset(loop, -0.023)
-    for v in seq(0.216, 0.526, 3):
+    for v in seq(0.216, 0.471, 3):
         cuts = []
         for i, a in enumerate(inset):
             b = inset[i - 1]
@@ -212,12 +236,12 @@ def intake():
 
 def front_lamp():
     fn = surface(1)
-    recess(1, HEAD, lip=0.006, depth=0.127, lens='Cover')
-    for t, v, r in [(0.616, 0.795, 0.038), (0.743, 0.808, 0.046)]:
+    recess(1, HEAD, lip=0.006, depth=0.127, lens='Cover', part='HeadlampR')
+    for t, v, r in [(0.609, 0.796, 0.030), (0.744, 0.82, 0.037)]:
         p = fn(t, v) - X * 0.062
         a = (X + Z * (t - 0.38) + Y * 0.035).normalized()
         lathe(
-            'Shell',
+            'HeadlampR',
             'Graphite',
             p,
             a,
@@ -233,7 +257,7 @@ def front_lamp():
             28,
         )
         lathe(
-            'Shell',
+            'HeadlampR',
             'Chrome',
             p,
             a,
@@ -241,7 +265,7 @@ def front_lamp():
             36,
         )
         lathe(
-            'Shell',
+            'HeadlampR',
             'Projector',
             p,
             a,
@@ -257,13 +281,13 @@ def front_lamp():
             caps=True,
         )
         # Multiple nested reflector rings surround the convex optic.
-        lathe('Shell', 'Trim', p, a, [(0.0195, r * 0.723), (0.022, r * 0.69), (0.021, r * 0.648)], 28)
-        lathe('Shell', 'Cavity', p, a, [(0.022, r * 0.65), (0.024, r * 0.625), (0.023, r * 0.607)], 28)
-        lathe('Shell', 'Chrome', p, a, [(0.025, r * 0.496), (0.026, r * 0.475), (0.025, r * 0.45)], 28)
-    line = chain((0.477, 0.838), ((0.60, 0.884), (0.726, 0.909), (0.897, 0.938), 24))
+        lathe('HeadlampR', 'Trim', p, a, [(0.0195, r * 0.723), (0.022, r * 0.69), (0.021, r * 0.648)], 28)
+        lathe('HeadlampR', 'Cavity', p, a, [(0.022, r * 0.65), (0.024, r * 0.625), (0.023, r * 0.607)], 28)
+        lathe('HeadlampR', 'Chrome', p, a, [(0.025, r * 0.496), (0.026, r * 0.475), (0.025, r * 0.45)], 28)
+    line = chain((0.424, 0.816), ((0.576, 0.88), (0.762, 0.923), (0.895, 0.928), 36))
     strip = [fn(*p) for p in line]
     loft(
-        'Shell',
+        'HeadlampR',
         'Chrome',
         [
             [p + V((x, y, 0)) for p in strip]
@@ -277,44 +301,57 @@ def front_lamp():
             ]
         ],
     )
-    tube('Shell', 'Led', [p - X * 0.015 for p in strip], 0.0058, 8)
-    line = chain(
-        (0.575, 0.739),
-        ((0.692, 0.706), (0.775, 0.697), (0.819, 0.792), 16),
-        ((0.842, 0.835), (0.877, 0.858), (0.909, 0.925), 10),
+    # The two legs are a single bent optical guide. Its outboard corner
+    # clears both the bevel of the cover and the last reflector.
+    turn = chain(
+        (0.895, 0.928),
+        ((0.914, 0.929), (0.924, 0.922), (0.901, 0.89), 8),
+        ((0.879, 0.858), (0.837, 0.795), (0.793, 0.774), 15),
     )
-    tube('Shell', 'Rim', [fn(*p) - X * 0.022 for p in line], 0.0043, 8)
-    tube('Shell', 'Led', [fn(*p) - X * 0.02 for p in line[15:]], 0.0048, 7)
+    guide = strip + [fn(*p) for p in turn[1:]]
+    tube('HeadlampR', 'Led', [p - X * 0.015 for p in guide], 0.005, 8)
+    line = chain(
+        (0.54, 0.754),
+        ((0.677, 0.74), (0.784, 0.741), (0.832, 0.803), 18),
+        ((0.842, 0.835), (0.877, 0.858), (0.917, 0.923), 10),
+    )
+    tube('HeadlampR', 'Rim', [fn(*p) - X * 0.022 for p in line], 0.0043, 8)
     # Faceted corner reflector set between the two guides.
     for t in seq(0.804, 0.865, 5):
-        p = fn(t, 0.869 + (t - 0.814) * 0.44)
+        p = fn(t, 0.858 + (t - 0.814) * 0.44)
         loft(
-            'Shell',
+            'HeadlampR',
             'Chrome',
             [
                 [p + X * x + Y * y + Z * z for x, z in [(-0.056, -0.014), (-0.029, 0.001), (-0.061, 0.008)]]
                 for y in [-0.018, 0, 0.018]
             ],
         )
-        tube('Shell', 'Projector', [p - X * 0.03 - Y * 0.014, p - X * 0.039 + Y * 0.018], 0.0034, 5)
+        tube('HeadlampR', 'Projector', [p - X * 0.03 - Y * 0.014, p - X * 0.039 + Y * 0.018], 0.0034, 5)
     for i in range(5):
-        lo = 0.557 - i * 0.013
-        a, b = fn(lo, 0.808 + i * 0.003), fn(lo - 0.013, 0.779 + i * 0.009)
-        tube('Shell', 'Chrome', [a - X * 0.04, b - X * 0.026], 0.0042, 6)
+        lo = 0.553 - i * 0.016
+        a, b = fn(lo, 0.822 - i * 0.001), fn(lo - 0.013, 0.761 + i * 0.009)
+        tube('HeadlampR', 'Chrome', [a - X * 0.04, b - X * 0.026], 0.0042, 6)
 
 
 def rear_lamp():
     fn = surface(-1)
-    recess(-1, TAIL_LIGHT, lip=0.006, depth=0.072, lens='Smoke')
+    recess(-1, TAIL_LIGHT, lip=0.006, depth=0.072, lens='Smoke', part='TaillampR')
     for v in [0, 0.031]:
         line = chain(
             (0.265, 0.783 + v * 0.28), ((0.56, 0.782 + v * 0.32), (0.79, 0.784 + v), (0.921, 0.826 + v * 0.25), 23)
         )
-        tube('Shell', 'RedLed', [fn(*p) + X * 0.024 for p in line], 0.007, 7)
+        tube('TaillampR', 'RedLed', [fn(*p) + X * 0.024 for p in line], 0.007, 7)
     line = chain((0.46, 0.784), ((0.661, 0.648), (0.765, 0.687), (0.917, 0.810), 26))
-    tube('Shell', 'RedLed', [fn(*p) + X * 0.022 for p in line], 0.008, 8)
+    tube('TaillampR', 'RedLed', [fn(*p) + X * 0.022 for p in line], 0.008, 8)
     for t in seq(0.615, 0.824, 12):
-        tube('Shell', 'Tail', [fn(t, 0.717 + (t - 0.66) * 0.22) + X * 0.035, fn(t + 0.013, 0.8) + X * 0.035], 0.005, 5)
+        tube(
+            'TaillampR',
+            'Tail',
+            [fn(t, 0.717 + (t - 0.66) * 0.22) + X * 0.035, fn(t + 0.013, 0.8) + X * 0.035],
+            0.005,
+            5,
+        )
 
 
 def outer():

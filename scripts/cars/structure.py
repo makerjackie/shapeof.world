@@ -385,7 +385,7 @@ def floor():
         (0.723, 0.342, 0.78),
     ]
     loft(
-        PART,
+        'Underpan',
         STEEL,
         [
             [
@@ -431,6 +431,7 @@ def structure():
         wheel_houses(direction)
     floor()
     mirror(PART)
+    mirror('Underpan')
     for d, end in [(1, 2.155), (-1, 2.034)]:
         line = [V((d * (end + 0.049 - 0.131 * z**4), 0.408 + 0.013 * z * z, z)) for z in seq(-0.875, 0.875, 18)]
         beam(PART, STEEL, line, (0.09, 0.125), 0.018, n=2)

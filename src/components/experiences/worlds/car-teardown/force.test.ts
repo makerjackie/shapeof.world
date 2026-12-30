@@ -3,7 +3,7 @@ import { MeshStandardMaterial } from 'three'
 import { carryForce, forceFront, REACH, stationAt, stations, WALK_END } from './force'
 import { planCamera, type CameraRequest } from './camera-plan'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
-import { studioRadiance } from './studio-light'
+import { studioRadiance } from '~/components/experiences/automotive/studio-light'
 
 describe('the walk from the piston to the road', () => {
 	it('passes every stop once and in the order of the drive line', () => {

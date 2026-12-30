@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as T from 'three'
-import { assemblyFrame, explodedAssemblyBounds, explodedAssemblyPoints } from './assembly-framing'
+import { assemblyFrame, explodedAssemblyBounds, explodedAssemblyPoints, layoutCorners } from './assembly-framing'
 import { ASSEMBLIES, assemblyParts } from './subassemblies'
 import {
 	VEHICLE_SPEC as S,
@@ -65,6 +65,13 @@ describe('compact teardown views', () => {
 		hidden.visible = false
 		root.add(hidden)
 		const box = explodedAssemblyBounds(root)
+		// The electrical bench, unlike a fixed close-up, must follow the
+		// actual parts even when they have not yet reached the table.
+		const points = layoutCorners(root)
+		expect(points).toHaveLength(8)
+		const current = new T.Box3().setFromPoints(points)
+		expect(current.min.x).toBeCloseTo(0.5)
+		expect(current.max.x).toBeCloseTo(1.5)
 		expect(box.min.x).toBeCloseTo(1.5)
 		expect(box.max.x).toBeCloseTo(2.5)
 		expect(box.getSize(new T.Vector3()).length()).toBeCloseTo(Math.sqrt(3))

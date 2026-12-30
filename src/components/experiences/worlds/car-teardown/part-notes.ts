@@ -22,24 +22,24 @@ const n = (source: PartSource, mates: string[], zh: string, en: string, limit?: 
 })
 export const SOURCE_TEXT: Record<PartSource, TeardownText> = {
 	cad: t('CAD 网格 · Innerscene（CC0）', 'CAD mesh · Innerscene (CC0)'),
-	concept: t('CarConcept 网格（CC BY 4.0）', 'CarConcept mesh (CC BY 4.0)'),
+	concept: t('本站原创轿跑模型', 'Original coupe model'),
 	procedural: t('按参数生成的教学模型', 'Teaching model built from parameters'),
 }
 
 export const PART_NOTES: Record<string, PartNote> = {
-	// Body: CarConcept meshes. The source is a concept-car shell, not body-in-white engineering data.
+	// Original coupe. No material or strength claims are inferred from the model.
 	'body-shell': n(concept, ['body-cabin', 'body-doors', 'body-hood', 'body-hatch'], '外板挂在座舱骨架外面，围出车的外形；车门、发动机盖和后舱盖装在它留出的开口里。', 'The outer panels wrap the cabin frame and give the car its shape; the doors, hood and rear hatch fill its openings.'),
 	'body-roof': n(concept, ['body-cabin', 'body-glazing', 'body-shell'], '立柱把车顶撑在座舱骨架上，立柱之间的开口装风挡和侧窗。', 'The pillars carry the roof on the cabin frame; the openings between them hold the windshield and windows.'),
 	'body-underside': n(concept, ['body-cabin', 'body-shell'], '遮挡底盘部件，减少路面飞溅。', 'Shields the underbody from road spray.'),
-	'body-hood': n(concept, ['body-shell', 'body-lamps'], '盖住发动机舱；“打开机舱”视角里，它带着前灯绕前端转轴掀起。', 'Covers the engine bay; in the open-bay view it lifts about its front pivot, taking the headlamps with it.'),
+	'body-hood': n(concept, ['body-shell', 'body-lamps'], '盖住发动机舱；“打开机舱”视角里，它绕前端转轴掀起。', 'Covers the engine bay; in the open-bay view it lifts about its front pivot.'),
 	'body-hatch': n(concept, ['body-shell', 'body-cabin'], '盖住座椅后方的舱室；拆开时随车身外板一起升起。', 'Covers the compartment behind the seats; in the teardown it rises with the body panels.'),
 	'body-doors': n(concept, ['body-shell', 'body-glazing', 'body-mirrors', 'body-seats'], '每扇门填满车身侧面的开口，内饰板朝向座舱，门上带着后视镜和侧窗。', 'Each door fills a side opening, with its trim facing the cabin; it carries the mirror and side window.'),
 	'body-glazing': n(concept, ['body-roof', 'body-doors', 'body-wipers'], '前风挡、后窗和侧窗嵌在立柱与车门的开口里，靠密封条压紧；雨刮扫过前风挡。', 'The windshield, rear window and side windows sit in the pillar and door openings on gaskets; the wipers sweep the windshield.', t('画面中是半透明着色玻璃，不计折射。', 'Shown as tinted transparent glass, without refraction.')),
 	'body-mirrors': n(concept, ['body-doors', 'body-glazing'], '装在车门前角，驾驶员隔着侧窗看镜面。', 'Mounted at the front corner of each door; the driver sees them through the side windows.'),
-	'body-lamps': n(concept, ['body-hood', 'body-shell'], '前灯装在发动机盖上随它掀起，尾灯和转向灯嵌在车尾；电气系统经线束给它们供电。', 'The headlamps ride on the hood and lift with it; the tail and turn lamps sit in the tail. The electrical system feeds them through the harness.'),
+	'body-lamps': n(concept, ['body-hood', 'body-shell'], '前灯嵌在发动机盖下方，尾灯和转向灯嵌在车尾；电气系统经线束给它们供电。', 'The headlamps sit below the hood; the tail and turn lamps sit in the tail. The electrical system feeds them through the harness.'),
 	'body-wipers': n(concept, ['body-glazing', 'body-shell'], '底座装在前风挡下沿，刮臂贴着玻璃来回扫。', 'The base sits below the windshield and the arms sweep across the glass.'),
-	'body-cabin': n(concept, ['body-seats', 'body-dashboard', 'body-pedals', 'body-underside', 'body-shell'], '骨架、地板和中通道连成座舱；座椅、仪表台和踏板都固定在上面，传动轴从中通道下方穿过。', 'The frame, floor and centre tunnel make up the cabin; seats, dashboard and pedals mount to it, and the propeller shaft runs under the tunnel.', t('原模型是概念车外壳，不是白车身结构，不代表实测材料与强度。', 'The source model is a concept-car shell, not a body-in-white structure; no measured material or strength is implied.')),
-	'body-dashboard': n(concept, ['body-steering-wheel', 'body-cabin'], '仪表上的 0 km/h 是原车模型的固定贴图。回放车速显示在画面旁。', 'The 0 km/h on this dial is part of the original texture. The replay shows speed beside the model.', t('为让出纵置发动机，中央下仪表台、转向和踏板整体后移 0.48 m。', 'The central lower dashboard, steering and pedals were moved 0.48 m rearward as rigid parts to clear the longitudinal engine.')),
+	'body-cabin': n(concept, ['body-seats', 'body-dashboard', 'body-pedals', 'body-underside', 'body-shell'], '骨架、地板和中通道连成座舱；座椅、仪表台和踏板都固定在上面，传动轴从中通道下方穿过。', 'The frame, floor and centre tunnel make up the cabin; seats, dashboard and pedals mount to it, and the propeller shaft runs under the tunnel.', t('白车身为结构示意，不代表实测材料与强度。', 'The body-in-white is illustrative. No measured materials or strength are implied.')),
+	'body-dashboard': n(concept, ['body-steering-wheel', 'body-cabin'], '仪表台在方向盘前方。回放车速显示在画面旁。', 'The dashboard sits ahead of the wheel. The replay shows speed beside the model.'),
 	'body-seats': n(concept, ['body-cabin', 'body-pedals', 'body-steering-wheel'], '座椅骨架固定在地板上。从驾驶席往下看，宽踏板管制动，窄踏板管油门。', 'Frames secure the seats to the floor. Look down from the driver’s seat to find the wide brake pedal and the narrow accelerator.'),
 	'body-steering-wheel': n(concept, ['body-dashboard', 'body-seats'], '方向盘的转角经转向柱传到转向机，见“转向”系统。', 'Turning the wheel sends its angle down the column to the steering rack; see the Steering system.'),
 	'body-pedals': n(concept, ['body-cabin', 'body-seats'], '制动踏板推动助力器和总泵（见“刹车”），油门踏板控制进气量。', 'The brake pedal drives the booster and master cylinder (see Brakes); the accelerator controls how much air the engine takes in.', t('原座舱只保留油门与制动踏板，演示程序控制离合器。','This cockpit shows two pedals. The demonstration operates the clutch.')),
@@ -91,7 +91,7 @@ export const PART_NOTES: Record<string, PartNote> = {
 	'drive-planets': n(made, ['drive-cross', 'drive-side-gears'], '装在十字轴上：两边轮速相同时不自转，转弯时自转，让外侧轮转得更快。', 'Mounted on the cross pin: they do not spin when both wheels match, and spin in a turn so the outer wheel runs faster.'),
 	'drive-cross': n(made, ['drive-differential', 'drive-planets'], '两端固定在差速器壳上，穿过两个行星齿轮。', 'Fixed in the carrier at both ends, it passes through both spider gears.'),
 
-	// Chassis and suspension: procedural linkages; wheels and tyres are CarConcept meshes.
+	// Chassis and suspension: procedural linkages; wheels and tyres are original coupe meshes.
 	'susp-subframes': n(made, ['susp-arms', 'susp-links', 'susp-stabilizers'], '摆臂和后连杆的内端都装在副车架上，副车架再经衬套接到车身。', 'The inner ends of the arms and links mount to it, and it mounts to the body through bushings.'),
 	'susp-arms': n(made, ['susp-subframes', 'susp-knuckles', 'susp-ball'], '内端绕副车架衬套摆动，外端经下球头连到转向节。', 'It pivots on subframe bushings at the inner end and joins the knuckle through the lower ball joint.'),
 	'susp-links': n(made, ['susp-subframes', 'susp-knuckles'], '五根连杆从副车架伸到后轮轮端，一起定住它的位置和角度。', 'Five links run from the subframe to the rear wheel carrier and together fix its position and angles.'),

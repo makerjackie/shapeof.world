@@ -3,7 +3,7 @@ import * as T from 'three'
 import { useFrame } from './animation'
 import { Wheel } from './Wheels'
 import type { SteeringState } from './steering-model'
-import { CutWheel, WheelFace } from './CutWheel'
+import { CutWheel } from './CutWheel'
 import { BrakeCorner } from './BrakeMechanism'
 import { createBrakeState } from './brake-model'
 import { type SuspensionState } from './suspension-model'
@@ -142,12 +142,7 @@ export function RollingWheel({ steer }: { steer: RefObject<SteeringState> }) {
 					<BrakeCorner front={false} index={4} stateRef={brake} compact />
 				</group>
 				<group position-y={R} ref={marker} name="tyre-witness">
-					<WheelFace depth={0.127} />
-					<mesh rotation-x={Math.PI / 2} position-z={0.05}>
-						<cylinderGeometry args={[0.052, 0.065, 0.068, 40]} />
-						<meshStandardMaterial color="#575552" metalness={0.8} roughness={0.41} />
-					</mesh>
-					<mesh position-z={0.149}>
+					<mesh position-z={0.122}>
 						<ringGeometry args={[0.328, 0.369, 8, 1, Math.PI / 2 - 0.067, 0.134]} />
 						<meshStandardMaterial color="#d63a17" emissive="#d63a17" emissiveIntensity={0.25} roughness={0.8} side={T.DoubleSide} />
 					</mesh>

@@ -5,6 +5,10 @@ import { ASSET_INSTALL } from './asset-config'
 /** One transform per rigid assembly. Shared by the mesh, the labels and the
  * camera hand-off. Only the presentation changes, never a hinge or RPM. */
 const { wheels, dimensions, explosion } = S
+// Construction sections are in the original rig coordinates. Only the drawn
+// stations are pulled in to the new fenders. The numerical model stays intact.
+export const LATERAL = 0.836
+export const track = { front: wheels.frontTrack * LATERAL, rear: wheels.rearTrack * LATERAL }
 const shell = 3.113
 const cabin = 1.53
 const engine = 1.51
@@ -18,7 +22,7 @@ export function coupeSystem(name: string): SystemId {
 	if (name.startsWith('Disc')) return 'brakes'
 	if (name === 'Transmission') return 'drivetrain'
 	if (name === 'Mounts') return 'powertrain'
-	if (name === 'Steering') return 'steering'
+	if (name === 'Steering' || name === 'Handwheel') return 'steering'
 	if (name === 'Electrical') return 'electrical'
 	return 'body'
 }
@@ -33,6 +37,7 @@ export function coupeOffset(name: string, amount: number): Point3 {
 			return [0, 0, 0]
 		case 'Electrical':
 			return [0, 0.935 * t, 0.14 * t]
+		case 'Handwheel':
 		case 'Steering':
 			return [0.612 * t, 0.233 * t, -0.28 * t]
 		case 'Transmission':
@@ -41,12 +46,22 @@ export function coupeOffset(name: string, amount: number): Point3 {
 		case 'Mounts':
 			return [engine * t * arm(amount, 0.155, 0.45), 0, 0]
 		case 'Cabin':
+		case 'Underpan':
+		case 'Seats':
+		case 'FloorMats':
+		case 'Dashboard':
+		case 'BrakePedal':
+		case 'Accelerator':
 		case 'Cell':
 			return [0, cabin * t, 0]
 		case 'Hood':
 			return [0, shell * t + 0.22 * arm(amount, 0.39, 1), 0]
 		case 'Hatch':
 			return [0, shell * t, 0]
+		case 'MirrorR':
+		case 'MirrorL':
+		case 'DoorGlassR':
+		case 'DoorGlassL':
 		case 'DoorL':
 		case 'DoorR':
 			return [0, shell * t, 0.555 * s * arm(amount, 0.075, 0.9)]
@@ -56,7 +71,7 @@ export function coupeOffset(name: string, amount: number): Point3 {
 }
 
 const anchors: Record<SystemId, [string, Point3]> = {
-	body: ['DoorR', [-0.556, 0.753, 1.04]],
+	body: ['DoorR', [-0.556, 0.753, 1.09]],
 	electrical: ['Electrical', [...S.electrical.batteryPosition]],
 	powertrain: ['Mounts', [ASSET_INSTALL.engineCenterX, 0.608, 0.176]],
 	drivetrain: ['Transmission', [1.21, S.transmission.axisY + 0.023, 0.074]],
@@ -67,5 +82,6 @@ const anchors: Record<SystemId, [string, Point3]> = {
 export function coupeAnchor(id: SystemId, t: number): Point3 {
 	const [part, p] = anchors[id]
 	const [x, y, z] = coupeOffset(part, t)
-	return [p[0] + x, p[1] + y, p[2] + z]
+	const scale = part === 'Mounts' || part === 'Transmission' ? 1 : LATERAL
+	return [p[0] + x, p[1] + y, p[2] * scale + z]
 }

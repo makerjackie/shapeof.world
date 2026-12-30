@@ -49,24 +49,24 @@ export function planCamera(req: CameraRequest): Lens {
 	switch (place) {
 		case 'whole':
 			return set(
-				[tall ? 0.272 : side ? 0.135 : 0.241, tall ? 0.556 : 0.64, 0],
-				tall ? [1.35, 0.805, 1.075] : [1.19, 0.29, 1.25],
-				tall ? 4.58 : side ? 5.21 : 5.03,
+				[tall ? 0.272 : side ? 0.135 : 0.204, tall ? 0.556 : 0.64, 0],
+				tall ? [1.35, 0.805, 1.075] : [1.035, 0.346, 1.279],
+				tall ? 4.58 : side ? 5.21 : 4.97,
 				2.65, 6,
 				clean || tall ? 0.5 : side ? 0.65 : 0.63, cy,
 			)
 		case 'restore':
 			return set(
-				[0.04, 0.52 + 0.95 * t, 0],
-				tall ? [1.7, 0.8 + 0.3 * t, 0.62] : [0.87, 0.26 + 0.55 * t, 1.15],
-				(tall ? 4.05 : side ? 5.08 : 4.84) + 0.62 * t,
-				2.46 + 1.67 * t,
+				[tall ? .222 : .184, .64 + 1.48 * systemProgress('body',t), 0],
+				tall ? [1.54, .69 - .401 * t, .867] : [.92, .283 + .037 * t, 1.22],
+				(tall ? 4.38 : side ? 5.28 : 5.14) + 1.61*t,
+				2.72 + 2.81 * t,
 				6.0,
 				clean || tall ? 0.5 : side ? 0.65 : 0.63,
 				cy - 0.042 * t,
 			)
 		case 'bay':
-			return set([1.54, 0.517, 0], [1.23, 1.27, 0.81], 1.23, 0.86, 1.62)
+			return set([1.573,.638,.012], [-.348,1.65,1.024], 1.445, .87, 1.73)
 		case 'spark':
 			return set([1.704, tall ? 0.57 : 0.55, 0], [1, 0.05, 0.074], 0.17, tall ? 0.3 : 0.225, 0.29, tall || clean ? 0.5 : 0.642)
 		case 'piston':
@@ -158,7 +158,7 @@ export function planCamera(req: CameraRequest): Lens {
 				case 'drivetrain':
 					return set([0.81, 0.305, 0], [0.58, 0.58, 1.3], 1.3, 0.68, 1.52)
 				case 'steering':
-					return set([1.05, 0.52, 0], [1.42, 0.85, 0.64], 3.18, 1.62, 3.34)
+					return set([1.05, 0.52 + 0.09 * t, 0], [1.42, 0.85, 0.64], 3.18, 1.62, 3.34)
 				case 'chassis':
 					return set(
 						[0, 0.48, 0],
@@ -172,7 +172,7 @@ export function planCamera(req: CameraRequest): Lens {
 				case 'electrical':
 					return set([0, 0.55, 0], [0.81, 1.04, 1.33], 5.64, 3.66, 5.4, clean || tall ? 0.5 : 0.593, clean ? 0.5 : 0.407)
 				case 'body':
-					return set([0, 0.58 + t * 1.48, 0], [1.03, 0.62, 1.18], 4.91 + 0.65 * t, 2.92 + 1.55 * t, 5.8, cx, clean ? 0.5 : 0.41)
+					return set([.182, .696 + t * 1.53, 0], [1.03, .52, 1.28], 5.39 + .58 * t, 3.08 + 1.51 * t, 5.8, cx, clean ? 0.5 : 0.41)
 				default:
 					return set([front, 0.37, 1.1], [-0.62, 0.33, 1.16], 1.29, 0.65, 1.1)
 			}

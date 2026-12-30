@@ -4,7 +4,6 @@ import type { SceneProps } from './Scene'
 import type { Place } from './journey'
 import { MathUtils } from 'three'
 import { coupeOffset } from './coupe-layout'
-import { systemOffset } from './parts'
 
 /** All of these cuts travel within the same metre-scale car. Keep the
  * wider assembly around the detail until it fills the viewing frustum.
@@ -46,7 +45,7 @@ export function useContinuity(p: SceneProps) {
 				break
 			}
 			case 'workshop': {
-				rebase = [...systemOffset('powertrain', 1)]
+				rebase = coupeOffset('Mounts', 1)
 				view = {
 					...p,
 					selected: 'powertrain',

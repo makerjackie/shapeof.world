@@ -1,10 +1,10 @@
 # Car teardown: sources, assembly and model limits
 
-这是一辆虚构的前置后驱双门概念车。开场及拆解采用自建车身，其他近景仍采用 CarConcept。发动机采用 Innerscene CAD 分件，运动由本项目计算。它不代表某品牌车辆或可制造设计。长度单位 m；+X 向前、+Y 向上、+Z 向右。参数入口是 `vehicle-spec.ts`，资产安装与 URL 配置在 `asset-config.ts`。
+这是一辆虚构的前置后驱双门概念车。所有镜头共用本站自建车身和车轮，发动机采用 Innerscene CAD 分件。它不代表某品牌车辆或可制造设计。长度单位 m。+X 向前、+Y 向上、+Z 向右。计算参数见 `vehicle-spec.ts`，安装和资源入口见 `asset-config.ts`。
 
-The opening and the seven-system view use original bodywork, running gear and cabin geometry. The detail views still use the attributed v2 assets. Both share the same wheel centres, engine and kinematics. The separation distances are illustrative.
+The full journey uses one original coupe, its wheels and the existing Innerscene engine. The split distances are illustrative. The experimental rigs retain their original physical dimensions.
 
-## 开场与七系统拆解用车（v3）
+## 完整轿跑与七系统拆解（v4）
 
 这是为本站设计的虚构双门轿跑。车身曲面、轮组、白车身、内饰与悬架由本站用 Blender 生成，脚本在 `scripts/cars/`。机舱内保留原 Innerscene 直列四缸 CAD（下表）。尺寸用米。拆解间距及引线为示意，不是维修顺序。
 
@@ -15,7 +15,7 @@ The opening and the seven-system view use original bodywork, running gear and ca
 | 前置后驱双门车比例 | Vantage 长 4465、宽 1942（不含镜）、高 1273、轴距 2704、前悬 896、后悬 865 mm。车顶顶点在两轴中点之后，后翼子板在轮拱上方隆起。 | Aston Martin [Vantage Hyper Red，附件 1](https://media.astonmartin.com/vantage-hyper-red-press-kit/?lang=eng) 与[前置后驱布局说明](https://media.astonmartin.com/introducing-new-vantage-engineered-for-real-drivers/?lang=eng) |
 | 直四轿跑、制动及悬架 | GR Supra 2.0 为直列四缸，长 4379、宽 1854、高 1292、轴距 2470 mm。前麦弗逊支柱，后五连杆，前后通风制动盘。 | Toyota GB [GR Supra 2.0 规格表](https://media.toyota.co.uk/the-toyota-gr-supra-2-0/) 与[同代外观照片](https://media.toyota.co.uk/images/gr-supra-3-0l-manual-exterior-static-2022-current/) |
 | 风挡、座舱与尾门的转折 | 对照侧面、斜前、斜后和高机位照片，检查前轮到 A 柱的距离和座舱在后轮之前的收束。 | Jaguar [2021 F‑TYPE R Coupé 摄影集](https://media.jaguar.com/en-us/image-packs/2021-jaguar-f-type-r-coupe)，仅看轮廓，不据此推断传动方式 |
-| 本站的安装尺寸 | 轴距 2799.743、轮距前 1952.168 / 后 1964.218、轮半径 383.759 mm，沿用 v2 的实测几何。轮胎与轮辋无商标或规格标注。 | 下表及 `vehicle-spec.ts` 的 `dimensions`、`wheels`，未用实车比例反推 |
+| 本站的安装尺寸 | 轴距 2799.743、轮半径 383.759 mm。原独立实验台轮距前 1952.168、后 1964.218 mm。轿跑车身和车轮横向站位用原值 × 0.836，前 1632.012、后 1642.086 mm。未改变阿克曼转向等计算。 | 原实验数据见下表及 `vehicle-spec.ts`。展示变换见 `fit_station`、`coupe-layout.ts`。制动盘直径和厚度单独保留 |
 | 钣金缝 | 可见开口标称约 4 mm，按本次造型要求设定。属于设计选择，未找到适用于所有车型的统一标准。 | `scripts/cars/body.py` 的 `GAP`，视角、卷边和曲率会影响投影宽度 |
 
 ### 导出实测与装配
@@ -24,7 +24,7 @@ The opening and the seven-system view use original bodywork, running gear and ca
 
 | 核对项 | 数值与范围 | 依据 |
 | --- | --- | --- |
-| 外廓 | 长 4775、宽 2259、高 1418 mm，含外后视镜宽 2534 mm。前悬约 1063、后悬约 912 mm。 | `scripts/cars/build.py` 的 `check_geometry`，其中 `Shell` 的 X 范围为 −2.3122 到 2.4627 m，车高取 `Canopy` 到地面。为保留原有轮距和轮胎，这辆车比表中的实车宽。 |
+| 外廓 | 长 4758.75、宽 1901.31、高 1357.35 mm，含外后视镜宽 2118.13 mm。前悬约 1048、后悬约 911 mm。 | `scripts/cars/build.py` 的 `check_geometry`。外壳 X 范围 −2.31130 到 2.44745 m，车高取车顶到地面，镜宽取两个镜壳的侧界。 |
 | 制动盘 | 前 320 × 28 mm，36 条通风筋。后 300 × 12 mm，实心。 | 本站制动系统的示例参数，见 `vehicle-spec.ts`、`brake-render-geometry.ts` 和 `scripts/cars/wheels.py`，与上表实车参照独立。 |
 | 四缸机 | 沿用 CAD 原比例，曲轴中心 (1.56, 0.305, 0) m。拆开时沿 +X 移动 1.51 m，细线指回原安装位置。 | 下面的 v2 CAD 测量值，进气口和支座位置见 `scripts/cars/systems.py`。位移是为看清部件设定的展示距离。 |
 | 运动范围 | 车身、座椅、悬架、线束及传动外壳在总览采用静止姿态。 | `coupe-layout.test.ts` 以 1% 步长检查同轴拆分、车轮与制动盘的间距、气缸盖与前横梁和横向线束的让位。没有进行每个紧固件的完整干涉分析。 |
@@ -35,24 +35,22 @@ The opening and the seven-system view use original bodywork, running gear and ca
 
 | Asset | Author and primary source | License | Changes and use |
 | --- | --- | --- | --- |
-| CarConcept | Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, based on Unity Fan. [Khronos asset](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), [license](https://github.com/KhronosGroup/glTF-Sample-Assets/blob/main/Models/CarConcept/LICENSE.md) | CC BY 4.0; logos/trademarks are excluded | Preserved native scale and exterior proportions. Converted axes, recentered wheelbase, removed Khronos plates/emblem and branded tyre image, removed placeholder engine, axles and incompatible source brakes. Rigid wheels are aligned to their actual axle; doors, hood, cabin and shell separate in stages. Paint adjusted; Draco geometry and embedded KTX2 retained. |
-| Original Concept Car 004 | [Unity Fan / unityfan777](https://sketchfab.com/3d-models/free-concept-car-004-public-domain-cc0-4cba124633eb494eadc3bb0c4660ad7e) | Creator description explicitly declares CC0; platform API metadata previously said Free Standard | Attribution chain only. We use the independently licensed Khronos derivative above; the original download is not included. |
+| Earlier dimensional reference | Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, based on Unity Fan. [Khronos CarConcept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), [CC BY 4.0](https://github.com/KhronosGroup/glTF-Sample-Assets/blob/main/Models/CarConcept/LICENSE.md) | Historical measurements only | The v2 wheelbase, rolling radius and rig track survive as numerical inputs. No source mesh, material, logo or image is included in the v4 car. |
 | Four Cylinder Inline Piston Engine — Assembled | [Innerscene](https://www.innerscene.com/tools/library/3d-parts/four-cylinder-inline-piston-engine-assembled-bc359a0b) | CC0, public domain | STEP converted to mesh; 1.5 mm casting bevels, authored material palette, baked source transforms and motion pivots. Removed static cams/springs/belt in favor of calculated profiles, deforming springs and moving timing chain. Added hoses, wiring, coils, mounts, radiator and reservoir. |
-| Metal032 | [ambientCG](https://ambientcg.com/view?id=Metal032), [license](https://docs.ambientcg.com/license/) | CC0 | Downloaded for comparison but **not shipped or loaded**. Cast iron, aluminium, steel, rubber and plastic use original numeric materials; the CarConcept surface maps remain part of its CC BY asset. |
-| Mesh simplification | [meshoptimizer](https://github.com/zeux/meshoptimizer), Arseny Kapoulkine | MIT. The existing `meshoptimizer/simplifier` produces reduced shadow silhouettes at runtime. Displayed surfaces and picking retain their own geometry. |
-| Decoder runtime | Google Draco and Basis Universal, distributed in Three.js | Apache-2.0 | Self-hosted decoder JS/WASM next to assets. Production upload must include the upstream license notices. Three.js MIT; no new runtime package. |
+| Mesh simplification | [meshoptimizer](https://github.com/zeux/meshoptimizer), Arseny Kapoulkine | MIT | The existing simplifier produces shadow silhouettes at runtime. Displayed surfaces and picking retain full geometry. |
+| Decoder runtime | Google Draco, distributed in Three.js | Apache-2.0 | Existing self-hosted JS/WASM. Keep the upstream license notices. Three.js uses the MIT license. |
 
-The two in-world loading frames in `art/` show the original v3 coupe. Recreate them with `tools/render-arrival.mjs`. The CarConcept credit above covers the remaining v2 views.
+The two loading frames in `art/` show the v4 coupe. Recreate them with `tools/render-arrival.mjs`.
 
-In v2, the central lower dashboard, steering assembly and pedals are translated rearward by 0.48 m as rigid parts to accommodate the longitudinal engine. The silhouette, glazing, seats and vehicle scale are unchanged. A new firewall has an opening for the transmission tunnel. The bay inspection view hides the overhanging canopy glazing so the engine remains visible. This is an authored front-engine conversion, not a claim about the source car's factory arrangement.
+The new body is lofted in three views. Untrimmed derivatives determine the panel normals. The shell and doors return into a physical recess. The spare green vertex channel encodes distance to these edges over 130 mm to filter the projected line. `../../automotive/paint.ts` evaluates a dedicated studio environment at the reflected ray, with a dark middle band and light floor. These are authored rendering choices.
 
 本项目增加的软管、附件安装件和防火墙为虚构装配。静态外观不是燃油、冷却或 ECU 仿真。参考图仅供私下对照，未复制其几何或图像。
 
-## Measured geometry and chosen parameters (v2 and shared mechanics)
+## Dimensions of the shared experimental rigs and CAD
 
 | Parameter | Value and evidence |
 | --- | --- |
-| Body native envelope | 4.357386 × 2.542321 × 1.148896 m, including original wheel poses/mirrors; no nonuniform scale |
+| Original rig reference | 4.357386 × 2.542321 × 1.148896 m, historical bounds in `vehicle-spec.ts`. For the new car use the v4 envelope above. |
 | Wheelbase / axle X | 2.799743 m / ±1.3998715 m |
 | Front / rear track | 1.952168 / 1.964218 m |
 | Wheel radius | 0.383759 m, measured geometry; used by speed, steering and brake models. Legacy 235/40 R19 constructor data is not asserted as this concept's tyre marking. |
@@ -70,9 +68,9 @@ In v2, the central lower dashboard, steering assembly and pedals are translated 
 | Enclosure upper envelope | Cover reaches Y .721 m; original mounting frame crossbars X 1.12 / 1.98, side rails Z ±.36 |
 | Mass / weight distribution | 1,550 kg / 52% front, representative choices, not measured asset properties |
 
-For v2, the core block/head/cover envelope versus every source car triangle is checked during preparation. At this installation no body/hood/dashboard triangle crosses those envelopes after the central controls are moved. This conservative geometry check is not a full collision sweep over every hose, wire or suspension travel.
+The clearance and projection checks cover the major exterior and engine assemblies. Small fittings, hoses and moving suspension components have not undergone a complete collision sweep.
 
-The body inspection cards isolate complete meshes for the steering wheel, dashboard and footwell. Menu and share targets use the installed GLB's node bounds. Four staggered seat backs are visible in the upholstery meshes grouped by finish. The driver sits on the centre line and the 0 km/h on the dashboard is a fixed texture. Along the car's transverse axis, `InteriorSteeringWheel02` spans about 340 mm and `InteriorPedalBrake` about 160 mm. The clear coat, tinted reflections, seat fabric, rim and rubber roughness are exhibit finishes. Existing texture and mesh data are shared across the views.
+The driver sits on the centre line among four staggered seats. The card targets use individual GLB assemblies. The measured transverse spans of `Handwheel` and `BrakePedal` are 334.76 and 160.01 mm. The side glazing consists of two movable and two fixed panes, plus front and rear screens. The front-hinged hood opens above the fixed lamps.
 
 ## How to read the animation
 
@@ -86,11 +84,11 @@ Web Audio schedules ignition and valve impulses against the same angular clock. 
 
 ## Part cards
 
-Every inspectable group (106 across seven systems) has a card: name, function, how it works with its neighbours, a typical material (or, for CarConcept parts, the visible finish: the source states no materials), quantity, key data, and the origin of its shape: **CAD mesh** (Innerscene, CC0), **CarConcept mesh** (CC BY 4.0) or **teaching model built from parameters**. Display limits (20× brake gaps, illustrative harness routing, coil shapes, chain links) are printed on the card.
+The part cards identify Innerscene CAD, original coupe meshes and procedural teaching models separately. The cards state display exaggerations such as the 20× running clearances at the brakes.
 
 Engine card dimensions are axis-aligned bounds of the installed CAD parts, measured in the engine frame (crank axis at origin) in the running world, 2026-12-20: block 456 × 385 × 244 mm; liner outside diameter 94.9 mm; head gasket 1.5 mm; head height 96.5 mm; cam cover 447 × 231 mm; crankshaft length 588 mm; flywheel 246 mm × 24 mm; piston 88 mm × 54 mm; valve head 23 mm; intake plenum Ø72 × 384 mm; runner outside diameter 40 mm. The timing housing at x = +226…+244 mm is the front (timing) end. Sump depth ≈ 100 mm and length 468 mm follow the sump envelope above. Bore, stroke, rod centres, displacement, valve timing, lift and the 78 / 38 mm accessory pulleys are the values in the tables above. Procedural valve springs (6 turns, Ø15 mm, 2 mm wire, 25 mm installed length at zero lift) and the 260-link chain are illustrative.
 
-Wheel and tyre cards use the measured CarConcept wheel radius 0.383759 m; no tyre size marking is asserted. "How it works with its neighbours" sentences describe the generic arrangement of these assemblies (principle references below); they are not claims about a specific production car.
+Wheel and tyre cards use the original rig wheel radius 0.383759 m; no tyre size marking is asserted. "How it works with its neighbours" sentences describe the generic arrangement of these assemblies (principle references below); they are not claims about a specific production car.
 
 ## Mechanical equations and boundaries
 
@@ -104,7 +102,7 @@ Hydraulics: pressure = pedal force × 3.5 × 4 / master area (23.8 mm bore). Fro
 
 Suspension solves a two-degree-of-freedom quarter car with unilateral road contact at each axle: 360 kg sprung / 40 kg unsprung; spring 30 kN/m; tyre 250 kN/m; damping 2,000 / 3,000 / 4,500 N·s/m. Gravity is balanced at the displayed static ride height. A .9 m raised-cosine bump reaches the rear after wheelbase/speed; RK4 steps of 1/480 s are bisected down to 1/15360 s near contact changes. The road can push the tyre but cannot pull it. Peak readouts track absolute front wheel and front body travel every 1/480 s. The plot shows a sample every eight steps, so a narrow peak may fall between plotted points. The upward support force is max(0, 400 g + 250000 (road − wheel)) in SI units. Arms, dampers and fixed-turn springs follow the resulting state, including the exposed brake corner. Both sides share the same motion. Roll, bump stops and spatial multi-link constraints are omitted. Four quarters sum to 1,600 kg, intentionally a separate reference model from the 1,550 kg braking mass.
 
-Body and electrical views describe placement and purpose; no structural stress, crash rating, battery chemistry or electric-current solution is calculated. Source CarConcept material allocation is unknown; old authored safety-cage strength colors are not shown as measured CarConcept metallurgy.
+Body and electrical views describe placement and purpose. The illustrative structure does not simulate stresses, crash ratings, battery chemistry or current.
 
 Harness branches, connector positions and lamp optics illustrate function. The alternator fan shares the pulley axis and uses a crank-to-pulley radius ratio of 78∶38. The scene does not solve the electrical circuit, fuse trip curves, starter engagement or lamp photometry.
 
@@ -126,7 +124,7 @@ Pumping and friction follow the interpretation in [FHWA-RD-98-030, Appendix A, e
 
 ## Colour of force, and a check of the numbers
 
-Red marks parts that carry the push of the gas. Slate blue marks the same parts when the wheels drive the engine. The colour shows the path, not stress or temperature. Along the drive line all four cylinders take turns firing. The model uses the firing order 1–3–4–2. The studio light is painted by `studio-light.ts`; no environment map is downloaded.
+Red marks parts that carry the push of the gas. Slate blue marks the same parts when the wheels drive the engine. The colour shows the path, not stress or temperature. Along the drive line all four cylinders take turns firing. The model uses the firing order 1–3–4–2. The studio light is painted by `../../automotive/studio-light.ts`; no environment map is downloaded.
 
 Checked 2026-12-29. Four bores of 89 mm × 100 mm give 2.49 L. First gear is 32/22 × 39/15 = 3.78, and the 41/11 final drive makes 14.1 in total, so 800 rpm at the crank gives 56.8 rpm at the wheels. Third gear totals 5.84 and gives 137.0 rpm. Torque figures ignore losses. An open differential splits the carrier torque equally, hence 7.0× on each half shaft in first gear. One power stroke per cylinder in two turns agrees with [NASA Glenn's four-stroke page](https://www.grc.nasa.gov/www/k-12/airplane/engopt.html). The average of the two axle speeds agrees with [MathWorks, Differential](https://www.mathworks.com/help/sdl/ref/differential.html).
 
@@ -140,8 +138,8 @@ Checked 2026-12-29. Four bores of 89 mm × 100 mm give 2.49 L. First gear is 32/
 
 ## Loading and reproduction
 
-The opening requests `/assets/car-teardown/v3/coupe.glb` (1,424,568 bytes). The shared `v2/engine.glb` (685,492 bytes) is prepared after the opening appears, or immediately if requested. The two models total 2,110,060 bytes. The other views retain `v2/car.glb` and the working mechanisms. Both sets use the v2 decoder directory. The Worker maps asset paths to R2.
+The opening requests `/assets/car-teardown/v4/coupe.glb` (1,730,392 bytes) and the shared `v2/engine.glb` (685,492 bytes) together. Total 2,415,884 bytes. They share the v2 Draco decoder. All body inspections, moving wheel rigs, teardown and reassembly reuse this coupe. The suspension cutaway adds a deformable tyre section around the same rim.
 
-For a self-contained local preview, mirror the files listed in [assets.sha256](assets.sha256) under the Git-ignored `public/assets/car-teardown/v2/` and check the digests from there. Generate the [v3 model](assets-v3.sha256) in the adjacent `v3/` directory. For different base URLs set `VITE_CAR_ASSET_BASE` (v2) and `VITE_COUPE_ASSET_BASE` (v3) separately. Asset preparation scripts live in [tools](tools/). The model binaries stay out of Git.
+For a self-contained local preview, mirror the files listed in [assets.sha256](assets.sha256) under the Git-ignored `public/assets/car-teardown/v2/` and check the digests from there. Generate the [v4 model](assets-v4.sha256) in the adjacent `v4/` directory. For different base URLs set `VITE_CAR_ASSET_BASE` (v2) and `VITE_COUPE_ASSET_BASE` (v4) separately. Asset preparation scripts live in [tools](tools/). The model binaries stay out of Git.
 
 The English route is `/car-teardown` and the Chinese route is `/zh/car-teardown`. Running share links start the selected experiment with its settings. Paused links additionally store the pose and instrument readings. [Chinese notes and further primary references](SOURCE.md).

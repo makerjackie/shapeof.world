@@ -1,64 +1,10 @@
-import type * as T from 'three'
-import {GLTFLoader, type GLTF} from 'three/addons/loaders/GLTFLoader.js'
-import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js'
-import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js'
-import {carAssetUrl, completeGlb, CAR_ASSET_BYTES, type AssetProgress} from './asset-config'
+import { loadVehicle } from '~/components/experiences/automotive/load'
+import { carAssetUrl, CAR_ASSET_BYTES, type AssetProgress } from './asset-config'
 
-type Progress = (state: AssetProgress) => void
-const pending = new Map<string, Promise<ArrayBuffer>>()
-async function bytes(file: string, phase: AssetProgress['phase'], progress: Progress) {
-	const url = carAssetUrl(file)
-	let task = pending.get(url)
-	if (!task) {
-		const fetchBuffer = async (cache: RequestCache) => {
-			const response = await fetch(url, {cache})
-			if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`)
-			const total = Number(response.headers.get('content-length')) || 0
-			const reader = response.body?.getReader()
-			if (!reader) return response.arrayBuffer()
-			const chunks: Uint8Array[] = []
-			let loaded = 0
-			while (true) {
-				const {done, value} = await reader.read()
-				if (done) break
-				chunks.push(value)
-				loaded += value.length
-				progress({phase, loaded, total: total || CAR_ASSET_BYTES[file] || 0, ready: false})
-			}
-			const result = new Uint8Array(loaded)
-			let offset = 0
-			for (const chunk of chunks) {
-				result.set(chunk, offset)
-				offset += chunk.length
-			}
-			return result.buffer
-		}
-		task = (async () => {
-			const data = await fetchBuffer('default')
-			if (completeGlb(data)) return data
-			const retry = await fetchBuffer('reload')
-			if (!completeGlb(retry)) throw new Error(file + ' is incomplete')
-			return retry
-		})()
-		pending.set(url, task)
-		task.catch(() => pending.delete(url))
-	}
-	return task
-}
-export async function loadCarAsset(
-	file: string,
-	renderer: T.WebGLRenderer,
-	phase: AssetProgress['phase'],
-	progress: Progress,
-): Promise<GLTF> {
-	const draco = new DRACOLoader().setDecoderPath(carAssetUrl('decoders/draco/gltf/'))
-	const ktx = new KTX2Loader().setTranscoderPath(carAssetUrl('decoders/basis/')).detectSupport(renderer)
-	try {
-		const loader = new GLTFLoader().setDRACOLoader(draco).setKTX2Loader(ktx)
-		const data = await bytes(file, phase, progress)
-		return await loader.parseAsync(data, carAssetUrl(file).slice(0, -file.length))
-	} finally {
-		draco.dispose()
-		ktx.dispose()
-	}
+export function loadCarAsset(
+ file:string, phase:AssetProgress['phase'], progress:(state:AssetProgress)=>void
+) {
+ return loadVehicle(carAssetUrl(file),carAssetUrl('decoders/draco/gltf/'),(loaded,total)=>{
+  progress({phase,loaded,total:total||CAR_ASSET_BYTES[file]||0,ready:false})
+ })
 }

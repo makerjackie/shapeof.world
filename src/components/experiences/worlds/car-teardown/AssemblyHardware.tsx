@@ -321,7 +321,28 @@ function cooling(p: Fittings) {
 	p.cap('alloy', [2.036, 0.366, 0.225], 'x', 0.012, 0.011)
 }
 
+/** The longitudinal engine sits forward of the cowl. A sealed plenum
+ * bridges the gap from the base of the windscreen to the rear of the bay. */
+function cowl(p: Fittings) {
+	p.box('boot',[1.584,.079,0], [1.119,.015,1.042], .005)
+	p.box('boot', [.923,.647,0], [.556,.16,1.036], .028)
+	p.box('cover', [.931,.751,0], [.54,.077,.931], .018)
+	p.box('rubber', [1.197,.757,0], [.033,.049,.966], .012)
+	p.box('boot', [.738,.787,0], [.102,.028,.85], .008)
+	for(const side of [-1,1]) {
+		p.box('rubber', [.949,.782,side*.28], [.221,.034,.326], .016)
+		for(let i=0;i<12;i++)
+			p.box('boot', [.852+i*.017,.799,side*.28], [.009,.011,.278],.003)
+		for(const z of [.085,.449]) {
+			p.cap('steel',[1.098,.792,side*z],'y',.012,.012,6)
+			p.cap('boot',[1.098,.799,side*z],'y',.006,.002,6)
+		}
+		p.span('rubber',[1.123,.74,.44*side],[1.215,.649,.42*side],.016)
+	}
+}
+
 function bayEquipment(p: Fittings) {
+	cowl(p)
 	bulkhead(p)
 	brakeHydraulics(p)
 	airFilter(p)

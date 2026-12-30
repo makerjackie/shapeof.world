@@ -1,4 +1,4 @@
-"""Small surface and tool library for the coupe. Metres, X nose, Y up, Z right.
+"""Small surface and tool library for the cars. Metres, X longitudinal, Y up, Z lateral.
 
 Panels are tessellated *after* defining the smooth surface. In particular a
 shut line is made of two distinct boundaries returned into the panel, not
@@ -17,6 +17,7 @@ ZERO = V((0, 0, 0))
 TAU = 2 * pi
 parts = defaultdict(lambda: defaultdict(lambda: [[], [], []]))
 instances = {}
+shut_lines = []
 
 
 def clamp(x, lo=0.0, hi=1.0):
@@ -144,7 +145,7 @@ def ccw(loop):
     return vs
 
 
-def trimmed(part, mat, fn, outer, holes=(), samples=(), flip=False):
+def trimmed(part, mat, fn, outer, holes=(), samples=(), flip=False, shading=None):
     """Blender's constrained Delaunay in the parameter plane. Interior
     holes are true cuts, independent of the curvature of the panel."""
     points, loops = [], []
@@ -154,7 +155,7 @@ def trimmed(part, mat, fn, outer, holes=(), samples=(), flip=False):
     points.extend(V(p) for p in samples)
     vertices, _, fs, _, _, origins = geometry.delaunay_2d_cdt(points, [], loops, 1, 1e-6)
     fs = [f for f, inside in zip(fs, origins) if inside == [0]]
-    ns = [normal(fn, *p) * (-1 if flip else 1) for p in vertices]
+    ns = [shading(*p) if shading else normal(fn, *p) * (-1 if flip else 1) for p in vertices]
     mesh(part, mat, [fn(*p) for p in vertices], fs, ns, flip)
 
 

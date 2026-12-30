@@ -18,6 +18,7 @@ import { useDrive, type Drive } from './use-drive'
 import { DriveDeck, Instruments, useDial } from './DriveDeck'
 import { DescentPanel } from './DescentPanel'
 import { PartInspector, SystemPicker, type PartAnchors } from './EnginePartsUI'
+import '~/components/experiences/automotive/paper.css'
 import './styles/car-teardown.css'
 
 const icons = { car: CarProfile, fire: Lightning, drive: GearSix, road: SteeringWheel, strip: Stack }
@@ -248,6 +249,7 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 			<ShareSnapshot drive={drive} state={{ ...publishSetup(s), ...pose }} summary={shareSummary()} question={tx(journey.whole.text)} />
 			<div
 				className="ct-world"
+				data-car-paper=""
 				{...panChapters}
 				data-ready={ready}
 				data-frame={first}

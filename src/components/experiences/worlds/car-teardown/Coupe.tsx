@@ -4,7 +4,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { ASSET_INSTALL } from './asset-config'
 import { coupeOffset, coupeSystem } from './coupe-layout'
 import type { Point3 } from './parts'
-import { coupeFinish } from './coupe-finishes'
+import { finishCoupe } from './coupe-model'
 import { useOwnedGroup } from './resource-lifetime'
 import { guardHiddenGroup } from './visibility'
 
@@ -16,16 +16,7 @@ function prepare(asset: GLTF) {
 		const name = node.name
 		node.userData.coupeSystem = coupeSystem(name)
 		if (node instanceof T.Group) guardHiddenGroup(node)
-		node.traverse((m) => {
-			if (!(m instanceof T.Mesh)) return
-			const id = m.material.name
-			const material = (finishes[id] ??= coupeFinish(id))
-			material.name = id
-			material.vertexColors = !!m.geometry.getAttribute('color')
-			m.material = material
-			m.castShadow = !material.transparent
-			m.receiveShadow = !material.transparent
-		})
+		finishCoupe(node, finishes)
 		return { node, name, origin: node.position.clone() }
 	})
 	// The air box and cradle leave with the casting. Hoisting the shell
@@ -60,7 +51,11 @@ export function Coupe({ asset, amount, detailed, lift, bank, leaving }: CoupePro
 			<primitive object={root} ref={lift} dispose={null} />
 			<primitive object={mounts} position={bank} dispose={null} />
 			{/* Keep the guide mounted so its two programs are ready before the engine moves. */}
-			<group name="engine-install-axis" visible={!leaving && length > 0.025} position={[ASSET_INSTALL.engineCenterX, ASSET_INSTALL.crankY, 0]}>
+			<group
+				name="engine-install-axis"
+				visible={!leaving && length > 0.025}
+				position={[ASSET_INSTALL.engineCenterX, ASSET_INSTALL.crankY, 0]}
+			>
 				<mesh position-x={length / 2} rotation-z={Math.PI / 2} scale-y={length || 1} raycast={() => {}}>
 					<cylinderGeometry args={[0.005, 0.005, 1, 8]} />
 					<meshBasicMaterial color="#554d44" transparent opacity={0.6} depthWrite={false} />

@@ -6,7 +6,7 @@ import * as T from 'three'
 import { useFrame } from './animation'
 import type { PartAnchors } from './EnginePartsUI'
 
-/** Part inspection for imported assets (CAD engine, CarConcept body and wheels). Their meshes cannot be
+/** Part inspection for imported assets (CAD engine, coupe body and wheels). Their meshes cannot be
  * wrapped one by one in TeardownPart, so each mesh (or an ancestor) carries `userData.teardownId` and one
  * handler on the asset root resolves the hit. Picking runs through `inspectionEvents` (no raycasts while
  * orbiting, 4 mm line tolerance, nearest hit per object), so restoring inspection does not bring back the
@@ -48,7 +48,7 @@ export function highlightMaterial(original: T.Material, lift = .16) {
 	copy.roughness = Math.max(0.2, copy.roughness * 0.85)
 	return copy
 }
-/** A unit is the tagged node (a CAD part, a CarConcept node, a procedural group). Paired and repeated
+/** A unit is the tagged node (a CAD part, a coupe assembly, a procedural group). Paired and repeated
  * parts (two doors, sixteen valves) are separate units; the label goes to the nearest large one, not to
  * the empty space between them. */
 type Unit = { name?: string; meshes: T.Mesh[]; corners: T.Vector3[][] }

@@ -1,5 +1,7 @@
 import * as T from 'three'
-import { clamp, type Point } from './fabrication'
+import { createStudioEnvironment } from '~/components/experiences/automotive/studio-light'
+import { vertexShader, fragmentShader } from '~/components/experiences/automotive/sweep'
+import { clamp } from './fabrication'
 import { createPass, grain, passSurface } from './mountain-pass'
 
 /** A moving sweep, two broad light cards and two long strips reflected in the
@@ -200,15 +202,52 @@ export function createStudio(renderer:T.WebGLRenderer,scene:T.Scene,small:boolea
   const env=softboxes(renderer)
   scene.environment=env.texture
   scene.environmentIntensity=.78
-  const key=(position:Point,power:number,color:number)=>{
+  // One set of lights with two occupancies. Keep all the original
+  // directions and intensities for the cutaway, motor and hill scenes.
+  const lights = ([
+    [[-5,7,2.5],1.3,0xfff2e6], [[1.3,3,-5],1.86,0xc4e5ff], [[5,1,1.5],.59,0xffd5b2],
+  ] as const).map(([position,power,color])=>{
     const lamp=new T.DirectionalLight(color,power)
-    lamp.position.set(...position)
+    lamp.position.fromArray(position)
     scene.add(lamp)
+    return lamp
+  })
+  const fill=new T.HemisphereLight(0xc6dfff,0x8396a9,.51)
+  scene.add(fill)
+  const photo=createStudioEnvironment()
+  const paper={
+    hub:{value:[1.45,.812,.812,0]},motor:{value:12},opening:{value:0},grounded:{value:1},coverage:{value:1},direction:{value:-1}
   }
-  key([-5,7,2.5],1.3,0xfff2e6)
-  key([1.3,3,-5],1.86,0xc4e5ff)
-  key([5,1,1.5],.59,0xffd5b2)
-  scene.add(new T.HemisphereLight(0xc6dfff,0x8396a9,.51))
+  const sweep=new T.Mesh(new T.SphereGeometry(79,32,12),new T.ShaderMaterial({
+    vertexShader,fragmentShader,uniforms:paper,transparent:true,depthWrite:false,side:T.BackSide,toneMapped:false,
+  }))
+  sweep.material.forceSinglePass=true
+  sweep.renderOrder=-10
+  scene.add(sweep)
+  let previous=-1
+  function setting(booth:number,spread:number) {
+    sweep.visible=booth>.001
+    paper.hub.value[3]=spread*.45
+    paper.opening.value=spread
+    if(previous===booth)return
+    previous=booth
+    paper.coverage.value=booth
+    const on=booth>.5
+    scene.environment=on?photo:env.texture
+    scene.environmentIntensity=on?.845:.78
+    renderer.toneMapping=on?T.NeutralToneMapping:T.ACESFilmicToneMapping
+    renderer.toneMappingExposure=on?.96:.908
+    lights[0].position.set(-5+2.67*booth,7-.63*booth,2.5+2.05*booth)
+    lights[0].intensity=1.3+.24*booth
+    lights[0].color.set(on?0xfff4e6:0xfff2e6)
+    lights[1].position.set(1.3+3.2*booth,3+.2*booth,-5+booth)
+    lights[1].intensity=1.86-1.25*booth
+    lights[1].color.set(on?0xfff8ef:0xc4e5ff)
+    lights[2].intensity=.59*(1-booth)
+    fill.intensity=.51-.09*booth
+    fill.color.set(on?0xfffaf2:0xc6dfff)
+    fill.groundColor.set(on?0xb8ada0:0x8396a9)
+  }
   const mirror=new T.WebGLRenderTarget(small?384:768,small?256:480,{
     minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true,depthBuffer:true,
   })
@@ -233,7 +272,8 @@ export function createStudio(renderer:T.WebGLRenderer,scene:T.Scene,small:boolea
   scene.add(dome,floor)
   const n=new T.Vector3(), gaze=new T.Vector3(),up=new T.Vector3()
   let delay=0
-  function render(camera:T.PerspectiveCamera,pitch:number,dt:number,outside:number,distance:number,spread:number,body:number,braking:number,station:number,reflect:boolean,force=false,downhill=false) {
+  function render(camera:T.PerspectiveCamera,pitch:number,dt:number,outside:number,distance:number,spread:number,body:number,braking:number,station:number,reflect:boolean,force=false,downhill=false,booth=0) {
+    setting(booth,spread)
     if(downhill&&!pass) {
       pass=createPass(small)
       scene.add(pass.root)
@@ -245,7 +285,8 @@ export function createStudio(renderer:T.WebGLRenderer,scene:T.Scene,small:boolea
       if(downhill)pass.place(distance,pitch,camera)
     }
     // Rough asphalt has no planar mirror. Avoid a second full vehicle pass.
-    reflect=reflect&&!downhill
+    reflect=reflect&&!downhill&&booth<.985
+    dome.visible=floor.visible=booth<.999
     floor.rotation.set(-Math.PI/2,0,pitch,'ZXY')
     uniforms.outside.value=outside
     uniforms.distanceM.value=distance
@@ -277,5 +318,5 @@ export function createStudio(renderer:T.WebGLRenderer,scene:T.Scene,small:boolea
     }
     renderer.render(scene,camera)
   }
-  return {render,dispose(){ mirror.dispose();env.dispose() }}
+  return {render,dispose(){ mirror.dispose();env.dispose();photo.dispose() }}
 }

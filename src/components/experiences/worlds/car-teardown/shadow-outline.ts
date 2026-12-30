@@ -28,8 +28,8 @@ function outline(g: T.BufferGeometry) {
 	if (g.index) index.set(g.index.array)
 	else for (let i = 0; i < count; i++) index[i] = i
 	if (count > 108 && available) {
-		const target = 3 * Math.max(12, Math.floor(count / 57))
-		const [simpler] = MeshoptSimplifier.simplifySloppy(index, xyz, 3, null, target, 0.15)
+		const target = 3 * Math.max(12, Math.floor(count / 96))
+		const [simpler] = MeshoptSimplifier.simplifySloppy(index, xyz, 3, null, target, 0.24)
 		if (simpler.length) index = simpler
 	}
 	const data = new Float32Array(3 * index.length)

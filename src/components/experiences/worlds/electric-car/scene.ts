@@ -9,6 +9,7 @@ import { createCabin } from './cabin'
 import { Director,wrap } from './camera'
 import { clamp,fade,lerp,v,type Point } from './fabrication'
 import { createShell } from './shell'
+import { prepareSedan, halfRanges } from './sedan'
 import { SECTION, clipOffset } from './section'
 import { createStudio } from './studio'
 import { advance, isMotor, LAYER_LIFT, onRoad, ONE_TURN, within, type Part, type Visit } from './tour'
@@ -37,6 +38,7 @@ function parts(s:Visit) {
     hatch:id==='cargo'?1:0,
     spread:id==='layers'?open:id==='brake'&&s.skin!==0?1:0,
     station:id==='plug'?1:0,
+    booth:id==='car'||id==='whole'||id==='layers'?1:0,
     outside:s.downhill||['car','front','rear','whole'].includes(id)?1:moving? .48:0,
     inside:within(id)?1:0,
     heat:id==='heat'?1:0,
@@ -58,13 +60,11 @@ export class Showroom {
   private director=new Director()
   private studio:ReturnType<typeof createStudio>
   private fine=new Fine(.52)
-  private cabin=createCabin()
-  private shell=createShell()
+  private cabin:ReturnType<typeof createCabin>
+  private shell:ReturnType<typeof createShell>
+  private readonly clipCar: ReturnType<typeof halfRanges>
   private wheels=createWheels()
-  private platform?:ReturnType<typeof createPlatform>
-  private drive?:ReturnType<typeof createDrive>
   private charger?:ReturnType<typeof createCharger>
-  private pending=false
   private auxiliary=false
   private vehiclePlane = new T.Plane(new T.Vector3(0,0,-1),2)
   private pose:Pose
@@ -91,6 +91,7 @@ export class Showroom {
   private sceneKey=''
   private opacity=.9
   private dirty=true
+  private presentUntil=0
   private page:Element|null
   private clean=false
   private delayed=0
@@ -115,7 +116,12 @@ export class Showroom {
   onSimplify:()=>void=()=>{}
   onFailure:(e:unknown)=>void=()=>{}
   constructor(private canvas:HTMLCanvasElement,private host:HTMLDivElement,
-    private pins:HTMLDivElement,private visit:()=>Visit,private sound:ReturnType<typeof useCarSound>,calm:boolean) {
+    private pins:HTMLDivElement,private visit:()=>Visit,private sound:ReturnType<typeof useCarSound>,calm:boolean,
+    asset:T.Group,private platform:ReturnType<typeof createPlatform>,private drive:ReturnType<typeof createDrive>) {
+    const sedan=prepareSedan(asset)
+    this.clipCar=halfRanges(sedan)
+    this.shell=createShell(sedan)
+    this.cabin=createCabin(sedan)
     this.page=host.closest('.experience-page')
     this.calm=calm
     this.small=matchMedia('(pointer: coarse)').matches||Math.min(innerWidth,innerHeight)<580
@@ -126,7 +132,7 @@ export class Showroom {
     this.studio=createStudio(this.renderer,this.scene,this.small)
     this.pose=parts(visit())
     this.previousCases=Math.floor(visit().loading)
-    this.rig.add(this.shell.root,this.wheels.root,this.cabin.root)
+    this.rig.add(this.shell.root,this.wheels.root,this.cabin.root,platform.root,drive.root)
     this.shell.root.userData.evPart='shell'
     this.wheels.root.userData.evPart='wheel'
     this.scene.add(this.rig)
@@ -135,7 +141,7 @@ export class Showroom {
         if(o instanceof T.Mesh) {
           const m=o.material as T.Material
           m.clippingPlanes=[this.vehiclePlane]
-          if(o.name==='glass') this.opacity=m.opacity
+          if(m.name==='Glass') this.opacity=m.opacity
         }
       })
     }
@@ -187,20 +193,8 @@ export class Showroom {
     this.onFailure(error)
   }
 
-  /** Construction of the 108 cells, coils and gear teeth waits until the outer
-   * panels are opened. The charging equipment is built only on its own stop. */
+  /** Only the charging equipment is specific to one stop. */
   private reveal(s:Visit) {
-    if(s.downhill&&s.skin===0&&!s.detail)return
-    if(!this.platform&&!this.pending && !['car','whole','cargo','front','rear'].includes(s.id)) {
-      this.pending=true
-      Promise.all([import('./platform'),import('./edrive')]).then(([body,motor])=>{
-        if(this.gone||this.failed)return
-        this.platform=body.createPlatform()
-        this.drive=motor.createDrive()
-        this.rig.add(this.platform.root,this.drive.root)
-        this.dirty=true
-      }).catch(this.fail)
-    }
     if(!this.charger&&!this.auxiliary&&s.id==='plug') {
       this.auxiliary=true
       import('./charger').then(module=>{
@@ -214,9 +208,6 @@ export class Showroom {
 
   private flex(s:Visit,dt:number) {
     const goal=parts(s),p=this.pose
-    // Keep the intact exterior until the first lazy cutaway is actually
-    // available. Otherwise a cold import briefly leaves an empty shell.
-    if(s.downhill&&!this.platform)goal.slice=goal.spread=goal.disc=p.slice=p.spread=p.disc=0
     let speed=0
     for(const k of Object.keys(goal) as (keyof Pose)[]) {
       const a=p[k],b=goal[k]
@@ -240,12 +231,11 @@ export class Showroom {
     // outboard seat. A second cut removes the remaining half of the body.
     this.vehiclePlane.normal.z=-side
     this.vehiclePlane.constant=clipOffset(p.slice)
+    this.clipCar(this.vehiclePlane.constant<=0?side:0)
     shell.position.y=LAYER_LIFT.body*lift+4.73*p.off
     room.position.y=LAYER_LIFT.cabin*lift+3.68*p.off
     this.shell.update(Math.min(1,c.brake*4),Math.max(p.station,fade(s.lead,0,.335)),p.hatch)
     this.shell.glass.traverse(o=>{ if(o instanceof T.Mesh) o.material.opacity=lerp(this.opacity,.139,p.inside) })
-    const beams=shell.getObjectByName('projectors')
-    if(beams) beams.visible=p.slice<.03&&lift<.05
     if(!hidden) {
       const exposed=p.slice>.02||lift>.03
       const close=p.inside>.05||s.view.manual&&s.view.zoom<.7||exposed&&s.paused
@@ -264,26 +254,22 @@ export class Showroom {
       this.charger.root.position.x=(1-p.station)*2.22
       if(this.charger.root.visible) this.charger.update(c,s.lead,this.time,p.slice>.21)
     }
-    const instruments=lift>.001||p.off>.001||p.slice>.001||p.extract>.001
-    if(this.platform) {
-      const base=this.platform
-      base.root.position.y=-down*1.24
-      base.root.visible=instruments&&down<.987
-      base.section.root.scale.z=side
-      base.section.root.visible=Math.abs(p.slice-SECTION)<.003&&p.off<.005&&p.layers<.005&&p.hatch<.005
-      base.section.bag.visible=s.loading>=2
-      if(base.root.visible) base.update(c,s.paused?0:dt,s.downhill?c.elapsed:this.time,p.pack,p.energy,p.heat,p.pack>.02,p.module,p.temperatureMap,recovery)
-    }
-    if(this.drive) {
-      this.drive.root.visible=instruments
-      if(instruments) this.drive.update({
-        wheelAngle:s.angle,motorAngle:s.angle*9,torque:c.torque,power:c.dcKW,heat:clamp((c.motorC-35)/65),
-        split:p.split,open:p.inverter,cut:p.cut,field:p.field,
-        motorC:c.motorC,temperatureMap:p.temperatureMap,recovery,measureGap:s.id==='motor'&&s.detail,
-      })
-    }
-    const lens=s.downhill&&s.skin!==0&&!this.platform?{...s,skin:0,detail:false}:s
-    this.director.update(lens,dt,this.w,this.h,lift,this.calm,this.clean,this.revision,p.split,this.host.hasAttribute('data-inspect'))
+    const prepare=s.id==='car'&&!this.host.hasAttribute('data-ready')
+    const instruments=prepare||lift>.001||p.off>.001||p.slice>.001||p.extract>.001
+    const base=this.platform
+    base.root.position.y=-down*1.24
+    base.root.visible=instruments&&down<.987
+    base.section.root.scale.z=side
+    base.section.root.visible=Math.abs(p.slice-SECTION)<.003&&p.off<.005&&p.layers<.005&&p.hatch<.005
+    base.section.bag.visible=s.loading>=2
+    if(base.root.visible) base.update(c,s.paused||prepare?0:dt,s.downhill?c.elapsed:this.time,p.pack,p.energy,p.heat,p.pack>.02,p.module,p.temperatureMap,recovery)
+    this.drive.root.visible=instruments
+    if(instruments) this.drive.update({
+      wheelAngle:s.angle,motorAngle:s.angle*9,torque:c.torque,power:c.dcKW,heat:clamp((c.motorC-35)/65),
+      split:p.split,open:p.inverter,cut:p.cut,field:p.field,
+      motorC:c.motorC,temperatureMap:p.temperatureMap,recovery,measureGap:s.id==='motor'&&s.detail,
+    })
+    this.director.update(s,dt,this.w,this.h,lift,this.calm,this.clean,this.revision,p.split,this.host.hasAttribute('data-inspect'))
   }
 
   private tick=(stamp:number)=>{
@@ -311,7 +297,6 @@ export class Showroom {
         this.cost=this.frames=0
         this.warm=.64;this.dirty=true
       }
-      if(!sketch&&s.downhill&&s.skin!==0&&!this.platform&&!this.pending)this.reveal(s)
       const clean=this.page?.getAttribute('data-overlays-hidden')==='true' && this.page?.getAttribute('data-guide-autoplay')!=='true'
       if(clean!==this.clean) {this.clean=clean;this.dirty=true}
       const servo=this.flex(s,dt)
@@ -326,9 +311,12 @@ export class Showroom {
         if(this.previousCases<Math.floor(s.loading)) this.sound.hit('bag')
         this.previousCases=Math.floor(s.loading)
       }
-      if(!sketch&&(this.dirty||!this.director.settled||this.director.reframing)) {
+      if(!sketch&&(this.dirty||stamp<this.presentUntil||!this.director.settled||this.director.reframing)) {
         this.place(s,dt)
         this.draw()
+        // A paused deep link may otherwise submit just one frame. Keep the
+        // back buffer readable across the opening poster's two samples.
+        if(!this.presentUntil)this.presentUntil=performance.now()+170
         this.marks(s)
         this.dirty=false
         this.warm-=dt
@@ -356,9 +344,23 @@ export class Showroom {
 
   private draw(force=false) {
     const p=this.pose,s=this.visit()
+    if(s.id==='car'&&!this.host.hasAttribute('data-ready')){
+      // Submit the first layer's VAOs, shaders and instance buffers into
+      // a single scissored pixel before presenting the closed car. A bare
+      // compile would leave the uploads for the first frame of the lift.
+      const outside=[this.shell.root,this.cabin.root,this.wheels.root]
+      for(const part of outside)part.visible=false
+      this.renderer.setScissor(0,0,1,1)
+      this.renderer.setScissorTest(true)
+      this.studio.render(this.director.eye,0,0,1,0,0,1,0,0,false,false,false,1)
+      this.renderer.setScissorTest(false)
+      this.platform.root.visible=this.drive.root.visible=false
+      for(const part of outside)part.visible=true
+    }
     this.studio.render(this.director.eye,this.rig.rotation.z,force?0:this.refresh,p.outside,s.travel,p.spread,
-      (1-p.off)*(1-p.layers)*(1-p.slice),s.car.brake,p.station,p.extract<.43&&p.inside<.67&&s.id!=='pack',force,s.downhill)
+      (1-p.off)*(1-p.layers)*(1-p.slice),s.car.brake,p.station,p.extract<.43&&p.inside<.67&&s.id!=='pack',force,s.downhill,p.booth)
     this.fine.show(this.renderer)
+    if(!this.host.hasAttribute('data-ready')) this.host.setAttribute('data-ready','')
   }
 
   resumeDetail() {

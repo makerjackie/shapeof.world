@@ -306,3 +306,37 @@
   .ec-room[data-place="pack"] ~ .ec-values button { flex-direction:column; align-items:flex-start; position:relative; }
   .ec-room[data-place="pack"] ~ .ec-values button svg { position:absolute; top:50%; left:100%; }
 }
+
+/* On the exterior shots, leave the photographic sweep clear of the road vignette. */
+.wk:has(> .ec-room[data-car-paper]) {
+  --wk-accent:#145b87;
+  --world-accent:#145b87;
+}
+.wk .ec-room[data-car-paper] + .ec-shade { background:none; }
+.wk:has(> .ec-room[data-car-paper]) .ec-title.is-opening { text-shadow:none; }
+.ec-room[data-car-paper] { background:#d8d2c8; }
+/* The two stills extend 11.92 and 6.70 metres across the plane of focus.
+   Use the same width and height limits and lens shift as the opening shot. */
+.ec-room[data-place="car"]:not([data-ready]) {
+  background-image:url('../art/arrival.webp');
+  background-size:min(calc(11.92 * 64.6cqw / 4.796),calc(11.92 * 70.1cqh / 2.12)) auto;
+  background-position:calc(50% + 15.7cqw) calc(50% + .3cqh);
+  background-repeat:no-repeat;
+}
+@container (max-height:510px) and (orientation:landscape) {
+  .ec-room[data-place="car"]:not([data-ready]) {
+    background-size:min(calc(11.92 * 56cqw / 4.796),calc(11.92 * 62.4cqh / 2.12)) auto;
+    background-position:calc(50% + 11.6cqw) calc(50% + .3cqh);
+  }
+}
+@container (aspect-ratio < 9/10) or ((max-width:720px) and (orientation:portrait)) {
+  .ec-room[data-place="car"]:not([data-ready]) {
+    background-image:url('../art/arrival-tall.webp');
+    background-size:min(calc(6.7 * 95.7cqw / 4.603),calc(6.7 * 44.9cqh / 2.988)) auto;
+    background-position:calc(50% + 4.8cqw) calc(50% + 6.7cqh);
+  }
+}
+.ec-room:not([data-ready]) canvas { opacity:0; }
+
+.ec-room[data-car-paper] ~ .wk-transport span { color:var(--wk-soft); }
+.ec-room[data-car-paper] ~ .wk-tools .wk-round { background:#f8f5efae; }

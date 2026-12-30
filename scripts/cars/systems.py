@@ -180,6 +180,7 @@ def steering():
     for p in column[1:]:
         rod(part, IRON, p - Z * 0.032, p + Z * 0.032, 0.031, 12)
         rod(part, BOLT, p - Z * 0.041, p + Z * 0.041, 0.014, 8)
+    part = 'Handwheel'
     tube(part, 'Leather', [hub + (Z * c + v * max(-0.917, s)) * 0.185 for c, s in circle(60)], 0.016, 10, True)
     for angle in [0, pi, -pi * 0.5]:
         a = Z * cos(angle) + v * sin(angle)
