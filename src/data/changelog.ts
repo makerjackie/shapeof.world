@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-30-watch-smoother',
+    date: '2026-12-30',
+    title: '机械表走得更顺了',
+    titleEn: 'The mechanical watch runs more smoothly',
+    body: '转动机芯、凑近看擒纵叉时，画面比以前顺得多，停下来依旧锐利。燃油车切开气缸的那一下，也不再卡住。',
+    bodyEn: 'Turning the movement and leaning in to the pallet fork is much smoother, and the picture is still sharp when it rests. Cutting open the car engine no longer stalls.',
+    worldIds: ['watch-movement', 'car-teardown'],
+  },
+  {
     id: '2026-12-30-small-fixes',
     date: '2026-12-30',
     title: '首页换上新作，十处小毛病修好了',
