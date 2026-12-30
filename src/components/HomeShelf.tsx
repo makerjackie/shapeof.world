@@ -33,6 +33,7 @@ function useShelfLink(locale: Locale) {
 
 // Short titles where a full question would cover a small picture. Keep full titles on the wall.
 const shortNames: Record<string, { zh: string; en: string }> = {
+  'complex-mapping': { zh: '画中画', en: 'A print in a print' },
   'rocket-landing': { zh: '火箭着陆', en: 'Rocket landing' },
   bianzhong: { zh: '编钟', en: 'Bronze bells' },
   'deep-dive': { zh: '下潜一万米', en: 'Dive 10,000 metres' },

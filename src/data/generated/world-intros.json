@@ -13458,65 +13458,110 @@
     },
     "complex-mapping": {
       "question": {
-        "zh": "实数里的正弦波有界，到了复数里为什么越长越高？",
-        "en": "Why does a bounded sine wave grow without bound when its input becomes complex?"
+        "zh": "这条街，怎么走进了自己里面？",
+        "en": "How did this street get inside itself?"
       },
       "hook": {
-        "zh": "一条熟悉的函数曲线沿虚数方向展开，变成可以转动的彩色线网。正弦的波峰向两侧升高，指数的一侧平缓、一侧陡峭，倒数在原点附近急剧起伏。切换实部、虚部与模长，看同一个复数结果的不同侧面。",
-        "en": "A familiar curve unfolds along the imaginary direction into a colored mesh you can rotate. Sine grows taller on both sides, the exponential rises steeply on one side, and the reciprocal bends sharply near the origin. Switch between real part, imaginary part and magnitude to see different aspects of the same complex output."
+        "zh": "沿着红灯笼走进画铺。把墙上的画剪开、摊平，错开一格再卷回去。",
+        "en": "Follow the red lanterns into a print shop. Cut open the print, unroll it, then shift the pattern one lantern along and roll it up again."
       },
       "payoff": {
-        "zh": "复变函数的输入和输出都各有两个实数分量，因此完整图像需要四个实数维度。这里用底面的两个方向表示输入 z=x+iy，高度选择输出的实部、虚部或模长，色相表示输出的辐角。正弦函数的实部是 sin(x)cosh(y)：在 y=0 时就是普通正弦波，离开实数轴后，cosh(y) 让波峰和波谷同时放大。平面映射模式则把输入网格逐点送到输出位置；例如 e^z 把竖线变成圆、横线变成射线。",
-        "en": "A complex function has two real input coordinates and two real output coordinates, so its full graph needs four real dimensions. Here the base represents the input z=x+iy, height shows the real part, imaginary part or magnitude of the output, and hue shows its argument. The real part of sine is sin(x)cosh(y): at y=0 it is the familiar sine wave, while cosh(y) amplifies its peaks and valleys away from the real axis. Plane mapping instead moves each input grid point to its output position: e^z maps vertical lines to circles and horizontal lines to rays."
+        "zh": "画铺里挂着整条街的缩影。摊平时，越靠近画心的地方拉得越开，大大小小的灯笼变得一样大。把纸带斜一下，让这盏灯笼的上半截接上隔壁那盏的下半截，卷回去，街道就转进了自己里面。",
+        "en": "The whole street hangs in miniature in the shop. As the print unrolls, the paper stretches most near the centre, until all the lanterns are the same size. Tilt the strip so the top of one lantern meets the bottom of its neighbour. Roll it up and the street spirals into itself."
       },
       "topicLabel": {
-        "zh": "复分析",
-        "en": "Complex analysis"
+        "zh": "复变函数",
+        "en": "Complex functions"
       },
       "evidence": "modeled",
-      "fieldNotes": [],
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "同一扇窗",
+            "en": "The same window"
+          },
+          "body": {
+            "zh": "在这幅江南街景里，墙上的小画只有整幅画的六分之一宽。放大六倍，就又回到了窗边。纸角的公式写的是这条街错开两格卷起来的样子。",
+            "en": "In this canal scene, the print on the wall is one sixth as wide as the whole picture. Zoom in by a factor of six and you’re back at the window. The formula in the corner describes the spiral you get by shifting the pattern two lanterns along."
+          }
+        },
+        {
+          "label": {
+            "zh": "埃舍尔的留白",
+            "en": "The space Escher left"
+          },
+          "body": {
+            "zh": "1956 年，埃舍尔在石版画《画廊》中央的空白处签了名。2002 年，莱顿大学的数学家和画师一起给出了一种补法。原作仍然留白。这里的老街是我们另画的。",
+            "en": "In 1956, M. C. Escher signed the white space at the centre of his lithograph Print Gallery. In 2002, a team of mathematicians and artists at Leiden showed one way to fill it. The original still has that space. We drew a new street for this print."
+          }
+        },
+        {
+          "label": {
+            "zh": "地图为什么会变形？",
+            "en": "Why do maps distort size?"
+          },
+          "body": {
+            "zh": "把地球摊成墨卡托地图，越靠近两极，东西方向拉得越宽。为了保住路口的角度，南北方向也要拉长同样的倍数。拖动格陵兰时，岛在球面上的面积始终没变。",
+            "en": "On a Mercator map, the closer you get to a pole, the more the land stretches from east to west. To keep angles intact, the map stretches just as much from north to south. Greenland keeps the same area on the globe wherever you drag it."
+          }
+        }
+      ],
       "sources": [
         {
           "label": {
-            "zh": "NIST DLMF §25.2 · 黎曼 ζ 函数的定义、解析延拓与 z=1 处的单极点",
-            "en": "NIST DLMF §25.2 · Riemann zeta: definition, analytic continuation and its simple pole at z=1"
+            "zh": "de Smit 与 Lenstra（2003）· 埃舍尔《画廊》的数学结构",
+            "en": "de Smit and Lenstra (2003) · The Mathematical Structure of Escher’s Print Gallery"
           },
-          "url": "https://dlmf.nist.gov/25.2"
+          "url": "https://pub.math.leidenuniv.nl/~smitbde/papers/2003-de_smit-lenstra-escher.pdf"
         },
         {
           "label": {
-            "zh": "ζ 视图边界：数值近似显示 Re z ∈ [−4,4]、Im z ∈ [−18,18]；虚数轴绘图长度缩至 1/3，高度不压缩。白线是 Re z=1/2，并不表示整条线都是零点",
-            "en": "Zeta view limits: a numerical approximation over Re z ∈ [−4,4], Im z ∈ [−18,18]. The imaginary axis is drawn at one-third scale; height is not compressed. The white line is Re z=1/2; it is not a line of zeros"
+            "zh": "莱顿大学 · 埃舍尔与画中画效应",
+            "en": "Leiden University · Escher and the Droste effect"
           },
-          "url": "https://dlmf.nist.gov/25.10"
+          "url": "https://pub.math.leidenuniv.nl/~smitbde/escherdroste/"
         },
         {
           "label": {
-            "zh": "MIT 18.04 · Topic 2 — 解析函数：复指数与三角函数",
-            "en": "MIT 18.04 · Topic 2 — Analytic functions: complex exponentials and trigonometric functions"
+            "zh": "莱顿大学数学研究所 · 2002 年补图公告",
+            "en": "Leiden Mathematical Institute · Announcement of the reconstruction in 2002"
           },
-          "url": "https://ocw.mit.edu/courses/18-04-complex-variables-with-applications-spring-2018/resources/mit18_04s18_topic2/"
+          "url": "https://pub.math.leidenuniv.nl/~evertsejh/n2002-09.shtml"
         },
         {
           "label": {
-            "zh": "MIT 18.04 · Topic 10 — 共形变换与网格映射",
-            "en": "MIT 18.04 · Topic 10 — Conformal transformations and grid mappings"
+            "zh": "Natural Earth · 地球底图与格陵兰海岸线（公有领域）",
+            "en": "Natural Earth · Globe and Greenland coastline (public domain)"
           },
-          "url": "https://ocw.mit.edu/courses/18-04-complex-variables-with-applications-spring-2018/resources/mit18_04s18_topic10/"
+          "url": "https://www.naturalearthdata.com/about/terms-of-use/"
         },
         {
           "label": {
-            "zh": "Elias Wegert（2010）— 用颜色表示复变函数的相位",
-            "en": "Elias Wegert (2010) — Phase Plots of Complex Functions: a Journey in Illustration"
+            "zh": "NASA 与喷气推进实验室 · 白令海峡",
+            "en": "NASA and JPL · The Bering Strait"
           },
-          "url": "https://arxiv.org/abs/1007.2295"
+          "url": "https://science.nasa.gov/photojournal/diomede-islands-bering-straight/"
         },
         {
           "label": {
-            "zh": "模型边界：曲面是复函数的一种三维表示；高度按所选分量线性显示，超出有限窗口的线段被裁剪，极点附近留空。色相表示辐角，零点没有确定辐角；亮度仅用于呈现线网",
-            "en": "Model limits: the surface is one three-dimensional representation of a complex function. Height uses the selected quantity on a linear scale; segments outside the finite window are clipped and neighborhoods of poles are omitted. Hue encodes argument, which is undefined at zeros; brightness only makes the mesh visible"
+            "zh": "PROJ · 网页墨卡托投影",
+            "en": "PROJ · Web Mercator projection"
           },
-          "url": "https://dlmf.nist.gov/4.3"
+          "url": "https://proj.org/en/stable/operations/projections/webmerc.html"
+        },
+        {
+          "label": {
+            "zh": "格陵兰统计局 · 2026 年格陵兰概况",
+            "en": "Statistics Greenland · Greenland in Figures 2026"
+          },
+          "url": "https://stat.gl/publ/EN/GF/2026/pdf/Greenland%20in%20Figures%202026.pdf#page=34"
+        },
+        {
+          "label": {
+            "zh": "非洲联盟 · 非洲的真实面积",
+            "en": "African Union · The True Size of Africa"
+          },
+          "url": "https://au.int/sites/default/files/documents/44438-doc-AUE_2024_English_2.pdf#page=33"
         }
       ],
       "provenance": {

@@ -106,6 +106,8 @@ export type WorldExperience = {
   /** Public worlds always ship poster artifacts; archived worlds may have had theirs purged. */
   poster?: string
   posterMobile?: string
+  /** For scenes whose portrait composition depends on aspect instead of width. */
+  posterMobileMedia?: string
   posterDesktop?: string
   posterTitle: string
   posterHook: string
