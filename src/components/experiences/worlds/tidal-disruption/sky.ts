@@ -47,6 +47,7 @@ export class Sky {
   private readonly back: WebGLTexture
   private pictures: WebGLTexture[] = []
   private stars: Stars | null = null
+  private dust: WebGLBuffer | null = null
   private vaoDot: WebGLVertexArrayObject | null = null
   private vaoArc: WebGLVertexArrayObject | null = null
   private readonly stop = new AbortController()
@@ -70,7 +71,7 @@ export class Sky {
       if (wide) gl.texParameterf(gl.TEXTURE_2D, wide.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(wide.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number)); image.close(); return t
     }
     this.pictures = [send(a, gl.SRGB8_ALPHA8, gl.REPEAT, gl.CLAMP_TO_EDGE), send(b, gl.SRGB8_ALPHA8, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE), send(c, gl.RGBA8, gl.REPEAT, gl.REPEAT)]
-    const stars = this.stars = sortStars(packed); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, stars.data, gl.STATIC_DRAW)
+    const stars = this.stars = sortStars(packed); this.dust = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.dust); gl.bufferData(gl.ARRAY_BUFFER, stars.data, gl.STATIC_DRAW)
     const layout = (each: number) => { const v = gl.createVertexArray()!; gl.bindVertexArray(v); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.SHORT, true, 8, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 8, 4); gl.vertexAttribDivisor(0, each); gl.vertexAttribDivisor(1, each); return v }
     this.vaoDot = layout(0); this.vaoArc = layout(1); gl.bindVertexArray(this.bare); this.ready = true
   }
@@ -94,6 +95,7 @@ export class Sky {
       if (th < c.r + .05) arcs.push(c)
     }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.dust) // The arcs move their pointers, and the lines drawn elsewhere leave their own buffer here.
     for (const kind of ['dot', 'arc'] as const) for (const image of [0, 1]) {
       useProgram(gl, this.P[kind], { ...common, uFocal: focal, uGain: LOOK.stars * this.light, uSize: size, uPsf: point, uImg: image ? -1 : 1 }); gl.bindVertexArray(kind === 'dot' ? this.vaoDot : this.vaoArc)
       if (kind === 'dot') for (const [i, n] of runs[image]) gl.drawArrays(gl.POINTS, i, n)
