@@ -4,6 +4,7 @@ import {
   cars, deck, fitFrame, ink, line, nickel, orange, Panels, portals,
   railY, ruby, steel, warm, white, windowFrame, type Finishes, type Mark,
 } from './metro-kit'
+import { trainElevation } from './metro-elevation'
 import { Riders } from './metro-people'
 
 const bays=[-4,0,4], bogies=[-6.17,6.17], wheelR=.396
@@ -143,15 +144,21 @@ function bench(c:Workshop,x:number,s:number,shade:Mark,mobile:boolean) {
   }
 }
 
-function cabin(c:Workshop,p:Panels,shade:Mark,mobile:boolean) {
+function surround(c:Workshop,x:number,s:number,frames:T.BufferGeometry[]) {
+  fitFrame(c,frames[0],x,2.289,s*1.48,white,s)
+  fitFrame(c,frames[1],x,2.289,s*1.462,ink,s)
+  fitFrame(c,frames[2],x,2.289,s*1.369,0xd3d5ca,-s)
+  c.box(x,1.427,s*1.49,2.348,.184,.027,ruby)
+  c.box(x,1.294,s*1.49,2.348,.033,.027,orange)
+  c.box(x,1.872,s*1.414,1.969,.037,.137,ink)
+  c.box(x,3.058,s*1.414,1.959,.039,.137,0x273640)
+}
+
+function cabin(c:Workshop,p:Panels,shade:Mark,mobile:boolean,frames:T.BufferGeometry[]) {
   c.box(0,1.092,0,16.893,.222,2.949,0x839aa3,'paint')
   c.box(0,3.664,0,16.896,.513,2.664,white)
   c.box(0,3.942,0,16.858,.109,2.483,0x8b9fa5,'paint')
-  const sideFrame=windowFrame(2.366,2.211,2.071,1.228,.127,.179)
-  const gasket=windowFrame(2.32,2.18,1.973,1.136,.077,.179)
-  const innerFrame=windowFrame(2.365,2.214,1.99,1.155,.099,.179)
   for(const s of [-1,1]){
-    const z=s*1.48
     c.box(0,3.832,s*1.316,16.858,.259,.266,0xa8b7bd,'paint',0,-s*.747)
     c.box(0,3.578,s*1.39,16.893,.438,.173,white)
     c.box(0,3.486,s*1.481,16.871,.121,.03,ruby)
@@ -162,14 +169,8 @@ function cabin(c:Workshop,p:Panels,shade:Mark,mobile:boolean) {
     c.box(0,3.363,s*.554,16.409,.101,.133,0xacc2c4)
     c.rod([-7.802,3.237,s*.427],[7.802,3.237,s*.427],.029,nickel,'steel',9)
     for(const x of bays){
-      fitFrame(c,sideFrame,x,2.289,z,white,s)
-      fitFrame(c,gasket,x,2.289,s*1.462,ink,s)
-      fitFrame(c,innerFrame,x,2.289,s*1.369,0xd3d5ca,-s)
+      if(s<0)surround(c,x,s,frames)
       p.glass(x,2.468,s*1.429,2.043,1.192)
-      c.box(x,1.427,s*1.49,2.348,.184,.027,ruby)
-      c.box(x,1.294,s*1.49,2.348,.033,.027,orange)
-      c.box(x,1.872,s*1.414,1.969,.037,.137,ink)
-      c.box(x,3.058,s*1.414,1.959,.039,.137,0x273640)
       bench(c,x,s,shade,mobile)
       if(s===-1)p.label('route',x,3.18,-1.355,2.052,.211)
       for(let i=-1;i<=1;i++) {
@@ -239,7 +240,7 @@ function doors(parent:T.Group,side:number,m:Finishes) {
       if(s===1)p.label('door',u,1.816,1.563,.288,.094)
     }
   })
-  p.finish(wing,m)
+  p.finish(wing,m,true)
   return wing
 }
 
@@ -264,8 +265,8 @@ function couplings(parent:T.Group,mobile:boolean) {
   })
 }
 
-function load(parent:T.Group,offset:number,style:number,mobile:boolean,shade:Mark) {
-  const riders=new Riders(mobile)
+function load(riders:Riders,offset:number,style:number,mobile:boolean,shade:Mark) {
+  riders.offset=offset
   const seats=(style===1?[-4.74,-3.75,-.76,.742,3.266,4.224]:style===0?[-4.26,-3.73,-.258,3.727]:[-3.776,.265,3.251,4.235])
   const local:Mark=style===1?shade:()=>{}
   for(const [i,x] of seats.entries()) {
@@ -282,8 +283,46 @@ function load(parent:T.Group,offset:number,style:number,mobile:boolean,shade:Mar
     riders.person(-7.49,-.355,1.284,'waiting',style+1,local)
     riders.person(7.485,-.189,-1.663,'phone',style+8,local)
   }
-  const crowd=group(parent,'Car passengers',[offset,0,0])
-  riders.finish(crowd)
+}
+
+/** The three bodies share windows, signs, floor and running gear. Cull the
+ * individual carriages before filling their five shared instance buffers. */
+function consist(set:T.Group,prototype:T.Group) {
+  prototype.updateMatrixWorld(true)
+  const batches:{mesh:T.InstancedMesh; poses:T.Matrix4[]}[]=[]
+  prototype.traverse(part=>{
+    if(!(part instanceof T.Mesh)) return
+    const mesh=new T.InstancedMesh(part.geometry,part.material,cars.length)
+    mesh.name=part.name
+    mesh.renderOrder=part.renderOrder
+    mesh.frustumCulled=false
+    const poses=cars.map(x=>new T.Matrix4().makeTranslation(x,0,0).multiply(part.matrixWorld))
+    set.add(mesh)
+    batches.push({mesh,poses})
+  })
+  const clip=new T.Frustum(),vp=new T.Matrix4()
+  const box=new T.Box3()
+  let previous=-1
+  return (camera:T.PerspectiveCamera,x:number)=>{
+    clip.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    let visible=0
+    for(let i=0;i<cars.length;i++){
+      const mid=x+cars[i]
+      if(mid< -48.6 || mid>89)continue
+      box.min.set(mid-8.53,railY,line-1.63)
+      box.max.set(mid+8.53,railY+4.25,line+1.63)
+      if(clip.intersectsBox(box))visible|=1<<i
+    }
+    if(previous===visible)return
+    previous=visible
+    for(const {mesh,poses} of batches){
+      mesh.count=0
+      for(let i=0;i<cars.length;i++)if(visible&(1<<i))mesh.setMatrixAt(mesh.count++,poses[i])
+      mesh.visible=mesh.count>0
+      mesh.instanceMatrix.needsUpdate=true
+      mesh.boundingSphere=null
+    }
+  }
 }
 
 export function rollingStock(parent:T.Group,map:T.Texture,mobile:boolean,m:Finishes) {
@@ -291,20 +330,25 @@ export function rollingStock(parent:T.Group,map:T.Texture,mobile:boolean,m:Finis
   const prototype=new T.Group()
   prototype.name='Line 2 passenger car'
   const p=new Panels()
+  const frames=[
+    windowFrame(2.366,2.211,2.071,1.228,.127,.179),
+    windowFrame(2.32,2.18,1.973,1.136,.077,.179),
+    windowFrame(2.365,2.214,1.99,1.155,.099,.179),
+  ]
+  const rims=build(set,'Near-side window surrounds',c=>{
+    for(const offset of cars)for(const x of bays)surround(c,offset+x,1,frames)
+  })
   const shade=deck(prototype,0,0,16.885,2.945,false,mobile)
   build(prototype,'Aluminium body, seating and running gear',c=>{
     trucks(c,mobile)
     equipment(c,mobile)
-    cabin(c,p,shade,mobile)
+    cabin(c,p,shade,mobile,frames)
   })
   p.finish(prototype,m)
-  const bodies=cars.map((offset,i)=>{
-    const car=i===1?prototype:prototype.clone()
-    car.position.x=offset
-    set.add(car)
-    load(set,offset,i,mobile,shade)
-    return car
-  })
+  const bodies=consist(set,prototype)
+  const travellers=new Riders(mobile)
+  cars.forEach((offset,i)=>load(travellers,offset,i,mobile,shade))
+  travellers.finish(set)
   couplings(set,mobile)
   collector(set)
   const roll=wheelsets(set,mobile)
@@ -318,13 +362,15 @@ export function rollingStock(parent:T.Group,map:T.Texture,mobile:boolean,m:Finis
   status.name='Door interlocks'
   set.add(status)
   const lamps=[-1,1].map(s=>glow(set,map,[26.348,1.693,s*.981],1.3,1,0xfff6de,.3))
-  return (x:number,open:number)=>{
+  const elevation=trainElevation(set,left,right,rims)
+  return (x:number,open:number,camera:T.PerspectiveCamera,height:number)=>{
     set.position.set(x,railY,line)
     left.position.x=-.817*open
     right.position.x=.817*open
+    elevation(camera,height)
     status.material.color.setHex(open>=.99?0x60efb9:open>.001?0xffba42:0x56352b)
     roll(x)
-    for(let i=0;i<bodies.length;i++)bodies[i].visible=x+cars[i]>-48.6&&x+cars[i]<89
+    bodies(camera,x)
     for(const h of lamps)h.visible=x+26.3>-39&&x+26.3<79
     set.visible=x>-66.2&&x<106.6
   }

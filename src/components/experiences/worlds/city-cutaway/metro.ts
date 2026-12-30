@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { build, group, sign } from './workshop'
 import { smooth } from './model'
-import { finishes } from './metro-kit'
+import { finishes, printed } from './metro-kit'
 import { rollingStock } from './metro-car'
 import { station } from './metro-station'
 
@@ -54,15 +54,7 @@ function stationEntrance(surface:T.Group) {
     for(let i=0;i<8;i++) c.box(-3.597+i*.198,1.867+.271*Math.sin(i*1.9),1.636,.159,.044,.048,i%2?ruby:0x357483)
     for(let i=0;i<2;i++)c.box(0,3.083,i?1.674:-1.674,8.364,.079,.034,0xff694a,'light')
     c.box(4.275,.076,0,.539,.152,3.237,0x8c9896,'steel')
-  })
-  const glazing=new T.MeshStandardMaterial({color:0x82bdd4,transparent:true,opacity:.26,roughness:.13,metalness:.18,depthWrite:false,side:T.DoubleSide})
-  const glass=new T.PlaneGeometry(7.887,.845)
-  for(const s of [-1,1]){
-    const panel=new T.Mesh(glass,glazing)
-    panel.position.set(0,.637,s*1.515)
-    station.add(panel)
-  }
-  build(station,'Sill, floor channel and guide posts',c=>{
+    // Sill, floor channel and guide posts.
     c.box(4.11,.158,0,.255,.05,3.234,0x192532,'black')
     c.box(4.416,.162,0,.185,.032,3.048,0x2d3b47,'steel')
     for(let i=-19;i<=19;i++) c.box(4.416,.181,.077*i,.157,.013,.028,0x94a8ae,'steel')
@@ -80,6 +72,14 @@ function stationEntrance(surface:T.Group) {
       }
     }
   })
+  const glazing=new T.MeshStandardMaterial({color:0x82bdd4,transparent:true,opacity:.26,roughness:.13,metalness:.18,depthWrite:false,side:T.DoubleSide})
+  glazing.forceSinglePass=true
+  const glass=new T.PlaneGeometry(7.887,.845)
+  for(const s of [-1,1]){
+    const panel=new T.Mesh(glass,glazing)
+    panel.position.set(0,.637,s*1.515)
+    station.add(panel)
+  }
   const barrier=build(station,'Rising flood barrier',c=>{
     c.box(4.11,.643,0,.142,1.127,3.079,0xf6aa36)
     for(let i=0;i<5;i++){
@@ -106,16 +106,17 @@ export function buildMetro(below:T.Object3D,surface:T.Group,map:T.Texture,mobile
   // Materials on the consist carry the section clipping shader. The station
   // only shares their maps, so it can never inherit the moving stock's trim.
   const stock=rollingStock(root,map,mobile,{
-    signs:materials.signs.clone(),
+    platform:false,
+    signs:printed(materials.signs.map!),
     glazing:materials.glazing.clone(),
   })
   return {
     root,
-    update(seconds:number,rise:number,rush:number) {
+    update(seconds:number,rise:number,rush:number,camera:T.PerspectiveCamera,height:number) {
       const {x,open}=trainPhase(seconds)
       barrier(rise)
       screens(open,rush)
-      stock(x,open)
+      stock(x,open,camera,height)
       return x
     },
   }

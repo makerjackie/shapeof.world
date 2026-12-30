@@ -111,9 +111,16 @@ export function aim(camera:PerspectiveCamera, shot:View, w:number, h:number, fir
   const dy=Math.max(span,extent/aspect)
   const r=dy/(2*Math.tan(Math.PI*camera.fov/360))
   camera.setViewOffset(w,h,-w*side,h*low,w,h)
-  camera.near=clamp(r*.02,.02,4)
+  // Project an envelope around the block onto the viewing axis. The sky
+  // writes at infinity. Leave room for the soft shadow on the table, but
+  // keep the near plane in front of the nearest roof in a wide shot.
+  const dx=Math.sin(yaw)*Math.cos(pitch), dyAxis=Math.sin(pitch), dz=Math.cos(yaw)*Math.cos(pitch)
+  const center=r+(x-10)*dx+(y-13)*dyAxis+(z+14)*dz
+  const radius=72*Math.abs(dx)+40*Math.abs(dyAxis)+28*Math.abs(dz)
+  camera.near=Math.max(clamp(r*.038,.024,1.2),center-radius)
+  camera.far=Math.max(camera.near+1,center+radius+52)
   camera.updateProjectionMatrix()
-  camera.position.set(x+r*Math.sin(yaw)*Math.cos(pitch),y+r*Math.sin(pitch),z+r*Math.cos(yaw)*Math.cos(pitch))
+  camera.position.set(x+r*dx,y+r*dyAxis,z+r*dz)
   camera.lookAt(x,y,z)
   camera.updateMatrixWorld()
   return r

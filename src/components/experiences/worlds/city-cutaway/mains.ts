@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { build, group, PI, sign, type XYZ } from './workshop'
+import type { DetailBands } from './detail'
+import { build, group, PI, sign, texture } from './workshop'
 import { mark, trace } from './flow'
 import { mix, smooth } from './model'
 import { ripples } from './ripples'
@@ -73,10 +74,13 @@ function openPipe(parent: T.Group, name: string, p: { from: number; to: number; 
   tube.add(shell)
   build(tube, name + ' wall', c => {
     for (const s of [-1, 1]) c.box(0, s * (r + .055), .02, l, .15, .14, lip, 'wall')
+    // One semicircular gasket, not ten pipes with an elbow at every join.
+    const ring=new T.TorusGeometry(r-.012,.022,5,18,PI)
+    ring.rotateZ(-PI/2)
+    ring.rotateY(PI/2)
+    const at=new T.Vector3(), facing=new T.Quaternion(), unit=new T.Vector3(1,1,1)
     for (let x = -l / 2 + 1.4; x < l / 2; x += 2.5) {
-      const ring: XYZ[] = []
-      for (let i = 0; i <= 10; i++) { const a = -PI / 2 - i * PI / 10; ring.push([x, Math.sin(a) * (r - .012), Math.cos(a) * (r - .012) - .015]) }
-      c.bend(ring, .022, 0x857d70, 'wall', .02, 5)
+      c.put(ring,0x857d70,'wall',at.set(x,0,-.015),facing,unit)
       for (const s of [-1, 1]) c.box(x, s * (r + .055), .094, .035, .15, .012, 0x857d70, 'wall')
     }
   })
@@ -99,14 +103,41 @@ function openPipe(parent: T.Group, name: string, p: { from: number; to: number; 
   }
 }
 
-export function buildMains(scene: T.Scene, surface: T.Group) {
+/** One continuous elevation per bundle when the highlights on the
+ * individual jackets are narrower than a pixel. The switch happens
+ * before the three highlights and the gaps can beat against each other. */
+function bundle(detail:DetailBands, parent:T.Group, y:number, power:boolean) {
+  const span=EASTERN-WESTERN, pitch=power?.165:.13, r=power?.07:.082
+  const map=texture(16,128,g=>{
+    g.translate(0,64)
+    g.scale(1,128/.65)
+    for(const side of [-1,1,0]){
+      const center=side*pitch
+      const grad=g.createLinearGradient(0,center-r,0,center+r)
+      const jacket=power?['#8e372a','#d75735','#c33720','#8b372b']:['#386745','#61a368','#427d4a','#314936']
+      for(const [i,k] of [0,.32,.62,1].entries())grad.addColorStop(k,jacket[i])
+      g.fillStyle=grad
+      g.fillRect(0,center-r,16,r*2)
+    }
+  })
+  map.wrapS=T.RepeatWrapping
+  map.repeat.x=span*8/.65
+  map.anisotropy=8
+  detail.add(parent,'Cable jackets',r,{w:span,h:.65,at:[(WESTERN+EASTERN)/2,y,Z+(power?.147:.097)]},map,c=>{
+    for(const i of [-1,0,1]){
+      const z=Z+(power?.09:i?0:.07)
+      const color=power?0xc93d28:[0x5cad6d,0x3c8a52,0x4f9f62][i+1]
+      c.rod([WESTERN,y+i*pitch,z],[EASTERN,y+i*pitch,z],r,color,'paint',12)
+    }
+  })
+}
+
+export function buildMains(scene: T.Scene, surface: T.Group, detail: DetailBands) {
   const root = group(scene, 'Mains under the avenue')
   const mid = (WESTERN + EASTERN) / 2, span = EASTERN - WESTERN
 
   const fiber = group(root, 'Telecoms')
   build(fiber, 'Ducts and chamber', c => {
-    for (const [y, z, ink] of [[.13, 0, 0x4f9f62], [0, .07, 0x3c8a52], [-.13, 0, 0x5cad6d]] as const)
-      c.rod([WESTERN, depths.fiber + y, Z + z], [EASTERN, depths.fiber + y, Z + z], .082, ink, 'paint', 12)
     for (let x = -39; x < 52; x += 6.1) c.box(x, depths.fiber, Z + .06, .16, .48, .26, 0xd9d4c9, 'wall')
     c.bend([[-26.81, depths.fiber, Z + .2], [-26.81, LIFT - .5, Z + .2], [-26.81, LIFT - .1, 8.4]], .07, 0x3c8a52)
   })
@@ -115,9 +146,10 @@ export function buildMains(scene: T.Scene, surface: T.Group) {
   build(power, 'Duct bank', c => {
     c.box(mid, depths.power, Z - .04, span, .66, .22, 0xcfcabd, 'wall')
     for (const s of [-1, 1]) c.box(mid, depths.power + s * .29, Z + .1, span, .09, .1, 0xdcd7cb, 'wall')
-    for (let i = -1; i < 2; i++) c.rod([WESTERN, depths.power + i * .165, Z + .09], [EASTERN, depths.power + i * .165, Z + .09], .07, 0xc93d28, 'paint', 12)
     for (const x of [-32.5, 7.5, 12.8, 27.5]) c.bend([[x, depths.power, Z + .22], [x, LIFT - .4, Z + .22], [x, LIFT - .05, x === 12.8 ? 9.2 : 7.2]], .075, 0xc93d28)
   })
+  bundle(detail,fiber,depths.fiber,false)
+  bundle(detail,power,depths.power,true)
   const cabinet = build(surface, 'Compact substation', c => {
     c.box(0, .1, 0, 3.6, .22, 1.7, 0xb9b4a8, 'wall')
     c.box(0, 1.2, 0, 3.4, 2, 1.45, 0x5d7f6d)

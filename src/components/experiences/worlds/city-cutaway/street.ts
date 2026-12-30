@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { build, group, PI, seeded, texture, type Workshop } from './workshop'
+import { balustrade, type DetailBands } from './detail'
 import { fountain } from './fountain'
 import { fallen } from './foliage'
 import { ripples } from './ripples'
@@ -64,7 +65,9 @@ function substance(parent: T.Group) {
         if(front>back)c.box((a+b)/2,y,(back+front)/2,b-a,h,front-back,ink,'wall')
       }
     }
-    course(-.085,.17,0x55585a,.012)
+    // Leave the top six millimetres for the wearing surface at y=0.
+    // An exactly coincident deck erases the paint in horizontal stripes.
+    course(-.088,.164,0x55585a,.012)
     course(-.24,.14,0x6d6a63)
     course(-.46,.30,0xb9ad95,.015)
     course(-.72,.22,0xcbb58c)
@@ -221,41 +224,43 @@ function lighting(parent:T.Group) {
 }
 
 /** The avenue carries on across the river, so nothing drives off a quay. */
-function bridge(parent:T.Group) {
+function bridge(parent:T.Group, detail:DetailBands) {
   build(parent,'River bridge',c=>{
     c.box(68.3,-.42,0,16.8,.76,13.6,0xd3ccbd,'wall')
     c.box(68.3,-.98,0,16.6,.5,10.4,0xbfb8a9,'wall')
     for(const z of [-3.9,0,3.9])c.box(68.3,-5.6,z,1.1,8.9,1.7,0xc9c2b4,'wall')
     c.box(68.3,-1.4,0,1.7,.7,11.4,0xbfb8a9,'wall')
-    for(const s of [-1,1]){
-      c.box(68.3,.16,s*6.72,16.8,.36,.42,0xe0dace,'wall')
-      for(let x=60.6;x<76.5;x+=1.55)c.box(x,.78,s*6.76,.08,.95,.08,0x7d8a8f,'steel')
-      for(const y of [.7,1.24])c.rod([60.2,y,s*6.76],[76.4,y,s*6.76],.045,0x7d8a8f,'steel',8)
-    }
+    for(const s of [-1,1])c.box(68.3,.16,s*6.72,16.8,.36,.42,0xe0dace,'wall')
+    balustrade(detail,parent,false,16.2,[68.3,.79,-6.76],[68.3,.79,6.76],rail=>{
+      for(const z of [-6.76,6.76]){
+        for(let i=0;i<=11;i++)rail.box(60.2+16.2*i/11,.78,z,.08,.95,.08,0x7d8a8f,'steel')
+        for(const y of [.7,1.24])rail.rod([60.2,y,z],[76.4,y,z],.045,0x7d8a8f,'steel',8)
+      }
+    })
   })
 }
 
-export function buildStreet(surface:T.Group, mobile:boolean, camera:T.Camera) {
+export function buildStreet(surface:T.Group, mobile:boolean, camera:T.PerspectiveCamera, detail:DetailBands) {
   surface.position.y=LIFT
   const architecture = buildArchitecture(surface,mobile)
   const road = makeAsphalt(surface)
   const car = buildTraffic(surface,mobile,camera)
   substance(surface)
-  bridge(surface)
+  bridge(surface,detail)
   const wet = makeRain(surface,mobile)
   const spray = splash(surface,mobile)
   lighting(surface)
   const basin = fountain(surface)
   const inlet = grate(surface)
   let film=0, before=0
-  return (t:number, distance:number, rain:number, water:number, blocked:number, tap:number, slow:number, dpr:number, x:number, reach:number, flow:number, phase:number) => {
+  return (t:number, distance:number, rain:number, water:number, blocked:number, tap:number, slow:number, dpr:number, pixels:number, x:number, reach:number, flow:number, phase:number) => {
     const dt=Math.max(0,Math.min(.2,t-before))
     before=t
     // Roads darken within seconds and take a while to dry.
     film+=(Math.min(1,rain*4)-film)*(1-Math.exp(-dt*(rain>0?1.9:.5)))
     const carX=crossingX(distance)
     architecture(t,rain>.02)
-    car.update(distance,t,slow,rain)
+    car.update(distance,t,slow,rain,pixels)
     spray(carX,water,dpr,slow)
     basin(t,tap)
     inlet(t,water,blocked,carX,slow,flow,phase)

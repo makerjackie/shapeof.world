@@ -57,6 +57,9 @@ export function Scene(props:SceneProps) {
       const d=simulation.current??=new Director(latest.current.guide,latest.current.reduced)
       const mobile=matchMedia('(pointer:coarse)').matches || Math.max(canvas.clientHeight,canvas.clientWidth)<890
       const city=district(canvas,mobile)
+      // Fine still chooses the drawing density. The district already
+      // resolves MSAA and narrow highlights in its last pass. A second
+      // screen-wide average here would soften every label and car.
       const fine=new Fine(.43)
       const labels=markers(root)
       let w=0,h=0,dpr=0,at=0,ready=false,stale=false
@@ -154,7 +157,6 @@ export function Scene(props:SceneProps) {
           const paused=!!settings.replay && !settings.running
           if(!paused||moving)still=0
           const {trainX,r}=city.paint(d.view,f)
-          fine.show(city.renderer)
           if(!ready){
             canvas!.dataset.ready='true'
             ready=true
@@ -196,7 +198,6 @@ export function Scene(props:SceneProps) {
         if(!running||!ready)return null
         const {f}=d.tick(latest.current.guide,0,latest.current.reduced)
         city.paint(d.view,f)
-        fine.show(city.renderer)
         return canvas.toDataURL('image/jpeg',.92)
       }
       detach=()=>{

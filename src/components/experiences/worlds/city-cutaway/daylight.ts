@@ -1,6 +1,26 @@
 import * as T from 'three'
 import { texture } from './workshop'
 
+/** A fixed sun, a fixed shadow camera and a fixed PCF kernel. Rotating the
+ * kernel by screen-pixel noise makes the edge crawl across a moving view
+ * even if the shadow map itself is cached. Keep the rotation constant. */
+export function anchorShadows(scene: T.Scene) {
+  const chunk = T.ShaderChunk.shadowmap_pars_fragment
+    .replaceAll('interleavedGradientNoise( gl_FragCoord.xy )', '0.146')
+  const seen = new Set<T.Material>()
+  scene.traverse(o => {
+    if (!(o instanceof T.Mesh) || !o.receiveShadow || seen.has(o.material)) return
+    const mat: T.Material = o.material
+    seen.add(mat)
+    const compile = mat.onBeforeCompile, key = mat.customProgramCacheKey()
+    mat.customProgramCacheKey = () => key + '|sun'
+    mat.onBeforeCompile = (program, renderer) => {
+      compile.call(mat, program, renderer)
+      program.fragmentShader = program.fragmentShader.replace('#include <shadowmap_pars_fragment>', chunk)
+    }
+  })
+}
+
 /** Mid-morning sun over the near-left corner of the block. The shadow map
  * holds everything that stands still and is drawn once. */
 export function daylight(scene: T.Scene, renderer: T.WebGLRenderer, mobile: boolean) {
@@ -67,7 +87,22 @@ export function daylight(scene: T.Scene, renderer: T.WebGLRenderer, mobile: bool
   Object.assign(s.camera, { left:-88, right:88, top:62, bottom:-62, near:10, far:260 })
   s.bias = -.0006
   s.normalBias = .07
-  s.radius = 2.2
+  s.radius = 1.65
+  // Snap the projected world origin to a texel centre once. A change of
+  // lens, display density or screen orientation never moves this lattice.
+  sun.updateMatrixWorld()
+  sun.target.updateMatrixWorld()
+  s.camera.updateProjectionMatrix()
+  s.updateMatrices(sun)
+  const origin = new T.Vector3().project(s.camera)
+  const snap = (p: number, span: number) => {
+    const px = (p * .5 + .5) * s.mapSize.x
+    return (px - Math.floor(px) - .5) * span / s.mapSize.x
+  }
+  const dx = snap(origin.x, 176), dy = snap(origin.y, 124)
+  s.camera.left += dx; s.camera.right += dx
+  s.camera.top += dy; s.camera.bottom += dy
+  s.camera.updateProjectionMatrix()
   scene.add(fill, sun, sun.target)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
@@ -76,7 +111,7 @@ export function daylight(scene: T.Scene, renderer: T.WebGLRenderer, mobile: bool
   // The block rests on a plain table the colour of the sky's foot.
   const rest = new T.Mesh(new T.PlaneGeometry(420, 260), new T.ShaderMaterial({
     transparent: true, depthWrite: false, toneMapped: false, uniforms: { cloud },
-    vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z = .999999*gl_Position.w; }',
     fragmentShader: `
       varying vec2 p;
       uniform float cloud;

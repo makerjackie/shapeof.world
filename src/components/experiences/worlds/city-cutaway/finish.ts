@@ -30,6 +30,7 @@ function samples(){
   const tex=new T.DataTexture(bytes,size,size,T.RGBAFormat)
   tex.name='Cast aggregate and brushed grain'
   tex.generateMipmaps=true
+  tex.anisotropy=4
   tex.minFilter=T.LinearMipmapLinearFilter
   tex.magFilter=T.LinearFilter
   tex.wrapS=tex.wrapT=T.RepeatWrapping
@@ -50,7 +51,8 @@ export function casting() {
       const mixed=o.geometry.hasAttribute('coating')
       const concrete=mixed?'vCoat.x > .86':String(m.roughness>.86)
       const metal=mixed?'vCoat.y > .65':String(m.metalness>.65)
-      const key='cast-finish-'+concrete+metal
+      const office=o.parent?.name==='Frame and floors'
+      const key='cast-finish-'+concrete+metal+office
       const coat=m.onBeforeCompile
       m.customProgramCacheKey=()=>key
       m.onBeforeCompile=(program,renderer)=>{
@@ -85,6 +87,32 @@ export function casting() {
         program.fragmentShader=program.fragmentShader.replace('#include <roughnessmap_fragment>',`
           #include <roughnessmap_fragment>
           roughnessFactor=clamp(roughnessFactor+.192*(pore.b-.5)+.124*(stain.r-.5),.089,1.);
+        `)
+        if(office)program.fragmentShader=program.fragmentShader.replace('#include <opaque_fragment>', `
+          // Contact in section space follows the frame when the piles settle.
+          // The slab edges face the sun. Only the recess behind them darkens.
+          float garage=1.-smoothstep(9.5,9.83,vPart.y);
+          float back=1.-smoothstep(9.41,10.01,vPart.z);
+          float distanceIn = 1.-smoothstep(3.09,9.89,vPart.z);
+          float storey = mod(vPart.y-9.76+1.85,3.7)-1.85;
+          float soffit = 1.-smoothstep(.12,.60,abs(storey));
+          float post = abs(mod(vPart.x+57.9+2.6,5.2)-2.6);
+          float contact = 1.-smoothstep(.21,.69,max(post,abs(vPart.z-9.4)));
+          float shade = (.89-.23*soffit-.16*distanceIn)*(1.-.39*soffit*contact);
+          if(garage>0.) {
+            float bay = (vPart.x+56.54)/3.24;
+            float spot = floor(bay+.5);
+            float empty = vPart.y>3. ? abs(abs(spot-2.)-1.) : abs(spot-2.);
+            float deck = min(abs(vPart.y-1.51),abs(vPart.y-5.17));
+            vec2 d = vec2(abs(bay-spot)*3.24,abs(vPart.z-6.4))-vec2(.59,1.83);
+            float car = (1.-smoothstep(.04,.77,length(max(d,vec2(0.)))))*
+                         step(.5,empty)*(1.-smoothstep(.023,.084,deck));
+            float fixture = exp(-5.*(bay-spot)*(bay-spot));
+            float light = (.61-.38*distanceIn+.09*fixture)*(1.-.82*car);
+            shade=mix(shade,light,garage);
+          }
+          outgoingLight*=mix(vec3(.97),shade*vec3(.91,.975,1.04),back);
+          #include <opaque_fragment>
         `)
         // Replace roughness before adding the surface grain.
         if(mixed)coat.call(m,program,renderer)
