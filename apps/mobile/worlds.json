@@ -1,0 +1,23 @@
+{
+  "$comment": "The worlds inside the app. `files` are the ones a world fetches by address; everything it imports is found by the build. `focus` is where the subject sits in the tall cover, from top (0) to bottom (1). Shape and rules: docs/PACKS.md.",
+  "id": "world.shapeof.starter",
+  "version": "2.0.0",
+  "title": { "zh": "内置世界", "en": "Starter worlds" },
+  "worlds": [
+    { "id": "lock", "focus": 0.55 },
+    { "id": "rocket-landing", "focus": 0.6, "files": ["/assets/rocket-landing/vfx/"] },
+    { "id": "bianzhong", "focus": 0.6 },
+    { "id": "black-hole-flyby", "focus": 0.53, "files": ["/assets/black-hole-flyby/v1/"] },
+    { "id": "deep-dive", "focus": 0.53 },
+    { "id": "car-teardown", "focus": 0.58, "files": ["/assets/car-teardown/v2/"], "skip": ["/assets/car-teardown/v2/studio.hdr"] },
+    { "id": "snowflake", "focus": 0.61 },
+    { "id": "typhoon-eye", "focus": 0.52, "files": ["/assets/typhoon-eye/v1/", "/assets/typhoon-eye/v2/"] },
+    { "id": "watch-movement", "focus": 0.6, "files": ["/assets/watch-movement/v1/"] },
+    { "id": "dougong", "focus": 0.5 }
+  ],
+  "shelves": [
+    { "id": "take-apart", "title": { "zh": "拆开看看", "en": "Take it apart" }, "worlds": ["lock", "car-teardown", "watch-movement", "dougong"] },
+    { "id": "far-away", "title": { "zh": "去一个去不了的地方", "en": "Go where nobody can" }, "worlds": ["black-hole-flyby", "deep-dive", "typhoon-eye", "rocket-landing"] },
+    { "id": "one-touch", "title": { "zh": "一碰就有反应", "en": "It answers your finger" }, "worlds": ["bianzhong", "snowflake", "lock", "rocket-landing"] }
+  ]
+}

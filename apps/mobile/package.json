@@ -1,0 +1,51 @@
+{
+  "name": "shape-of-the-world-mobile",
+  "version": "2.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "main": "index.ts",
+  "packageManager": "pnpm@11.11.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "catalog": "node scripts/catalog.mjs",
+    "runtime": "node scripts/export-runtime.mjs",
+    "assets": "node scripts/make-assets.mjs",
+    "runtime:check": "node scripts/check-runtime.mjs",
+    "start": "SOW_DEV=1 expo start --dev-client",
+    "prebuild": "expo prebuild --clean --no-install",
+    "android": "SOW_DEV=1 expo prebuild --platform android --no-install && expo run:android",
+    "ios": "SOW_DEV=1 expo prebuild --platform ios && expo run:ios",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test scripts/*.test.mjs",
+    "prepare:app": "pnpm runtime && pnpm assets",
+    "check": "pnpm typecheck && pnpm test"
+  },
+  "dependencies": {
+    "@react-navigation/native": "7.5.1",
+    "@react-navigation/native-stack": "7.21.0",
+    "expo": "~58.1.5",
+    "expo-build-properties": "~58.0.12",
+    "expo-font": "~58.0.12",
+    "expo-splash-screen": "~58.0.16",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-reanimated": "4.7.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "react-native-worklets": "0.13.3"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.7",
+    "@fontsource/cormorant-garamond": "5.3.0",
+    "@fontsource/noto-serif-sc": "5.2.9",
+    "@phosphor-icons/web": "2.1.2",
+    "@types/node": "^24.0.0",
+    "@types/react": "~19.3.0",
+    "babel-preset-expo": "~58.0.32",
+    "sharp": "0.34.5",
+    "subset-font": "2.10.0",
+    "typescript": "~6.0.3"
+  }
+}
