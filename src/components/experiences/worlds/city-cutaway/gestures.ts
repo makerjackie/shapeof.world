@@ -3,7 +3,7 @@ import type { View } from './view'
 
 /** Single drag to turn, two fingers to move and pinch, wheel to zoom.
  * Capture only contacts starting on the canvas, never a slider or a pin. */
-export function gestures(canvas:HTMLCanvasElement, camera:Director, picked:(x:number,y:number)=>void, share:(v:View)=>void) {
+export function gestures(canvas:HTMLCanvasElement, camera:Director, picked:(x:number,y:number)=>void, share:(v:View)=>void, draw:()=>void) {
   const pointers=new Map<number,{x:number;y:number}>()
   let ox=0,oy=0,moved=false
   let timer=0
@@ -29,6 +29,7 @@ export function gestures(canvas:HTMLCanvasElement, camera:Director, picked:(x:nu
       camera.orbitBy(dx*.5,dy*.5,before/after,true)
     } else if(pointers.size===1)camera.orbitBy(dx,dy,1,e.shiftKey||e.buttons===2)
     was.x=e.clientX;was.y=e.clientY
+    draw()
   }
   const up=(e:PointerEvent)=>{
     if(!pointers.delete(e.pointerId))return
@@ -42,6 +43,7 @@ export function gestures(canvas:HTMLCanvasElement, camera:Director, picked:(x:nu
     e.preventDefault()
     const d=e.deltaY*(e.deltaMode===1?15:e.deltaMode===2?240:1)
     camera.orbitBy(0,0,Math.exp(Math.max(-.35,Math.min(.35,d*.00156))))
+    draw()
     window.clearTimeout(timer)
     const v=camera.view
     // A quick press on Next can start a different shot before the wheel

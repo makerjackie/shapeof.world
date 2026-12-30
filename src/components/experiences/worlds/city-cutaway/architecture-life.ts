@@ -128,6 +128,21 @@ class Wardrobe {
     const crowd = new T.Mesh(geometry, cloth)
     crowd.name = 'Waiting at the kerb and under the bus canopy'
     group.add(crowd)
+    // Positions are relative to joints. Bound the parts once, then use
+    // the shader's pose matrices to follow the walkers along the quay.
+    const parts = transforms.map(() => new T.Box3())
+    const point = new T.Vector3(), vertices = geometry.getAttribute('position')
+    for (let i = 0; i < vertices.count; ++i) {
+      parts[this.links[i]].expandByPoint(point.fromBufferAttribute(vertices, i))
+    }
+    const sweep = new T.Box3(), part = new T.Box3()
+    geometry.boundingBox = sweep
+    return () => {
+      sweep.makeEmpty()
+      for (let i = 0; i < parts.length; ++i) {
+        sweep.union(part.copy(parts[i]).applyMatrix4(transforms[i]))
+      }
+    }
   }
 }
 
@@ -304,9 +319,10 @@ export function commuters(parent: T.Group, s: Street, mobile: boolean) {
     person(rack, s, 10.18,-11.74,2.41,1,'counter',0xa87c62,8),
     person(rack, s, 15.38,-8.2,-.51,1.045,'umbrella',0x4a7499,6,0x2b3f55),
   )
-  rack.finish(parent)
+  const boundCrowd = rack.finish(parent)
   const update = (t: number, raining: boolean) => {
     for (const move of poses) move(t, raining)
+    boundCrowd()
   }
   update(0, false)
   return update

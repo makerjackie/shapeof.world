@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { overcast as cloud, twilight } from './light-cycle'
 import { texture } from './workshop'
 
 /** A fixed sun, a fixed shadow camera and a fixed PCF kernel. Rotating the
@@ -24,9 +25,8 @@ export function anchorShadows(scene: T.Scene) {
 /** Mid-morning sun over the near-left corner of the block. The shadow map
  * holds everything that stands still and is drawn once. */
 export function daylight(scene: T.Scene, renderer: T.WebGLRenderer, mobile: boolean) {
-  const cloud = { value: 0 }
   const sky = new T.Mesh(new T.SphereGeometry(900, 24, 14), new T.ShaderMaterial({
-    side: T.BackSide, depthWrite: false, toneMapped: false, uniforms: { cloud },
+    side: T.BackSide, depthWrite: false, toneMapped: false, uniforms: { cloud, twilight },
     vertexShader: `
       varying vec3 ray;
       void main() {
@@ -37,15 +37,21 @@ export function daylight(scene: T.Scene, renderer: T.WebGLRenderer, mobile: bool
     `,
     fragmentShader: `
       varying vec3 ray;
-      uniform float cloud;
+      uniform float cloud, twilight;
       float dither(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))) - .5; }
       void main() {
-        float y = normalize(ray).y;
+        vec3 dir = normalize(ray);
+        float y = dir.y;
         vec3 paper = vec3(.905,.876,.818), haze = vec3(.862,.89,.884), blue = vec3(.475,.683,.81);
         vec3 c = mix(paper, haze, smoothstep(-.42, -.03, y));
         c = mix(c, blue, smoothstep(-.06, .62, y));
-        vec3 wet = mix(vec3(.60,.625,.63), vec3(.43,.475,.505), smoothstep(-.3, .5, y));
-        c = mix(c, wet, cloud);
+        vec3 wet = mix(vec3(.63,.70,.755), vec3(.227,.337,.473), smoothstep(-.32, .47, y));
+        // Last peach light at the horizon, blue-violet in the zenith.
+        vec3 dusk = mix(vec3(.578,.549,.678), vec3(.246,.233,.464), smoothstep(-.51,-.12,y));
+        float horizon = .018 + .035*dir.x;
+        dusk += vec3(.365,.172,.081)*exp(-abs(y-horizon)*13.);
+        dusk = mix(dusk,vec3(.078,.118,.362),smoothstep(-.027,.215,y));
+        c = mix(mix(c,wet,cloud),dusk,twilight);
         gl_FragColor = vec4(c + dither(gl_FragCoord.xy) / 255., 1.);
         #include <colorspace_fragment>
       }
@@ -110,11 +116,11 @@ export function daylight(scene: T.Scene, renderer: T.WebGLRenderer, mobile: bool
 
   // The block rests on a plain table the colour of the sky's foot.
   const rest = new T.Mesh(new T.PlaneGeometry(420, 260), new T.ShaderMaterial({
-    transparent: true, depthWrite: false, toneMapped: false, uniforms: { cloud },
+    transparent: true, depthWrite: false, toneMapped: false, uniforms: { cloud, twilight },
     vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z = .999999*gl_Position.w; }',
     fragmentShader: `
       varying vec2 p;
-      uniform float cloud;
+      uniform float cloud, twilight;
       void main() {
         vec2 d = max(vec2(0.), abs(p - vec2(3., 1.)) - vec2(68., 22.));
         float near = exp(-length(d) * .19), far = exp(-length(d - vec2(4., 0.)) * .045);
@@ -130,11 +136,15 @@ export function daylight(scene: T.Scene, renderer: T.WebGLRenderer, mobile: bool
 
   return {
     shade() { renderer.shadowMap.needsUpdate = true },
-    update(weather: number) {
-      cloud.value = weather
-      sun.intensity = 3.3 - 2.05 * weather
-      fill.intensity = 1.55 - .1 * weather
-      scene.environmentIntensity = .62 - .16 * weather
+    update(weather: number, dusk: number) {
+      // The low blue sky replaces the direct beam. Keep the direction
+      // and shadow map fixed throughout the change in weather.
+      sun.intensity = 3.3 - 1.91*weather - 2.47*dusk
+      sun.color.setRGB(1.-.23*weather-.10*dusk,.87-.09*weather-.30*dusk,.69+.31*weather+.07*dusk)
+      fill.intensity = 1.55 + .56*weather - .12*dusk
+      fill.color.setRGB(.716-.121*weather-.35*dusk,.84-.072*weather-.39*dusk,.914+.086*weather+.053*dusk)
+      fill.groundColor.setRGB(.462-.15*weather-.284*dusk,.347+.027*weather-.152*dusk,.231+.249*weather+.207*dusk)
+      scene.environmentIntensity = .62 - .144*weather - .417*dusk
     },
     dispose() { env.dispose() },
   }

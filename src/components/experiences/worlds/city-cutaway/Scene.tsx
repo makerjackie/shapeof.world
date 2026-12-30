@@ -7,6 +7,7 @@ import { Fine } from '~/lib/fine-screen'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { cancelWorldFrame, requestWorldFrame, subscribeWorldPlayback } from '~/lib/world-playback'
 import { actionReached, Director, experiment, watchpoint, type Guide } from './director'
+import { DrawingDensity } from './detail'
 import { district } from './district'
 import { gestures } from './gestures'
 import { catchment, type Drainage } from './model'
@@ -40,6 +41,8 @@ export function Scene(props:SceneProps) {
   const targets=pointsFor(guide,upright)
   const latest=useRef({...props,targets,reduced})
   latest.current={...props,targets,reduced}
+  const wake=useRef<()=>void>(()=>{})
+  useEffect(()=>wake.current(),[guide,reduced,upright])
 
   useEffect(()=>{
     const canvas=ref.current, root=pins.current
@@ -60,39 +63,44 @@ export function Scene(props:SceneProps) {
       // Fine still chooses the drawing density. The district already
       // resolves MSAA and narrow highlights in its last pass. A second
       // screen-wide average here would soften every label and car.
-      const fine=new Fine(.43)
-      const labels=markers(root)
+      const fine=new Fine(0)
+      // At most one callback may be pending. A resting scene has none.
+      function draw(){
+        if(!handle && running && !document.hidden)handle=requestWorldFrame(render)
+      }
+      wake.current=draw
+      const labels=markers(root,draw)
       let w=0,h=0,dpr=0,at=0,ready=false,stale=false
-      let throttled=1,count=0,late=0,fast=0,still=0
+      const density=new DrawingDensity(mobile)
+      let initialFrames=0
       let sampleAt=-1,wait=0,elapsed=0
       let previous=latest.current.guide
-      let parked: { guide: Guide; view: View; reduced: boolean } | undefined
       const resize=()=>{
-        parked=undefined
         w=Math.max(1,canvas.clientWidth)
         h=Math.max(1,canvas.clientHeight)
         const max=Math.sqrt((mobile?1.68e6:3.54e6)/(w*h))
-        dpr=fine.ratio(w,h,Math.min(devicePixelRatio||1,mobile?1.84:1.64,max)*throttled)
+        dpr=fine.ratio(w,h,Math.min(devicePixelRatio||1,mobile?1.84:1.64,max)*density.scale)
         d.resize(w,h)
         setUpright(w<h*.96)
         city.resize(w,h,dpr)
         labels.update()
       }
       // Setting the size of a canvas wipes it, so that waits for the start of the next frame.
-      const later=()=>{stale=true}
+      const later=()=>{stale=true;draw()}
       const observer=new ResizeObserver(later)
       observer.observe(canvas)
       resize()
       const release=gestures(canvas,d,(x,y)=>{
         const hit=city.pick(x,y)
         if(hit)latest.current.pick(hit)
-      },v=>latest.current.hold(v))
-      const rest=()=>{parked=undefined;at=elapsed=0;fine.rest();count=late=0}
+      },v=>latest.current.hold(v),draw)
+      const rest=()=>{at=elapsed=0;fine.rest();density.rest()}
       const unsubscribe=subscribeWorldPlayback({onResume:rest,onPause:rest})
       const visible=()=>{
         cancelWorldFrame(handle)
+        handle=0
         rest()
-        if(!document.hidden&&running)handle=requestWorldFrame(render)
+        draw()
       }
       const restored=()=>{setFault(false);retry(n=>n+1)}
       const lost=(e:Event)=>{
@@ -108,21 +116,8 @@ export function Scene(props:SceneProps) {
       canvas.addEventListener('webglcontextlost',lost)
       document.addEventListener('visibilitychange',visible)
       window.addEventListener('resize',later)
-      const density=(s:number)=>{
-        if(fine.tick(s))later()
-        if(fine.on || s<=0||s>.22)return
-        if(s>.034)late++
-        if(++count>=48){
-          if(late>15 && throttled>.65){
-            throttled=Math.max(.65,throttled*.836)
-            later()
-          }
-          fast=late<2?fast+1:0
-          if(fast>=8 && throttled<1){throttled=Math.min(1,throttled+.09);fast=0;later()}
-          count=late=0
-        }
-      }
       function render(now:number) {
+        handle=0
         if(!running||document.hidden)return
         try {
           if(stale){stale=false;resize()}
@@ -130,20 +125,11 @@ export function Scene(props:SceneProps) {
           const settings=live.guide
           const seconds=at?Math.max(0,(now-at)/1000):0
           at=now
-          // An idle, paused experiment already has a complete frame. Keep
-          // checking the orbit and the label layout, but let the GPU rest.
-          // A drag changes d.view before the final gesture updates the guide.
-          if(parked && parked.guide===settings && parked.view===d.view && parked.reduced===live.reduced){
-            labels.draw(city.camera,live.targets,w,h,false)
-            handle=requestWorldFrame(render)
-            return
-          }
-          parked=undefined
           const restarted=previous.visit!==settings.visit || previous.running!==settings.running ||
             (previous.replay?.second??0)>(settings.replay?.second??0)
           if(settings!==previous){
             const refocus=previous.visit!==settings.visit || previous.detail!==settings.detail || watchpoint(settings)!==watchpoint(previous)
-            if(refocus)wait=.285
+            if(refocus)wait=live.reduced?0:.285
             // A scrub moves the depth line at pointer speed. Only the
             // layer change replaces the pin. ResizeObserver catches wrapping.
             const newLabel=settings.step==='slice'
@@ -153,9 +139,7 @@ export function Scene(props:SceneProps) {
             previous=settings
           }
           const delta=Math.min(seconds,.068)
-          const {f,moving,manual}=d.tick(settings,delta,live.reduced)
-          const paused=!!settings.replay && !settings.running
-          if(!paused||moving)still=0
+          const {f,moving,manual,animate}=d.tick(settings,delta,live.reduced)
           const {trainX,r}=city.paint(d.view,f)
           if(!ready){
             canvas!.dataset.ready='true'
@@ -189,9 +173,14 @@ export function Scene(props:SceneProps) {
             train:trainX-d.view[0],proximity:Math.min(1,16/Math.max(1,r)),
             action:f.action,
           })
-          if(paused && !moving && wait<=0 && ++still>40)parked={guide:settings,view:d.view,reduced:live.reduced}
-          density(seconds)
-          handle=requestWorldFrame(render)
+          // The opening poster samples consecutive painted frames. Once
+          // it has a picture, leave a paused scene untouched until input.
+          initialFrames++
+          if(animate||wait>0||initialFrames<5) {
+            if(fine.tick(seconds)){density.rest();later()}
+            else if(!fine.on && density.tick(seconds))later()
+            draw()
+          } else rest()
         } catch(e){fail(e)}
       }
       read.current=()=>{
@@ -201,6 +190,7 @@ export function Scene(props:SceneProps) {
         return canvas.toDataURL('image/jpeg',.92)
       }
       detach=()=>{
+        wake.current=()=>{}
         observer.disconnect()
         unsubscribe()
         release()
@@ -222,9 +212,9 @@ export function Scene(props:SceneProps) {
   },[attempt])
 
   // From a wide angle the west end of the section leaves a clear
-  // margin beside the piles. A close look or an orbit fills it again.
+  // margin beside the piles and under the evening sky. A close look or an orbit fills it again.
   const free = !guide.hold && !guide.detail
-  const margin = free && guide.step === 'pile' && !upright
+  const margin = free && (guide.step === 'pile' || guide.step === 'lamp') && !upright
   const overview = free && (guide.step === 'street' || guide.step === 'return')
   return <>
     <canvas key={attempt} ref={ref} className="city-scene" aria-label={tx('城市剖面')} data-scene={guide.step}

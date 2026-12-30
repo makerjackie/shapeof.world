@@ -4,7 +4,7 @@ import {
   cars, deck, fitFrame, ink, line, nickel, orange, Panels, portals,
   railY, ruby, steel, warm, white, windowFrame, type Finishes, type Mark,
 } from './metro-kit'
-import { trainElevation } from './metro-elevation'
+import { doorFinish, trainElevation } from './metro-elevation'
 import { Riders } from './metro-people'
 
 const bays=[-4,0,4], bogies=[-6.17,6.17], wheelR=.396
@@ -223,23 +223,22 @@ function cabin(c:Workshop,p:Panels,shade:Mark,mobile:boolean,frames:T.BufferGeom
 function doors(parent:T.Group,side:number,m:Finishes) {
   const wing=group(parent,side<0?'Left door leaves':'Right door leaves')
   const p=new Panels()
-  const face=windowFrame(.812,2.132,.612,1.094,.101,.213)
-  const seal=windowFrame(.804,2.114,.546,1.021,.074,.213)
-  build(wing,'Pocket door panels',c=>{
+  const face=windowFrame(.822,2.132,.546,1.021,.074,.213)
+  const panels=build(wing,'Pocket door panels',c=>{
     for(const origin of cars)for(const x of portals)for(const s of [-1,1]){
       const u=origin+x+side*.411
       fitFrame(c,face,u,2.284,s*1.554,0xb7c6ca,s)
-      fitFrame(c,seal,u,2.284,s*1.547,0x101e29,s)
       fitFrame(c,face,u,2.284,s*1.521,0x9caeb2,-s)
       p.glass(u,2.497,s*1.537,.605,1.076)
-      c.box(u-side*.395,2.286,s*1.542,.033,2.134,.08,ink)
-      c.box(u+side*.396,2.284,s*1.542,.026,2.132,.064,0x879ba2)
+      c.box(u-side*.393,2.284,s*1.537,.034,2.13,.032,ink)
+      c.box(u+side*.396,2.284,s*1.537,.028,2.13,.032,0x879ba2)
       c.box(u,1.43,s*1.561,.798,.182,.023,ruby)
       c.box(u,1.298,s*1.56,.796,.029,.022,orange)
       c.box(u,1.238,s*1.553,.791,.039,.031,0x4a5659)
       if(s===1)p.label('door',u,1.816,1.563,.288,.094)
     }
   })
+  doorFinish(panels,side)
   p.finish(wing,m,true)
   return wing
 }

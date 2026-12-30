@@ -10,26 +10,26 @@ export const maxSpan=296, maxExtent=300
 
 const wide: Record<StepId, View> = {
   street: [3.4, 1.5, -8, -.44, .30, 88, 211],
-  slice: [2, -5.6, 4, -.14, .13, 45, 92],
-  lamp: [4, 10.6, 2, -.30, .20, 22, 52],
-  tap: [-6, 6.5, 9, -.34, .13, 14.1, 15],
+  slice: [-11.6, -2, 3.35, -.402, .114, 44, 84],
+  lamp: [-23.16, .22, 2.46, .91, .112, 49.6, 83],
+  tap: [-7, 7.4, 8, -.36, .197, 16.25, 22],
   pile: [-37, 1.6, 4, .30, .13, 58, 62],
-  metro: [5, -7.8, 5, -.30, .11, 30, 58],
-  storm: [4.6, 6.68, 7.6, -.40, .35, 14.2, 15],
+  metro: [-1.3, -5.85, 4, -.39, .139, 34.6, 58.4],
+  storm: [3.27, 7.45, 7.6, -.51, .535, 14.6, 21.3],
   tide: [60, 5.75, 7, .34, .15, 18.5, 25],
-  outfall: [32, 3.4, 2, .30, .20, 38, 92],
+  outfall: [30.3, 4.2, 2, .35, .23, 45, 90],
   return: [8, 4, -8, .40, .32, 86, 218],
 }
 /** An upright phone shows a slice of the same picture, not a smaller one. */
 const tall: Record<StepId, View> = {
   street: [-31, 2.2, 0, -.42, .20, 139, 58],
   slice: [4.2, -6.4, 6, -.10, .10, 58, 34],
-  lamp: [6.4, 9.8, 4, -.26, .16, 24, 19],
+  lamp: [4.3, 2.82, 5, -.402, .153, 64.5, 29],
   tap: [-6.6, 7.6, 9, -.30, .11, 21.4, 9.7],
   // Keep the end of every pile above the depth readout.
   pile: [-48, -4.6, 6, .22, .10, 79, 27],
-  metro: [10.5, -3.6, 6, -.24, .09, 32, 25],
-  storm: [3.2, 6.55, 8, -.34, .39, 21, 9],
+  metro: [10.5, -4.18, 6, -.298, .13, 36, 25],
+  storm: [2.25, 8.26, 7.8, -.425, .652, 22.25, 10],
   tide: [59.1, 6.1, 8, .28, .13, 29.5, 13.5],
   outfall: [55, 4.6, 4, .30, .17, 36, 27],
   return: [55, 14, 0, .44, .22, 128, 60],
@@ -49,10 +49,18 @@ const gateView: View = [-14.4, 10.8, 8.2, .66, .30, 7.6, 10.4]
 export type ViewState = { step:StepId; detail:boolean; acted:boolean }
 export function viewFor({ step, detail }: ViewState, aspect=1.6): View {
   if (detail && closer[step]) return closer[step]
+  if (step==='street') return aspect<.96 ? tall.street : wide.street
+  // Keep the train clear of the controls on a short screen.
+  if (aspect>1.65 && step==='lamp') return blend(wide.lamp,[-23.16,-.51,2.46,.91,.112,52,91],smooth(1.65,1.78,aspect))
   // Short screens need room below the pile tips for the chapter bar.
   if (aspect>1.65 && step==='pile') return blend(wide.pile,[-37,-3,4,.30,.13,62,62],smooth(1.65,1.88,aspect))
   const f=smooth(.8,1.12,aspect)
-  return f<=0?tall[step]:f>=1?wide[step]:blend(tall[step],wide[step],f)
+  if(f>=1)return wide[step]
+  // A short portrait has two controls below the drain. Keep the bend
+  // into the horizontal pipe in view above the playback strip.
+  const portrait=step==='storm'
+    ?blend(tall.storm,[2.25,7.56,8.06,-.425,.62,25,10],smooth(.46,.56,aspect)):tall[step]
+  return f<=0?portrait:blend(portrait,wide[step],f)
 }
 export const entrance=()=>gateView
 export function blend(a:View, b:View, f:number):View {
@@ -62,9 +70,9 @@ export function blend(a:View, b:View, f:number):View {
 /** The cake turns a little under the first title, then rests. */
 export function opening(t:number, aspect:number, still:boolean): View {
   const at=[...viewFor({step:'street',detail:false,acted:false},aspect)] as View
-  if (still) return at
-  const f=smooth(0,11,t)
-  at[3]+=mix(-.17,.05,f)+.02*Math.sin(Math.min(t,11)*.19)
+  // Hold the exact printed exposure for the half-second poster dissolve.
+  const age=still?0:Math.max(0,t-.65), f=smooth(0,10.35,age)
+  at[3]+=mix(-.17,.05,f)+.02*Math.sin(Math.min(age,10.35)*.19)
   at[4]+=mix(.06,0,f)
   at[5]*=mix(1.07,1,f); at[6]*=mix(1.07,1,f)
   return at
@@ -78,7 +86,7 @@ export function descent(depth:number, aspect:number): View {
   at[0]-=44.2*smooth(.53,.93,depth)*upright
   // Keep the exposed bedrock above the transport on phones.
   const clearance=2.8*upright+7.6*smooth(1.61,1.78,aspect)
-  at[1]+=mix(2.6,-2.4,depth)-clearance*smooth(.74,1,depth)
+  at[1]+=mix(2.6,-2.4,depth)-(clearance+3.8*(1-upright))*smooth(.74,1,depth)
   at[4]+=mix(.10,-.03,depth)
   return at
 }
@@ -101,14 +109,17 @@ export function travelling(from:View, to:View, leg:Leg, t:number): View {
   const control=mid.map((v,i)=>v+(v-tangent[i])*.48) as View
   return blend(blend(from,control,f),blend(control,to,f),f)
 }
-export function aim(camera:PerspectiveCamera, shot:View, w:number, h:number, first=false) {
+export function aim(camera:PerspectiveCamera, shot:View, w:number, h:number, first:number|boolean=false) {
   const [x,y,z,yaw,pitch,span,extent]=shot
   const aspect=w/h
   const portrait=aspect<.96
-  // Words stand on the left of a wide screen and above and below an upright one.
-  const side=portrait?0:(first?1.62:1)*mix(.05,.10,smooth(.96,1.59,aspect))
-  const low=portrait?(first?-.10:-.03):h<=510?.02:.035
-  const dy=Math.max(span,extent/aspect)
+  // The prints are framed at 8:5 and 3:4. Crop the same negative
+  // instead of moving the lens when the browser is a little wider.
+  const cover=Number(first)
+  const side=portrait?0:mix(mix(.05,.10,smooth(.96,1.59,aspect)),.162,cover)
+  const low=portrait?mix(-.03,-.10,cover):mix(h<=510?.02:.035,.035,cover)
+  const dy=mix(Math.max(span,extent/aspect),Math.max(span,extent/(portrait?.75:1.6)),cover)
+  camera.zoom=mix(1,portrait?Math.max(1,aspect/.75):Math.min(aspect,1.6)/1.6,cover)
   const r=dy/(2*Math.tan(Math.PI*camera.fov/360))
   camera.setViewOffset(w,h,-w*side,h*low,w,h)
   // Project an envelope around the block onto the viewing axis. The sky

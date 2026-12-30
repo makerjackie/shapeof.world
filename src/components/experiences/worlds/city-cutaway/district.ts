@@ -1,7 +1,7 @@
 import * as T from 'three'
-import { mainsPower, weatherOnGlass } from './architecture-light'
+import { mainsPower, overcast, twilight } from './light-cycle'
 import { edgeResolve } from './edge-resolve'
-import { DetailBands } from './detail'
+import { clipLongRuns, DetailBands } from './detail'
 import { daylight, anchorShadows } from './daylight'
 import { casting, trimTrain } from './finish'
 import { LIFT } from './levels'
@@ -19,8 +19,8 @@ import { disposeTree, glowMap, group } from './workshop'
 
 export type Frame = {
   time:number; train:number; distance:number; stage:StepId; watching:StepId; still:boolean; visit:number; layer?:Layer; metres:number
-  action:number; rise:number; pump:number; gravity:number; flow:number; fill:number
-  tide:number; rain:number; pond:number; slow:number; blocked:number; inletPhase:number
+  cover:number; action:number; rise:number; pump:number; gravity:number; flow:number; fill:number
+  tide:number; rain:number; dusk:number; cloud:number; pond:number; slow:number; blocked:number; inletPhase:number
   /** Mains power on this street, the morning rush, settlement, pumps switched off. */
   live:number; rush:number; sink:number; halted:boolean
 }
@@ -69,6 +69,7 @@ export function district(canvas:HTMLCanvasElement, mobile:boolean) {
   })
 
   anchorShadows(scene)
+  clipLongRuns(scene)
   const light=spotlight()
   const named=(name:string,layer:Layer,id?:StepId)=>{
     const part=surface.getObjectByName(name)
@@ -89,6 +90,11 @@ export function district(canvas:HTMLCanvasElement, mobile:boolean) {
   mark(ground.block,'pile'); mark(ground.piles,'pile'); mark(metro.root,'metro'); mark(ground.lining,'metro'); mark(river,'outfall')
 
   let w=1,h=1,dpr=1,visit=-1,last=0,sunk=0
+  // A train or a reflection can enter a shared view long after the first
+  // frame. Queue all the links together, including initially hidden meshes,
+  // and populate the uniform tables while the printed cover is still up.
+  renderer.compile(scene,camera)
+  for(const program of renderer.info.programs ?? [])program.getUniforms()
   sun.shade()
   const ray=new T.Raycaster()
   const uv=new T.Vector2()
@@ -101,14 +107,14 @@ export function district(canvas:HTMLCanvasElement, mobile:boolean) {
     },
     paint(view:View,f:Frame) {
       const {stage,action,time:t}=f
-      const r=aim(camera,view,w,h,stage==='street')
+      const r=aim(camera,view,w,h,f.cover)
       const dt=Math.max(0,Math.min(.1,t-last))
       last=t
       const jump=visit<0
       visit=f.visit
-      const cloud=smooth(.02,.45,f.rain)
-      sun.update(cloud)
-      weatherOnGlass(cloud)
+      overcast.value=f.cloud
+      twilight.value=f.dusk
+      sun.update(f.cloud,f.dusk)
       mainsPower.value=f.live
       light.update(stage,f.layer,f.live,dt||1/60,jump||f.still,f.watching)
       const tap=stage==='tap'?action:0

@@ -2,6 +2,7 @@ import { Group, PerspectiveCamera, Texture, Vector3, type BufferGeometry, type M
 import { describe, expect, it } from 'vitest'
 import { coupe, distantCoupe, roadWheel } from './car'
 import { HERO } from './car-motion'
+import { PAINT } from './car-skin'
 import { bicycle } from './cycle'
 import { DetailBands, detailWeight, pixelsPerMetre } from './detail'
 import { motorcar } from './motorcars'
@@ -93,6 +94,33 @@ function contacts(geometry:BufferGeometry, spec:Chassis) {
   }
 }
 
+describe('Paint across the front of each car', () => {
+  for (const kind of ['taxi','suv','van','saloon'] as const) {
+    it(`keeps the ${kind} bonnet, wings and nose smooth across panel boundaries`, () => {
+      const {shell,trim}=motorcar(kind)
+      const {position,normal,finish}=shell.attributes
+      const shared=new Map<string,Vector3>()
+      let joins=0
+      for (let i=0; i<position.count; i++) {
+        const x=position.getX(i), y=position.getY(i)
+        if (finish.getW(i)!==PAINT || x<chassis[kind].length*.4 || y<.6 || y>1.055) continue
+        const key=[x,y,position.getZ(i)].map(v=>v.toFixed(5)).join(',')
+        const direction=new Vector3().fromBufferAttribute(normal,i)
+        expect(direction.length()).toBeCloseTo(1,6)
+        const other=shared.get(key)
+        if (other) {
+          // Double-sided patches can have opposite triangle winding.
+          expect(Math.abs(direction.dot(other))).toBeCloseTo(1,6)
+          joins++
+        } else shared.set(key,direction)
+      }
+      expect(joins).toBeGreaterThan(30)
+      shell.dispose()
+      trim.dispose()
+    })
+  }
+})
+
 describe('Wheels on the avenue', () => {
   for (const kind of Object.keys(chassis) as Vehicle[]) {
     it(`puts the ${kind} on its own two axles and preserves its silhouette without trim`, () => {
@@ -113,7 +141,7 @@ describe('Wheels on the avenue', () => {
   }
 
   it('keeps both resolutions of the rain close-up and the parked models grounded', () => {
-    const {body,windows}=coupe()
+    const {body,windows,trim:lines}=coupe()
     const far=distantCoupe()
     expect(far.getIndex()!.count).toBeLessThan(body.getIndex()!.count / 2)
     contacts(far,chassis.saloon)
@@ -125,6 +153,7 @@ describe('Wheels on the avenue', () => {
     }
     const {shell,trim}=motorcar('saloon',true)
     contacts(shell,chassis.saloon)
-    for (const mesh of [far,body,windows,shell,trim]) mesh.dispose()
+    for (const attr of Object.values(lines.attributes)) expect(attr.array.every(Number.isFinite)).toBe(true)
+    for (const mesh of [far,body,windows,lines,shell,trim]) mesh.dispose()
   })
 })

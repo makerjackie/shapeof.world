@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { Skin } from './architecture-batch'
 import { detailWeight, pixelsPerMetre } from './detail'
-import { cars, line, portals, railY } from './metro-kit'
+import { cars, line, portals, railY, spacing } from './metro-kit'
 import { smooth } from './model'
 import { texture } from './workshop'
 
@@ -49,6 +49,46 @@ function finish(door: boolean) {
   return new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false})
 }
 
+/** A single metal sheet extends to the inside edge of the real hole.
+ * Shade the gasket and crimp in that plane. Their footprints then meet in
+ * every pixel, even at oblique angles. Each leaf still slides independently. */
+export function doorFinish(parts:T.Group, side:number) {
+  parts.traverse(part=>{
+    if (!(part instanceof T.Mesh)) return
+    const mat:T.Material=part.material
+    const key=mat.customProgramCacheKey()+'-pocket'
+    const coating=mat.onBeforeCompile
+    mat.customProgramCacheKey=()=>key
+    mat.onBeforeCompile=(p,r)=>{
+      coating.call(mat,p,r)
+      p.uniforms.leafSide={value:side}
+      p.vertexShader='varying vec3 leaf; uniform float leafSide;\n'+p.vertexShader
+        .replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          float x=position.x-${spacing}*round(position.x/${spacing});
+          leaf=vec3(leafSide*(mod(x-.411*leafSide,4.)-2.),position.y-2.497,
+            float(abs(abs(position.z)-1.554)<.0001 && abs(normal.z)>.99));
+        `)
+      p.fragmentShader='varying vec3 leaf;\n'+p.fragmentShader
+        .replace('#include <color_fragment>',`
+          #include <color_fragment>
+          if(leaf.z>.999) {
+            vec2 rim=abs(leaf.xy)-vec2(.205,.446);
+            float d=length(max(rim,0.))+min(0.,max(rim.x,rim.y))-.101;
+            float w=clamp(1.23*fwidth(d),.0025,.042);
+            float e=clamp(1.19*fwidth(leaf.x),.0025,.047);
+            float trim=smoothstep(-w,w,d);
+            float bead=smoothstep(-.016-w,-.016+w,d)-trim;
+            vec3 rubber=vec3(.018,.033,.044)+.042*bead;
+            vec3 plate=mix(rubber,diffuseColor.rgb,trim);
+            plate=mix(plate,vec3(.228,.304,.326),smoothstep(.383-e,.383+e,leaf.x));
+            diffuseColor.rgb=mix(vec3(.036,.056,.067),plate,smoothstep(-.377-e,-.377+e,leaf.x));
+          }
+        `)
+    }
+  })
+}
+
 export function trainElevation(set:T.Group, left:T.Group, right:T.Group, rims:T.Group) {
   const window=finish(false), door=finish(true)
   const panes=new Skin()
@@ -68,7 +108,7 @@ export function trainElevation(set:T.Group, left:T.Group, right:T.Group, rims:T.
     centre.set(set.position.x,railY+2.284,line+1.55)
     const px=pixelsPerMetre(camera,height,centre)
     const facing=camera.matrixWorld.elements[10]
-    const fine=1-(1-detailWeight(.079*px))*smooth(.52,.8,facing)
+    const fine=1-(1-detailWeight(.046*px))*smooth(.52,.8,facing)
     sides.visible=panels[0].visible=panels[1].visible=fine<1
     window.opacity=door.opacity=1-fine
     panels[0].position.x=left.position.x

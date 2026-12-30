@@ -1,6 +1,7 @@
 import * as T from 'three'
 
-import { lampLight, mainsPower } from './architecture-light'
+import { lampLight } from './architecture-light'
+import { mainsPower, supply, twilight } from './light-cycle'
 import { seeded as randomSequence, type XYZ as Point } from './workshop'
 
 export { randomSequence, type Point }
@@ -121,14 +122,17 @@ export class Street {
     // Everything in the recess behind a shop front is lit by the shop.
     metal.customProgramCacheKey = () => 'shop-recess'
     metal.onBeforeCompile = p => {
-      p.uniforms.uShops = mainsPower
+      p.uniforms.uPower = mainsPower
+      p.uniforms.uDusk = twilight
       p.vertexShader = 'varying vec3 vSpot;\n' + p.vertexShader.replace('#include <begin_vertex>', `
         #include <begin_vertex>
         vSpot = (instanceMatrix * vec4(position, 1.)).xyz;
       `)
-      p.fragmentShader = 'varying vec3 vSpot;\nuniform float uShops;\n' + p.fragmentShader.replace('#include <opaque_fragment>', `
-        float recess = step(vSpot.z, -15.1) * step(vSpot.y, 3.1);
-        outgoingLight *= 1. - .91 * recess * (1. - uShops);
+      p.fragmentShader = supply+'varying vec3 vSpot;\nuniform float uDusk;\n' + p.fragmentShader.replace('#include <opaque_fragment>', `
+        float recess = step(vSpot.z,-11.9)*step(-17.25,vSpot.z)*step(vSpot.y,3.11);
+        float lit = feed(vSpot.x);
+        outgoingLight *= 1. - .67 * recess * (1. - lit);
+        outgoingLight += (diffuseColor.rgb+.053)*vec3(1.68,.72,.23)*lit*recess*uDusk;
         #include <opaque_fragment>
       `)
     }

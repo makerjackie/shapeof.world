@@ -1,10 +1,9 @@
 import * as T from 'three'
-import { mainsPower } from './architecture-light'
+import { mainsPower, supply, twilight } from './light-cycle'
 import { storm as drain } from './mains'
 import type { StepId } from './story'
 
-/** A zero preserves the full material, direct light and reflections. The
- * rest of the section keeps its shadows but loses light and saturation. */
+/** Attention weights, not exposure. A zero names the subject. */
 export const layers = ['street','road','soil','rock','office','pile','fiber','power','gas','water','storm','sewer','metro','river'] as const
 export type Layer = (typeof layers)[number]
 type Cast = Partial<Record<Layer, number>>
@@ -24,9 +23,9 @@ export function dimming(stage: StepId, id: Layer, at: Layer | undefined, live: n
   if (stage === 'slice' && at) return id === at ? 0 : below[id] ?? .86
   if (stage === 'lamp') {
     // The trains are fed separately and stand out during the power cut.
-    if (id === 'metro') return .84 * live
+    if (id === 'metro') return 0
     if (id === 'power') return .8 * (1 - live)
-    if (id === 'street') return .62 * (1 - live)
+    if (id === 'street') return 0
   }
   // While playing the very same storm, the reader can visit the inlet,
   // pumps or metro gate. Move the light with them, not with the clock.
@@ -38,7 +37,11 @@ const grade = `
   uniform float uDim;
   vec3 gradeCityLayer(vec3 c) {
     float l = dot(c, vec3(.2126,.7152,.0722));
-    return mix(c, vec3(l), .96 * uDim) * (1. - .89 * uDim);
+    // Soft separation in linear light. Even the furthest context
+    // keeps at least 84% of its luminance and 93% of its chroma.
+    float focus = max(0., -uDim), other = max(0., uDim);
+    vec3 ink = mix(c, vec3(l), .07*other - .10*focus);
+    return max(ink,vec3(0.)) * (1. - .16*other + .13*focus*(1.-clamp(l,0.,1.)));
   }
 `
 
@@ -63,14 +66,21 @@ export function spotlight() {
         seen.add(m)
         const open = across.includes(layer) && m instanceof T.MeshStandardMaterial
         if (open) m.side = T.DoubleSide
-        const inner = m.onBeforeCompile, key = m.customProgramCacheKey() + '|section' + indoors + open
+        const platform = layer === 'metro' && m instanceof T.MeshStandardMaterial
+        const inner = m.onBeforeCompile, key = m.customProgramCacheKey() + '|section' + indoors + open + platform
         m.customProgramCacheKey = () => key
         m.onBeforeCompile = (program, renderer) => {
           inner.call(m, program, renderer)
           program.uniforms.uDim = level[layer]
-          if (indoors) program.uniforms.uMains = mainsPower
-          program.fragmentShader = (indoors ? 'uniform float uMains;\n' : '') + grade + program.fragmentShader
-            .replace('#include <colorspace_fragment>', (indoors ? 'gl_FragColor.rgb *= .42 + .58 * uMains;\n' : '') +
+          if (indoors) program.uniforms.uPower = mainsPower
+          if (indoors || platform) program.uniforms.uEvening = twilight
+          program.fragmentShader = (indoors ? supply : '') +
+            (indoors || platform ? 'uniform float uEvening;\n' : '') + grade + program.fragmentShader
+            .replace('#include <colorspace_fragment>', (indoors ? `
+              gl_FragColor.rgb *= mix(vec3(1.),mix(vec3(.46,.543,.79),vec3(1.47,1.20,1.04),feed(-50.)),uEvening);
+            ` : platform ? `
+              gl_FragColor.rgb *= mix(vec3(1.),vec3(1.96,1.75,1.28),uEvening);
+            ` : '') +
               'gl_FragColor.rgb = gradeCityLayer(gl_FragColor.rgb);\n#include <colorspace_fragment>')
           if (!open) return
           program.uniforms.uGap = gap
@@ -90,7 +100,8 @@ export function spotlight() {
       const f = snap ? 1 : 1 - Math.exp(-dt * 5.2)
       gap.value += ((stage === 'storm' || stage === 'tide' || stage === 'outfall' ? 1 : 0) - gap.value) * f
       for (const id of layers) {
-        const goal = dimming(stage, id, at, live, watching)
+        const weight = dimming(stage, id, at, live, watching)
+        const goal = weight || (stage === 'street' || stage === 'return' ? 0 : -1)
         const next = level[id].value + (goal - level[id].value) * f
         level[id].value = Math.abs(goal - next) < .002 ? goal : next
       }

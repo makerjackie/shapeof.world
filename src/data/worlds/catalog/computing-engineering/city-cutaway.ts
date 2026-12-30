@@ -6,6 +6,7 @@ export default {
   title: '切开一座城',
   poster: '/assets/posters/city-cutaway.webp',
   posterMobile: '/assets/posters/mobile/city-cutaway.webp',
+  posterMobileMedia: '(aspect-ratio < 24/25)',
   posterDesktop: '/assets/posters/desktop/city-cutaway.webp',
   posterTitle: '切开一座城',
   posterHook: '一刀切下去，从路面一直看到岩石。涨潮时下大雨，谁替整条街排水？',

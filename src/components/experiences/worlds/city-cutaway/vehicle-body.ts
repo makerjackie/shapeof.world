@@ -51,9 +51,25 @@ export function wheels(b: Bodywork, trim: Bodywork, spec: Chassis) {
 }
 type Pairs = [number,number][]
 
+type Deform = (x:number, y:number, z:number) => P
+
+/** The rings around the wheel and the corners are much denser than those
+ * across the doors. Use tangents of the bent sheet, independent of the
+ * triangles meeting at a station. */
+export function sheetNormal(at: (u:number,v:number) => P, deform: Deform, u:number, v:number): P {
+  const h=.0001
+  const a=deform(...at(u-h,v)), b=deform(...at(u+h,v))
+  const c=deform(...at(u,v-h)), d=deform(...at(u,v+h))
+  const x=b[0]-a[0], y=b[1]-a[1], z=b[2]-a[2]
+  const i=d[0]-c[0], j=d[1]-c[1], k=d[2]-c[2]
+  const nx=y*k-z*j, ny=z*i-x*k, nz=x*j-y*i
+  const r = Math.hypot(nx,ny,nz) || 1
+  return [nx/r,ny/r,nz/r]
+}
+
 /** Sections along the body. The hem actually goes up and around each
  * tyre. The geometry of the folded return and the liner share that arc. */
-export function lowerBody(b: Bodywork, trim: Bodywork, spec: Chassis, rear: number, waist: number, sill: number, skirt: boolean) {
+export function lowerBody(b: Bodywork, trim: Bodywork, spec: Chassis, rear: number, waist: number, sill: number, skirt: boolean, deform?: Deform) {
   const { length, width, radius:r } = spec
   const front = length/2, half = width/2, gap = r*1.116
   const bus = spec === chassis.bus, truck = spec === chassis.truck
@@ -69,12 +85,12 @@ export function lowerBody(b: Bodywork, trim: Bodywork, spec: Chassis, rear: numb
     const v = limit((y-sill)/(hip(x)-sill))
     if (bus) return span(x)-.012*(1-v)**3-.015*v**4
     const blister = 1-limit((Math.min(Math.abs(x-spec.front), Math.abs(x-spec.rear))-.13)/.79)
-    return span(x)-.019+.023*blister-.068*(1-v)**4-.034*v**6-.015*Math.sin(Math.PI*v)**3
+    return span(x)-.019+.023*blister*blister*(3-2*blister)-.068*(1-v)**4-.034*v**6-.015*Math.sin(Math.PI*v)**3
   }
   const sidePoint = (x:number,y:number,s:number,dz=0):P => [x,y,s*(depth(x,y)+dz)]
   const stations = [rear,front]
   if (!bus) for(let k=1;k<16;k++) stations.push(mix(rear,front,k/16))
-  for (const k of [.05,.2,.5,1,1.8,3]) {
+  for (const k of [.012,.067,.19,.39,.67,1,1.8,3]) {
     stations.push(rear+corners*k,front-corners*k)
   }
   const axles = truck ? [spec.front] : [spec.front,spec.rear]
@@ -88,11 +104,22 @@ export function lowerBody(b: Bodywork, trim: Bodywork, spec: Chassis, rear: numb
     const dx = Math.min(...axles.map(a=>Math.abs(x-a)))
     return dx>gap+1e-6 ? sill : r+Math.sqrt(Math.max(0,gap*gap-dx*dx))
   }
+  const endNormal=(x:number,y:number,z:number) =>
+    sheetNormal((u,v)=>[x,v,u],deform!,z,y)
+  const sideNormal=(x:number,y:number,s:number):P => {
+    // At a rounded end the side has an infinite dz/dx. Use the tangent
+    // across the end panel itself, reversing it for this side's winding.
+    if (x===front || x===rear) {
+      const [i,j,k]=endNormal(x,y,s*depth(x,y)), sign=x===front ? -s : s
+      return [sign*i,sign*j,sign*k]
+    }
+    return sheetNormal((u,v)=>sidePoint(u,v,s),deform!,x,y)
+  }
   for (const s of [-1,1]) {
     b.skin(stations.length-1,bus ? 5 : 9,paint,PAINT,(u,v) => {
       const x=at(u)
       return sidePoint(x,mix(hem(x),hip(x),v),s)
-    })
+    },1,deform ? ([x,y])=>sideNormal(x,y,s) : undefined)
     b.skin(stations.length-1,1,tyre,0,(u,v) => {
       const x=at(u), y=hem(x)
       return sidePoint(x,y,s,-v*(r*.91))
@@ -119,13 +146,15 @@ export function lowerBody(b: Bodywork, trim: Bodywork, spec: Chassis, rear: numb
   // Close the ends and underbody. The top remains open under the cabin.
   for (const s of [-1,1]) {
     const x = s<0 ? rear : front
-    b.skin(18,8,paint,PAINT,(u,v) => {
+    // These rings meet both the side panel and the rolled bonnet. The same
+    // sampling on each side prevents a row of pinholes on the curved seam.
+    b.skin(18,bus ? 5 : 9,paint,PAINT,(u,v) => {
       const y=mix(sill,hip(x),v)
-      return [x,y,(u*2-1)*depth(x,y)]
-    })
+      return [x,y,(bus ? u*2-1 : -Math.cos(Math.PI*u))*depth(x,y)]
+    },1,deform ? ([,y,z])=>endNormal(x,y,z) : undefined)
   }
   b.box((rear+front)/2,sill+.019,0,front-rear-.12,.062,width-r*1.97,tyre)
-  return { hip, depth, sidePoint, stations }
+  return { hip, depth, sidePoint, stations, sideNormal, endNormal }
 }
 
 /** Each fascia is pressed into the same curved surface as the bonnet.
@@ -145,16 +174,16 @@ export function fascias(b: Bodywork, trim: Bodywork, spec: Chassis, tail: boolea
       })
     }
     const sill=front && suv ? .327 : .274
-    band(b,.012,sill,w-.108,.108,0x24313a,0,.02)
-    band(trim,.02,sill-.013,w-.158,.018,0x718492,BRIGHT,.019)
+    band(b,.009,sill,w-.153,.089,0x24313a,0,.036,-.058)
+    band(trim,.021,sill-.018,w-.199,.017,0x92a4ac,BRIGHT,.032)
     if (front) {
-      band(b,.014,.355,van ? .44 : .395,.129,gasket,0,.007,.119)
+      band(b,.019,.355,van ? .376 : .395,.129,gasket,0,.007,.081)
       band(b,.012,suv ? .668 : .605,w-.298,van ? .155 : suv ? .19 : .069,gasket,0,.011)
       if(suv) for(let j=-5;j<=5;j++){
         const z=j*.083
         trim.bead([[x+.021,.565,z],[x+.021,.756,z]],.008,0x5b6872,BRIGHT)
       }
-      for (const h of [.314,.347,.38]) band(trim,.024,h,.453,.008,0x54616a,BRIGHT,.01)
+      for (const h of [.314,.347,.38]) band(trim,.031,h,van ? .392 : .418,.009,0x54616a,BRIGHT,.01)
       band(trim,.027,van ? .65 : suv ? .764 : .631,w-.279,.016,rim,BRIGHT,.021)
     } else {
       band(trim,.017,.643,w-.338,.022,rim,BRIGHT,.013)
@@ -180,8 +209,11 @@ export function fascias(b: Bodywork, trim: Bodywork, spec: Chassis, tail: boolea
       for (let i=0;i<3;i++) trim.skin(2,2,lamp,LAMP,(u,v)=>lens(.118+i*.237+.173*u,.292+.361*v,.047),1.63)
       trim.bead(points(3,u=>lens(.817+u*.155,.141,.042)),.01,0xffa521,LAMP)
       if (front && (suv||van)) {
-        b.skin(8,2,0x24343c,0,(u,v)=>[x+.012,.336+v*.211,side*(w-.337+.197*u)])
-        trim.bead(points(5,u=>[x+.021,.393,side*(w-.304+u*.128)]),.015,lamp,LAMP)
+        // Rounded inset, clear of the valance and of the upper lens.
+        const z=side*(w-.279), y=suv ? .472 : .422
+        b.pod(x+.009,y,z,.065,.125,.215,0x21303d,0,.56,12)
+        trim.pod(x+.042,y+.006,z,.021,.038,.139,lamp,LAMP,.73,10)
+        trim.bead(points(6,u=>[x+.04,y-.037+.022*u*u,z+side*(u-.5)*.161]),.007,rim,BRIGHT)
       } else {
         trim.bead(points(7,u=>[s*(x+.023),.355+.035*u,side*(w-.331+u*.165)]),.018,lamp,LAMP)
       }

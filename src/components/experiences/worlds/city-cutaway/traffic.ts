@@ -3,6 +3,8 @@ import { coupe, distantCoupe, roadWheel } from './car'
 import { bicycle } from './cycle'
 import { pixelsPerMetre } from './detail'
 import { smooth } from './model'
+import { avenueLights } from './street-lights'
+import { twilight, overcast } from './light-cycle'
 import { motorcar } from './motorcars'
 import { omnibus } from './omnibus'
 import { chassis, type Chassis, type Vehicle } from './vehicle-body'
@@ -105,10 +107,15 @@ export function buildTraffic(surface: T.Group, mobile: boolean, camera: T.Perspe
   ] as const).slice(0,mobile ? 7 : 11)
   const clip = new T.Frustum(), projection = new T.Matrix4()
   const car = new T.Sphere(new T.Vector3(), 2.85)
-  const fx = shadows([chassis.saloon,...cars.map(c=>chassis[c.kind])], [HERO.lane,...cars.map(c=>c.lane)])
+  const specs = [chassis.saloon,...cars.map(c=>chassis[c.kind])]
+  const lanes = [HERO.lane,...cars.map(c=>c.lane)]
+  const fx = shadows(specs, lanes)
+  const lights = avenueLights(fleet,specs,lanes)
   const detail = streetFinish(false,true)
   detail.uniforms.wet = mat.uniforms.wet
-  body.add(near,distant,windows)
+  const folds = new T.Mesh(parts.trim,detail)
+  folds.name = 'Panel lines'
+  body.add(near,distant,windows,folds)
   fleet.add(body,wheels,fx.mesh)
   wheels.frustumCulled = false
   const batches = new Map<Vehicle,ReturnType<typeof batch>>()
@@ -122,6 +129,8 @@ export function buildTraffic(surface: T.Group, mobile: boolean, camera: T.Perspe
     parts.name=kind+' / trim'
     for (const mesh of [coat,parts]) {
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      // Establish the coloured shader variant even before a car enters the frame.
+      mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(count*3),3).setUsage(T.DynamicDrawUsage)
       mesh.frustumCulled=false
       fleet.add(mesh)
     }
@@ -135,7 +144,7 @@ export function buildTraffic(surface: T.Group, mobile: boolean, camera: T.Perspe
   const rot = new T.Matrix4()
   const faceAway = new T.Matrix4().makeRotationY(Math.PI)
   let phase = 2.75, previousTime = 0, film = 0
-  function update(distance:number, t:number, slow:number, rain:number, pixels:number) {
+  function update(distance:number, t:number, slow:number, rain:number, pixels:number, water=0) {
     const x = heroX(distance)
     const amount = 1 - .72*limit(slow)
     const bob = (.0025*Math.sin(distance*2.23)+.0014*Math.sin(8.77*distance)) * amount
@@ -151,7 +160,9 @@ export function buildTraffic(surface: T.Group, mobile: boolean, camera: T.Perspe
     const wiper=Math.min(1,phase)
     film += (Math.min(1,wet*3.75)-film)*(1-Math.exp(-dt*(wet>.012?2:.26)))
     glass.uniforms.wet.value = mat.uniforms.wet.value = film
-    fx.dull.value = film
+    fx.dull.value = Math.max(film,twilight.value,overcast.value)
+    lights.begin(t,water)
+    lights.vehicle(0,x,camera)
     glass.uniforms.sweep.value = .093 + 1.47*Math.sin(Math.PI*wiper)**2
     body.position.set(x,bob,HERO.lane)
     body.rotation.z = .0018*Math.sin(distance*1.6-.2)*amount
@@ -167,7 +178,7 @@ export function buildTraffic(surface: T.Group, mobile: boolean, camera: T.Perspe
     const visible = clip.intersectsSphere(car)
     const fine = pixelsPerMetre(camera,pixels,car.center) > 10
     body.visible = visible
-    near.visible = wheels.visible = visible && fine
+    folds.visible = near.visible = wheels.visible = visible && fine
     distant.visible = !fine
     if (wheels.visible) wheels.instanceMatrix.needsUpdate = true
     fx.put(0,x,HERO.lane)
@@ -178,6 +189,7 @@ export function buildTraffic(surface: T.Group, mobile: boolean, camera: T.Perspe
       // Allow for the bus overhang at both ends of the bridge.
       const xx = lane===1.65 ? ((along+66)%152+152)%152-66 : wrap(along)
       fx.put(k+1,xx,lane)
+      lights.vehicle(k+1,xx,camera)
       car.center.set(xx, surface.position.y+spec.height/2, lane)
       car.radius = .52*Math.hypot(spec.length,spec.width,spec.height)
       if (!clip.intersectsSphere(car)) continue
@@ -204,6 +216,7 @@ export function buildTraffic(surface: T.Group, mobile: boolean, camera: T.Perspe
       }
       if(parts.visible) roll.needsUpdate=true
     }
+    lights.end()
     fx.mesh.instanceMatrix.needsUpdate = true
   }
   update(0,0,0,0,1)

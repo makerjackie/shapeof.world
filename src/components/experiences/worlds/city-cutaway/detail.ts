@@ -2,6 +2,52 @@ import * as T from 'three'
 import { smooth } from './model'
 import { build, texture, type Workshop, type XYZ } from './workshop'
 
+/** Follow sustained frame cost, independently of Fine's supersampling.
+ * A lone missed frame (loading, garbage collection or switching tabs)
+ * must not reallocate the drawing buffer. Require a slow mean AND at
+ * least eight misses, then wait for sustained headroom before climbing. */
+export class DrawingDensity {
+  scale = 1
+  private count = 0
+  private misses = 0
+  private elapsed = 0
+  private steady = 0
+  private slow = 0
+
+  constructor(private mobile: boolean) {}
+
+  rest() {
+    this.count = this.misses = this.elapsed = this.steady = this.slow = 0
+  }
+
+  tick(seconds: number) {
+    if (seconds <= 0 || seconds > .22) return false
+    const budget = 1 / (this.mobile ? 45 : 55)
+    this.elapsed += Math.min(seconds, .05)
+    if (seconds > budget) ++this.misses
+    if (++this.count < 24) return false
+    const mean = this.elapsed / this.count
+    const previous = this.scale
+    const late = this.misses >= 8 && mean > budget
+    this.slow = late ? this.slow + 1 : 0
+    if (late) {
+      // A single slow window should cost at most one step. At the normal
+      // floor a 48 fps desktop still needs headroom, even though it has
+      // never dropped to 34 fps. Require three slow windows for that.
+      const floor = this.slow >= 3 ? (this.mobile ? .72 : .8) : (this.mobile ? .8 : .9)
+      const minimum = mean > 1/34 ? .65 : floor
+      this.scale = Math.min(previous, Math.max(minimum, previous * .88))
+    }
+    this.steady = mean < 1/(this.mobile ? 54 : 58) && this.misses < 7 ? this.steady + 1 : 0
+    if (this.steady >= 12 && this.scale < 1) {
+      this.scale = Math.min(1, this.scale + .1)
+      this.steady = 0
+    }
+    this.count = this.misses = this.elapsed = 0
+    return this.scale !== previous
+  }
+}
+
 /** The emissive signs, road paint and window grids have their own filtering.
  * A narrow round shaft needs something different. When its highlight can
  * cross the entire shaft in a pixel, show its filtered elevation instead. */
@@ -89,4 +135,58 @@ export function balustrade(detail: DetailBands, parent: T.Group, quay: boolean, 
   map.repeat.x = count
   map.anisotropy = 8
   detail.add(parent, 'Parapet rails', quay ? .07 : .08, { w:span, h:1.25, at, twin, turn:quay ? Math.PI/2 : 0 }, map, draw)
+}
+
+/** A different end of a long block can pass each side-plane test even
+ * when no part of the block is in the picture. Intersect the possible
+ * ranges along the street, allowing the most favourable y and z for each
+ * plane. An empty interval proves that all of the geometry is outside. */
+function visibleAlongStreet(frustum: T.Frustum, {min, max}: T.Box3) {
+  let west = min.x, east = max.x
+  for (const plane of frustum.planes) {
+    const {x, y, z} = plane.normal
+    const d = plane.constant + y * (y < 0 ? min.y : max.y) + z * (z < 0 ? min.z : max.z)
+    if (x > 0) west = Math.max(west, -d / x)
+    else if (x < 0) east = Math.min(east, -d / x)
+    else if (d < 0) return false
+    if (west > east) return false
+  }
+  return true
+}
+
+/** A sphere around the full rail line also contains most of the sky.
+ * Use a tighter bound on long runs after matrixWorld has been updated.
+ * Keep all casters in the first, static shadow pass and restore the
+ * scene before raycasting. Moving instance lists do their own culling. */
+export function clipLongRuns(scene: T.Scene) {
+  const runs: { mesh: T.Mesh; bounds: T.Box3 }[] = []
+  const size = new T.Vector3()
+  scene.traverse(mesh => {
+    if (!(mesh instanceof T.Mesh) || !mesh.frustumCulled) return
+    const instances = mesh instanceof T.InstancedMesh
+    if (instances && mesh.instanceMatrix.usage !== T.StaticDrawUsage) return
+    const shape = instances ? mesh : mesh.geometry
+    if (!shape.boundingBox) shape.computeBoundingBox()
+    const bounds = shape.boundingBox as T.Box3
+    bounds.getSize(size)
+    if (Math.max(size.x, size.y, size.z) > 6) runs.push({ mesh, bounds })
+  })
+  const frustum = new T.Frustum(), vp = new T.Matrix4(), box = new T.Box3()
+  const hidden: T.Mesh[] = []
+  scene.onBeforeRender = (renderer, _scene, camera) => {
+    if (renderer.shadowMap.needsUpdate || renderer.shadowMap.autoUpdate) return
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    // The figures supply a new extent in the same box on every pose.
+    for (const {mesh,bounds} of runs) {
+      if (!mesh.visible || (mesh instanceof T.InstancedMesh && mesh.instanceMatrix.version)) continue
+      if (!visibleAlongStreet(frustum, box.copy(bounds).expandByScalar(.35).applyMatrix4(mesh.matrixWorld))) {
+        mesh.visible = false
+        hidden.push(mesh)
+      }
+    }
+  }
+  scene.onAfterRender = () => {
+    for (const mesh of hidden) mesh.visible = true
+    hidden.length = 0
+  }
 }

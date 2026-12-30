@@ -16,7 +16,7 @@ const plates={
 } as const
 type Plate=keyof typeof plates
 
-/** Single bilingual signage sheet. Positions are in printed pixels, including the real dot pitch of the destination display. */
+/** Single bilingual signage sheet. The destination board carries the luminous lettering only. */
 function print() {
   return texture(1024,1024,g=>{
     function card(key:Plate,bg:string,paint:()=>void) {
@@ -43,10 +43,6 @@ function print() {
       g.shadowColor='#fa7f0c'
       label('2   南 岸',233,66,105,'#ffc052',398)
       label('SOUTH QUAY',706,67,79,'#ffac28',566)
-      g.shadowBlur=0
-      g.fillStyle='#080900b0'
-      for(let i=0;i<1016;i+=6)g.fillRect(i,0,1.3,132)
-      for(let i=0;i<132;i+=6)g.fillRect(0,i,1016,1.3)
     })
     card('station','#142d39',()=>{
       g.fillStyle='#ca3631'
@@ -140,6 +136,14 @@ export function printed(map:T.Texture) {
     p.fragmentShader=p.fragmentShader.replace('#include <color_fragment>', `
       vec2 footprint = 1024.*fwidth(vMapUv);
       float scale = max(footprint.x,footprint.y);
+      // Give each diode a six-texel cell. Preserve its average flux as
+      // either axis of the grid goes through the two-sample limit.
+      if (vMapUv.y > .866) {
+        vec2 cell=vec2(vMapUv.x,1.-vMapUv.y)*1024.-vec2(4.65);
+        vec2 weight=1.-smoothstep(vec2(.95),vec2(2.94),footprint);
+        vec2 duty=.787-weight*.212*cos(cell*1.047198);
+        diffuseColor.rgb *= duty.x*duty.y;
+      }
       diffuseColor.rgb = mix(diffuseColor.rgb,vColor.rgb,smoothstep(14.,55.,scale));
     `)
   }

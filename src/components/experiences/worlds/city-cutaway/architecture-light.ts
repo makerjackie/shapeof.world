@@ -1,10 +1,7 @@
 import * as T from 'three'
 import type { Street } from './architecture-batch'
 
-/** Shared by everything that has a lamp behind it: 1 with power, 0 without. */
-export const mainsPower = { value: 1 }
-const cloudy = { value: 0 }
-export function weatherOnGlass(cloud: number) { cloudy.value = cloud }
+import { mainsPower, overcast as cloudy, supply, twilight } from './light-cycle'
 
 const cityVertex = `
   varying vec3 vN;
@@ -28,7 +25,8 @@ const common = `
   varying vec3 vEye;
   varying vec3 vTint;
   varying vec2 vCell;
-  uniform float uPower, uCloud;
+  ${supply}
+  uniform float uCloud, uDusk;
   float opacity = 1.;
   float hash(vec2 p){
     vec3 q = fract(p.xyx * vec3(.1031, .1099, .0973));
@@ -45,9 +43,11 @@ const common = `
     vec3 c = mix(vec3(.70,.81,.87), vec3(.26,.48,.70), smoothstep(-.05,.75,r.y));
     float puff = smoothstep(.52,.78,noise(vec2(r.x*3.1+r.z*2., r.y*5.2)));
     c = mix(c, vec3(.96,.96,.94), .55*puff*smoothstep(.02,.3,r.y));
-    return mix(c, vec3(.44,.48,.50), uCloud*.8);
+    vec3 wet = mix(vec3(.57,.666,.743),vec3(.205,.32,.467),smoothstep(-.2,.59,r.y));
+    vec3 dusk = mix(vec3(.58,.255,.176),vec3(.139,.143,.37),smoothstep(-.09,.29,r.y));
+    return mix(mix(c,wet,uCloud),dusk,uDusk);
   }
-  float sunlit(vec3 n) { return max(0., dot(n, vec3(-.40,.66,.63))) * (1.-.65*uCloud); }
+  float sunlit(vec3 n) { return max(0., dot(n, vec3(-.40,.66,.63))) * (1.-.65*uCloud-.78*uDusk); }
 `
 
 const output = `
@@ -59,7 +59,7 @@ const output = `
 
 function material(fragment: string) {
   return new T.ShaderMaterial({
-    uniforms: { uPower: mainsPower, uCloud: cloudy },
+    uniforms: { uPower: mainsPower, uCloud: cloudy, uDusk: twilight },
     side: T.DoubleSide,
     vertexColors: true,
     vertexShader: cityVertex,
@@ -109,7 +109,17 @@ export function curtainWall() {
       across += vec3(.101,.083,.059)*returnWall*(.45+.55*detail);
       float fringe = max(.022,.49*fwidth(tilt.y));
       float skyline = smoothstep(roof-fringe,roof+fringe,tilt.y+.004*vPos.y);
+      across *= vec3(1.) - vec3(.736,.68,.394)*uDusk - vec3(.11,.06,.02)*uCloud;
       vec3 mirrored = mix(across,sky,skyline);
+      // Use the middle of a pane to choose a circuit, so a bank never
+      // switches in the middle of an illuminated window.
+      float cell = dot(cross(vec3(0.,1.,0.),n), vec3(1.,0.,0.));
+      float powered = feed(vPos.x + (.5-f.x)*cell*1.68);
+      float furniture = 1.;
+      // A suite shares its light across adjoining panes. Some adjoining
+      // offices have shut for the day, others still have people in them.
+      float roomOn = powered*smoothstep(.297,.433,unlit);
+      vec3 bulb = mix(vec3(1.,.52,.179),vec3(.92,.82,.596),step(.74,unlit));
 
       float edgeFade = smoothstep(0.,.78,min(b.x/cellWidth.x,b.y/cellWidth.y));
       float rooms = detail*(.56+.44*edgeFade);
@@ -127,16 +137,25 @@ export function curtainWall() {
         float shelf = (1.-smoothstep(.006-px,.018+px,abs(back.y-.43))) * step(.31,unlit) * (1.-smoothstep(.01,.04,px));
         vec3 inside = vec3(.24,.225,.195) * (.5+.6*back.y) * (.55+.7*seed) + .10*ceiling;
         inside *= 1.-.5*shelf;
-        inside += vec3(.95,.84,.62) * strip * uPower;
-        inside *= .34 + .66*uPower;
+        float bay = step(.6,seed);
+        float screen = smoothstep(.095+px,.15+px,back.x)*(1.-smoothstep(.38+px,.42+px,back.x));
+        float desk = .28 + bay*screen*.23;
+        furniture = 1.-.61*(1.-smoothstep(desk-px,desk+px,back.y))-.27*shelf;
+        furniture += .27*strip-.36*curtain;
+        inside += vec3(.95,.84,.62) * strip * powered;
+        inside *= .34 + .66*powered;
         inside = mix(inside, vec3(.66,.63,.56)*(.86+.12*sin(f.y*82.)*(1.-smoothstep(.02,.09,cellWidth.y))), curtain);
         room = mix(room, inside, rooms);
       }
-      float gloss = .54 + .32 * pow(1.-facing, 3.);
+      float lamp = uDusk*roomOn;
+      vec3 dayRoom = room;
+      room = mix(dayRoom, vec3(.013,.022,.065) + dayRoom*.148 + bulb*roomOn*mix(1.,max(.12,furniture),detail)*(.386+.575*seed+.57*detail*smoothstep(.48,.821,f.y)),uDusk);
+      float gloss = .54 + .32 * pow(1.-facing, 3.) - .19*lamp;
       vec3 pane = mix(room*vec3(.75,.82,.86), mirrored*(.72+.58*vTint), gloss);
       pane *= .98 + .06 * detail * (seed-.5);
       float lip = smoothstep(.882-cellWidth.y,.9+cellWidth.y,f.y)*(1.-smoothstep(.91-cellWidth.y,.92+cellWidth.y,f.y));
       vec3 frame = mix(vTint,vec3(.262,.305,.324),.74)*(.58+.38*sunlit(n))+.087*lip*detail;
+      frame *= mix(vec3(1.),vec3(.284,.365,.578),uDusk);
       float top = (1.-smoothstep(.096,.169,b.y))*smoothstep(.72,.96,f.y);
       pane *= 1.-.195*detail*top;
       float sill = (1.-smoothstep(.004,.029,abs(f.y-.104)))*detail;
@@ -145,7 +164,7 @@ export function curtainWall() {
       vec3 rgb = mix(frame, pane, coverage);
       // Far across the street the reveals and the reflected stripe share
       // a pixel. Approach the area-weighted colour of glass and spandrel.
-      vec3 field = mix(frame, mix(vec3(.12,.14,.15),mirrored*(.72+.58*vTint),gloss),w.x*w.y);
+      vec3 field = mix(frame, mix(mix(vec3(.12,.14,.15),room,uDusk),mirrored*(.72+.58*vTint),gloss),w.x*w.y);
       rgb = mix(field,rgb,.71+.29*detail);
       rgb *= .82 + .18 * smoothstep(.5,8.,vPos.y);
   `)
@@ -162,12 +181,12 @@ export function pavement(site: Street) {
   ctx.fillRect(0, 0, sheet.width, sheet.height)
   ctx.globalCompositeOperation = 'lighter'
   for (const [x, z, rx, rz, weight, channel] of site.pavementMarks) {
-    if (channel) continue
     ctx.save()
     ctx.translate((x / 120 + .5) * sheet.width, (-z - 6.5) * 12.8)
     ctx.scale(rx * sheet.width / 120, rz * 12.8)
     const ramp = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
-    for (const t of [0, .25, .5, .75, 1]) ramp.addColorStop(t, 'rgba(255,0,0,' + Math.min(1, weight * (1 - t) ** 1.41) + ')')
+    const rgb=channel===1?'0,255,0':channel===2?'0,0,255':'255,0,0'
+    for (const t of [0, .25, .5, .75, 1]) ramp.addColorStop(t, 'rgba(' + rgb + ',' + Math.min(1, weight * (1 - t) ** (channel ? .91 : 1.41)) + ')')
     ctx.fillStyle = ramp
     ctx.fillRect(-1, -1, 2, 2)
     ctx.restore()
@@ -183,12 +202,15 @@ export function pavement(site: Street) {
     p.uniforms.uField = { value: field }
     p.uniforms.uFeet = feet
     p.uniforms.uCloud = cloudy
+    p.uniforms.uPower = mainsPower
+    p.uniforms.uDusk = twilight
     p.vertexShader = 'varying vec3 vPos;\n' + p.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPos = position;')
     p.fragmentShader = `
       varying vec3 vPos;
       uniform sampler2D uField;
       uniform vec3 uFeet[${Math.max(1, site.footfalls.length)}];
-      uniform float uCloud;
+      ${supply}
+      uniform float uCloud, uDusk;
       float hash(vec2 p){
         vec3 q = fract(p.xyx * vec3(.1031, .1099, .0973));
         q += dot(q, q.yzx + 33.33);
@@ -220,12 +242,19 @@ export function pavement(site: Street) {
       stone *= .93 + .12*mix(.5,hash(floor(vPos.xz * 90.)),1.-smoothstep(.006,.023,max(fw.x,fw.y)));
       stone = mix(stone, vec3(.78,.60,.27), tactile(vPos.xz));
       stone *= mix(.93, .76 + .24 * line.x * line.y, near);
-      stone *= 1.-.34*texture2D(uField, vec2(.5 + vPos.x / 120., (-vPos.z - 6.5) * .1)).r;
+      vec3 footprints=texture2D(uField, vec2(.5 + vPos.x / 120., (-vPos.z - 6.5) * .1)).rgb;
+      stone *= 1.-.34*footprints.r;
       for(int i=0; i<${site.footfalls.length}; i++) {
         vec2 foot = (vPos.xz-uFeet[i].xy) * vec2(2.73,4.45);
         stone *= 1. - .34 * (1.-smoothstep(.02,1.4,dot(foot,foot))) * uFeet[i].z;
       }
-      diffuseColor.rgb = stone * (1.-.36*uCloud);
+      diffuseColor.rgb = stone * (1.-.22*uCloud);
+    `).replace('#include <opaque_fragment>', `
+      float stopZone = step(-17.,vPos.x)*step(vPos.x,-8.)*step(-9.7,vPos.z);
+      float light = feed(mix(vPos.x,-12.5,stopZone)) * (.12*uCloud+uDusk);
+      vec3 cone = footprints.g*vec3(1.94,.844,.224) + footprints.b*vec3(.81,.835,.83);
+      outgoingLight += cone*light*stone;
+      #include <opaque_fragment>
     `).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(.88,.42,uCloud);')
   }
   return stone
@@ -240,7 +269,7 @@ export function plateGlass() {
       vec3 ray = reflect(-eye, n);
       float facing = min(1.,abs(dot(n,eye)));
       float streak = noise(vec2(vPos.x*2.1+vPos.y*.9,vPos.y*.22));
-      vec3 rgb = mix(vec3(.50,.51,.49), morning(ray), smoothstep(-.02,.12,ray.y));
+      vec3 rgb = mix(mix(vec3(.50,.51,.49),vec3(.052,.099,.196),uDusk), morning(ray), smoothstep(-.02,.12,ray.y));
       opacity = .10 + .55 * pow(1. - facing, 2.2) + .10 * smoothstep(.55,.75,streak);
   `)
   glazing.depthWrite = false
@@ -256,10 +285,23 @@ export function lampLight(m: T.MeshBasicMaterial, painted = false) {
   m.customProgramCacheKey = () => 'mains-lit-' + painted
   m.onBeforeCompile = p => {
     p.uniforms.uPower = mainsPower
-    p.fragmentShader = 'uniform float uPower;\n' + p.fragmentShader.replace('#include <opaque_fragment>', `
-      outgoingLight = min(outgoingLight, vec3(1.04,1.02,.98));
-      float grey = dot(outgoingLight, vec3(.3,.59,.11));
-      outgoingLight = mix(${painted ? 'outgoingLight*.22' : 'vec3(grey)*.13'}, outgoingLight*${painted ? '.90' : '1.'}, uPower);
+    p.uniforms.uDusk = twilight
+    p.vertexShader = 'varying float vLampX;\n' + p.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      #ifdef USE_INSTANCING
+        vec3 fixture = instanceMatrix[3].xyz;
+      #else
+        vec3 fixture = position;
+      #endif
+      bool shelter=fixture.x>-17. && fixture.x< -8. && fixture.z>-9.7 && fixture.z< -6.5;
+      vLampX=shelter ? -12.5 : fixture.x;
+    `)
+    p.fragmentShader = supply+'uniform float uDusk; varying float vLampX;\n' + p.fragmentShader.replace('#include <opaque_fragment>', `
+      float lit = feed(vLampX);
+      vec3 panel = min(outgoingLight, vec3(1.04,1.02,.98));
+      vec3 bright = mix(panel*${painted ? '.90' : '1.'},min(vec3(1.), outgoingLight*vec3(1.8,1.46,1.19)),uDusk);
+      vec3 dim = ${painted ? 'panel*.135 + vec3(.01,.014,.037)' : 'panel*.062 + vec3(.009,.017,.039)'};
+      outgoingLight = mix(dim,bright,lit);
       #include <opaque_fragment>
     `)
   }

@@ -1,5 +1,6 @@
 import { Bodywork, bow, BRIGHT, LAMP, PAINT, WINDOW, limit, mix, points, profile, tau, type P } from './car-skin'
 import { HERO } from './car-motion'
+import { sheetNormal } from './vehicle-body'
 const gold = 0xd9772e, panel = 0x724524, rubber = 0x0f141b, alloy = 0xacc1cd
 const glass = 0x102534, lamp = 0xe0f8ff
 const bodyWidth = profile([
@@ -56,9 +57,16 @@ function flankNormal([x,y,z]: P): P {
   return [-side*dx,side*(dx*dt-ds*dy),ds]
 }
 
-function sideGlass(b:Bodywork, windows:Bodywork | undefined, sign:number, color:number) {
-  const n = windows ? 38 : 13
-  const rear = -1.458, front = .975
+const rear = -1.458, front = .975
+const bands = [-2.38,-1.695,-1.079,-.938,.084,.201,1.041,2.38]
+const taper = [0,.075,.024,.022,.008,-.029,-.081,0]
+const joins = bands.map((x,i) => x + taper[i])
+const glassEdge = .908
+
+function sideGlass(b:Bodywork, windows:Bodywork | undefined, sign:number, color:number, xs:number[]) {
+  const inset = xs.filter(x=>x>=rear && x<=front)
+  const n = inset.length-1
+  const station = (u:number) => inset[Math.round(n*u)]
   const windowY = (x:number,t:number) => {
     const lower = shoulder(x)+.029
     const f = limit((x-rear)/.414)*limit((front-x)/.35)
@@ -66,21 +74,22 @@ function sideGlass(b:Bodywork, windows:Bodywork | undefined, sign:number, color:
   }
   const panelAt = (x:number,y:number,offset=0):P => [x,y,sign*(haunch(x,y)+offset)]
   const pane = (u:number,v:number):P => {
-    const x = mix(rear,front,sign>0 ? u : 1-u)
+    const x = station(sign>0 ? u : 1-u)
     return panelAt(x,windowY(x,v), .009*Math.sin(v*Math.PI))
   }
   for (const [x0,x1] of [[-2.38,rear],[front,2.38]]) {
-    b.skin(windows ? 35 : 11,3,color,PAINT,(u,v) => {
-      const x = mix(x0,x1,u)
+    const strip = xs.filter(x=>x>=x0 && x<=x1)
+    b.skin(strip.length-1,3,color,PAINT,(u,v) => {
+      const x = strip[Math.round((strip.length-1)*u)]
       return panelAt(x,mix(shoulder(x),edge(x),v))
     })
   }
   b.skin(n,2,color,PAINT,(u,v) => {
-    const x = mix(rear,front,u)
+    const x = station(u)
     return panelAt(x,mix(shoulder(x),windowY(x,0),v))
   })
   b.skin(n,2,color,PAINT,(u,v) => {
-    const x = mix(rear,front,u)
+    const x = station(u)
     return panelAt(x,mix(windowY(x,1),edge(x),v))
   })
   windows?.skin(n,8,glass,WINDOW,pane)
@@ -103,24 +112,33 @@ function sideGlass(b:Bodywork, windows:Bodywork | undefined, sign:number, color:
   }
 }
 
-function canopy(b:Bodywork, windows:Bodywork | undefined, color:number) {
+function canopy(b:Bodywork, windows:Bodywork | undefined, color:number, xs:number[]) {
   // Each pane replaces its patch of bodywork. Seat backs, pillars and the
   // driver's silhouette have true depth and parallax behind this surface.
-  const e = .908
+  const e = glassEdge
   // The distant car retains the same stations as the curved glass.
   const n = windows ? 18 : 7
-  const bands = [-2.38,-1.695,-1.079,-.938,.084,.201,1.041,2.38]
-  const taper = [0,.075,.024,.022,.008,-.029,-.081,0]
+  const bend = (x:number,y:number,z:number):P => [x-bow(x,y,z),y,z]
+  const normal = (winding:number) => ([x,,z]:P):P => {
+    const [a,b,c] = sheetNormal(lid,bend,x,z/haunch(x,edge(x)))
+    return [a*winding,b*winding,c*winding]
+  }
   for (let i=0;i<bands.length-1;i++) {
     const dark = i%2 === 1
     const span = dark && i!==3 ? windows : b
     const from = (z:number) => bands[i]+taper[i]*z*z
     const to = (z:number) => bands[i+1]+taper[i+1]*z*z
-    const at = (u:number,z:number):P => lid(mix(from(z),to(z),u),z*e)
-    const steps = Math.max(3,Math.round(n*(bands[i+1]-bands[i])))
-    span?.skin(steps,n,dark ? glass : color,dark ? (span===b ? WINDOW : BRIGHT) : PAINT,(u,v) => at(u,1-2*v))
+    const strip = xs.filter(x=>x>=joins[i] && x<=joins[i+1])
+    const steps = strip.length-1
+    const station = (u:number) => strip[Math.round(u*steps)]
+    const at = (u:number,z:number):P => {
+      const t = (station(u)-joins[i])/(joins[i+1]-joins[i])
+      return lid(mix(from(z),to(z),t),z*e)
+    }
+    span?.skin(steps,n,dark ? glass : color,dark ? (span===b ? WINDOW : BRIGHT) : PAINT,
+      (u,v) => at(u,1-2*v),1,normal(-1))
     for (const side of [-1,1]) {
-      b.skin(steps,3,color,PAINT,(u,v) => lid(mix(from(1),to(1),u),side*mix(e,1,v)))
+      b.skin(steps,3,color,PAINT,(u,v) => lid(station(u),side*mix(e,1,v)),1,normal(side))
     }
     if (!dark) continue
     for (const s of [-1,1]) b.bead(points(steps,u=>at(u,s)),.007,0x152331,0,4)
@@ -171,9 +189,14 @@ function arch(b:Bodywork, a:number, side:number, detail:boolean) {
 
 function shell(b: Bodywork, color: number, windows?:Bodywork) {
   const detailed = !!windows
-  const xs: number[] = []
-  const resolution = detailed ? 76 : 30
-  for (let i = 0; i <= resolution; i++) xs.push(mix(-2.38,2.38,i/resolution))
+  // The wheel arches, doors, quarter panels and bonnet meet at the
+  // same stations. Independent grids leave slivers between curved edges.
+  const xs = [rear,front,joins[0]]
+  for (let i=1;i<joins.length;i++) {
+    const n = Math.max(3,Math.round((detailed?18:7)*(joins[i]-joins[i-1])))
+    for (let j=1;j<n;j++) xs.push(mix(joins[i-1],joins[i],j/n))
+    xs.push(joins[i])
+  }
   for (const a of [-HERO.axle, HERO.axle]) {
     const n = detailed ? 27 : 9
     for (let i = 0; i <= n; i++) xs.push(a + .388*Math.cos(i/n*Math.PI))
@@ -190,7 +213,7 @@ function shell(b: Bodywork, color: number, windows?:Bodywork) {
       const x = at(u), y = sill(x)
       return [x,y,sign*mix(hip(x,y),.578,v)]
     })
-    sideGlass(b,windows,sign,color)
+    sideGlass(b,windows,sign,color,xs)
     if (detailed) sideDetail(b,sign)
     else {
       b.bead([[.735,.893,.812*sign],[.712,.971,1.046*sign]],.036,rubber)
@@ -199,42 +222,40 @@ function shell(b: Bodywork, color: number, windows?:Bodywork) {
     }
     for (const a of [-HERO.axle,HERO.axle]) arch(b,a,sign,detailed)
   }
-  canopy(b,windows,color)
+  canopy(b,windows,color,xs)
   b.box(0,.185,0,4.48,.085,1.14,0x101720)
   for (const sign of [-1,1]) {
     const x = sign*2.38, belt = shoulder(x)
-    b.skin(detailed ? 22 : 10, 3, color, PAINT, (u,v) => {
-      const [,top,z] = lid(x,u*2-1)
-      return [x,mix(belt,top,v),mix(hip(x,belt)*(u*2-1),z,v)]
+    const n = detailed ? 18 : 7, e = glassEdge
+    // The last three folds on either side are the narrow return beside
+    // the glass. Match their pitch on both sides of the bumper joint.
+    const across = (u:number) => {
+      const i = Math.round(u*(n+6))
+      return i<3 ? mix(-1,-e,i/3) : i>n+3 ? mix(e,1,(i-n-3)/3) : e*(2*(i-3)/n-1)
+    }
+    b.skin(n+6,3,color,PAINT,(u,v) => {
+      const t = across(u)
+      const [,top,z] = lid(x,t)
+      const y = mix(belt,top,v)
+      return [x,y,Math.abs(t)===1 ? t*haunch(x,y) : mix(hip(x,belt)*t,z,v)]
     })
-    b.skin(detailed ? 26 : 12, 10, color, PAINT, (u,v) => {
+    b.skin(n+6,detailed ? 12 : 5,color,PAINT,(u,v) => {
       const y = mix(floor(x),belt,v)
-      return [x,y,hip(x,y)*(u*2-1)]
+      return [x,y,hip(x,y)*across(u)]
     })
   }
   bumpers(b,detailed)
 }
 
 function sideDetail(b: Bodywork, sign: number) {
-  const p = (x: number, y: number, dz = .002): P => [x,y,sign*(hip(x,y)+dz)]
+  const p = (x: number, y: number, dz = .005): P => [x,y,sign*(hip(x,y)+dz)]
   const bottom = profile([[0,.206],[.03,.214],[.09,.228],[.84,.222],[1,.255]])
   b.skin(21,2,0x1c252d,BRIGHT,(u,v) => p(mix(-1.016,1.017,u),mix(.148,bottom(u),v),.018))
   b.bead(points(18,u => p(mix(-.956,1.015,u),bottom(u),.022)),.005,alloy,BRIGHT)
-  for (const [x0,x1] of [[-1.267,-.79],[-.281,-.24],[.893,.827]]) {
-    b.bead(points(24,u => {
-      const x = x0 < -1 ? mix(x1,x0,u**3.4) : mix(x1,x0,.55*u+.45*Math.sin(u*1.57))
-      const y = mix(.227,shoulder(x)+.007,u)
-      return p(x,y)
-    }),.0028,panel)
-  }
   for (const x of [-.934,-.13]) {
     b.bead(points(6,u => p(x+u*.158, shoulder(x+u*.158)-.091,.005)),.011,panel)
     b.bead(points(6,u => p(x+.007+u*.144, shoulder(x+u*.144)-.087,.013)),.0085,0xe09453,PAINT)
   }
-  b.bead(points(22,u => {
-    const x = mix(-1.29,1.76,u)
-    return p(x,shoulder(x)-.057,.001)
-  }),.0021,0xffba68,PAINT)
   b.bead([[.767,.9,.82*sign],[.822,.918,.958*sign],[.825,.956,1.016*sign]],.031,rubber,0,8)
   const mirror = (u: number,v: number, lift = 0): P => {
     const r = Math.sin(v*Math.PI)
@@ -243,8 +264,27 @@ function sideDetail(b: Bodywork, sign: number) {
   b.skin(16,5,gold,PAINT,(u,v) => mirror(u,v*.62))
   b.skin(16,4,rubber,0,(u,v) => mirror(u,.62+v*.38))
   b.bead(points(8,u => mirror(u*.37,.54)),.006,0xffd47e,LAMP,4,1.75)
+}
+
+/** The hems and the shoulder are paint on the curved sheet. The same
+ * integrated line coverage as the other cars keeps them continuous when
+ * a highlight is narrower than a pixel. The roll at the nose bends both. */
+function folds(b:Bodywork, sign:number) {
+  // The vertical shut line interrupts the highlight at each crossing.
+  const side = (x:number,y:number,lift=.010):P => [x,y,sign*(hip(x,y)+lift)]
+  for (const [top,base] of [[-1.267,-.79],[-.281,-.24],[.893,.827]]) {
+    b.seam(26,.008,.086,(u,offset) => {
+      const x = top < -1 ? mix(base,top,u**3.4) : mix(base,top,.55*u+.45*Math.sin(u*Math.PI*.5))
+      return side(x+offset,mix(.224,shoulder(x)+.007,u))
+    })
+  }
+  b.seam(44,.006,.96,(u,offset) => {
+    const x=mix(-1.29,1.76,u)
+    return side(x,shoulder(x)-.057+offset,.007)
+  })
   for (const z of [.614,.659]) {
-    b.bead(points(24,u => lid(mix(1.018,2.21,u),sign*mix(z,.863,u),.003)),.0022,z<.65 ? panel : 0xffaf65,z<.65 ? 0 : PAINT)
+    b.seam(30,.005,z<.65 ? .12 : .84,(u,dz) =>
+      lid(mix(1.018,2.21,u),sign*(mix(z,z<.65 ? .848 : .863,u)+dz),.004))
   }
 }
 
@@ -397,10 +437,11 @@ function bumpers(b:Bodywork, detail:boolean) {
 }
 
 export function coupe() {
-  const body = new Bodywork(), windows = new Bodywork()
+  const body = new Bodywork(), windows = new Bodywork(), trim = new Bodywork()
   shell(body,gold,windows)
   cabin(body)
-  return { body:body.geometry(true), windows:windows.geometry() }
+  for (const sign of [-1,1]) folds(trim,sign)
+  return { body:body.geometry(true), windows:windows.geometry(), trim:trim.geometry(true) }
 }
 
 /** One alloy and tyre assembly, reused at all four contact patches. */

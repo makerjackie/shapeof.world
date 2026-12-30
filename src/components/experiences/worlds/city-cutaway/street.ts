@@ -11,6 +11,7 @@ import { buildTraffic } from './traffic'
 import { crossingX } from './car-motion'
 import { buildArchitecture } from './architecture'
 import { lampLight } from './architecture-light'
+import { lanterns, mainsPower, twilight, overcast, pools, supply } from './light-cycle'
 import { LIFT } from './levels'
 import { clamp, smooth } from './model'
 
@@ -36,6 +37,17 @@ function pavers(parent: T.Object3D) {
   })
   map.wrapS=map.wrapT=T.RepeatWrapping
   const material = new T.MeshStandardMaterial({ map, roughness:.88, metalness:.02, envMapIntensity:.6, bumpMap:map, bumpScale:.006 })
+  material.onBeforeCompile=p=>{
+    p.uniforms.uPower=mainsPower
+    p.uniforms.uDusk=twilight
+    p.vertexShader='varying vec2 vWalk;\n'+p.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWalk = position.xz;')
+    p.fragmentShader=supply+pools+'uniform float uDusk; varying vec2 vWalk;\n'+p.fragmentShader.replace('#include <opaque_fragment>',`
+      float light=footlight(vWalk);
+      vec2 stair=(vWalk-vec2(-16.85,7.72))*vec2(.3,1.21);
+      outgoingLight+=uDusk*diffuseColor.rgb*(vec3(2.71,1.19,.272)*light+vec3(.413,.55,.68)*exp(-dot(stair,stair)));
+      #include <opaque_fragment>
+    `)
+  }
   // The pavement stops at the metro stairs, the office and the pump house.
   const slabs: T.BufferGeometry[] = []
   const plate = (x0:number,x1:number,z0:number,z1:number) => {
@@ -122,14 +134,14 @@ function grate(parent:T.Group) {
   })
   const leaves = fallen(top)
   const floodMaterial = new T.ShaderMaterial({
-    uniforms: { time:{value:0}, reach:{value:0}, level:{value:0}, intake:{value:0}, phase:{value:0}, wheel:{value:0}, speed:{value:1} },
+    uniforms: { cloudy:overcast, time:{value:0}, reach:{value:0}, level:{value:0}, intake:{value:0}, phase:{value:0}, wheel:{value:0}, speed:{value:1} },
     vertexShader: `
       varying vec2 v;
       void main(){ v=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }
     `,
     fragmentShader: `
       varying vec2 v;
-      uniform float time, reach, level, intake, phase, wheel, speed;
+      uniform float time, reach, level, intake, phase, wheel, speed, cloudy;
       // Spreading disturbance behind each tyre, clipped by the pool itself.
       float displacement(float x,float z,float shatter){
         float behind=max(0.,-x);
@@ -144,6 +156,7 @@ function grate(parent:T.Group) {
         float d=length(p*vec2(2.-1.0*level,1.))+.018*sin(p.y*18.+p.x*5.)+.012*sin(p.x*22.-p.y*8.);
         float l = reach-d;
         vec2 metres = p*vec2(39.,8.);
+        float px = length(fwidth(metres));
         if(l<0.||(p.y<-.066&&level<.62)||metres.x<-50.6||p.y<-.42||metres.x>50.)discard;
         vec2 drain = metres-vec2(-6.38,-.063);
         float gust = capillary(metres*vec2(1.9,5.7),time);
@@ -162,10 +175,15 @@ function grate(parent:T.Group) {
         }
         float foam = smoothstep(.79,1.,gust*.46+choppy*.54+.146*current+.281*wake);
         float sky = smoothstep(.26,.95,.57*gust+.43*choppy+.176*current+.129*wake);
-        vec3 water = mix(vec3(.23,.30,.30),vec3(.52,.62,.65),sky);
-        water += vec3(.5,.52,.52)*(.49*foam+edge*.44+.142*wake);
+        float drops = 0.;
+        if (px<.12) drops=raindrop(metres*1.51,time*1.72,px*1.51)
+                               + .63*raindrop(metres*2.09+3.7,time*1.37,px*2.09);
+        float ring=drops*cloudy;
+        vec3 water = mix(vec3(.062,.114,.158),vec3(.32,.462,.58),sky);
+        water += vec3(.67,.80,.907)*(.54*foam+edge*.37+.17*wake+ring*.59);
         water *= 1.-.59*pull*(1.-smoothstep(.0,.14,r));
-        gl_FragColor=vec4(water,(.52+.34*level+edge*.2+foam*.15)*smoothstep(0.,.12,level));
+        float opacity=.29+.24*level+edge*.23+foam*.17+abs(ring)*.55+.21*pull;
+        gl_FragColor=vec4(max(vec3(0.),water),min(1.,opacity)*smoothstep(0.,.12,level));
         #include <colorspace_fragment>
       }
     `,
@@ -206,7 +224,7 @@ function lightPole(c: Workshop, x: number) {
 }
 
 function lighting(parent:T.Group) {
-  const lampX=[-32.5,-10.89,7.5,27.5,47.5]
+  const lampX=lanterns
   build(parent,'Road luminaires', c=>{
     for (const x of lampX)lightPole(c,x)
     const x = -5.84
@@ -260,11 +278,11 @@ export function buildStreet(surface:T.Group, mobile:boolean, camera:T.Perspectiv
     film+=(Math.min(1,rain*4)-film)*(1-Math.exp(-dt*(rain>0?1.9:.5)))
     const carX=crossingX(distance)
     architecture(t,rain>.02)
-    car.update(distance,t,slow,rain,pixels)
+    car.update(distance,t,slow,rain,pixels,water)
     spray(carX,water,dpr,slow)
     basin(t,tap)
     inlet(t,water,blocked,carX,slow,flow,phase)
     wet(t,rain,x,reach)
-    road(t,film,rain)
+    road(t,Math.max(film,.74*overcast.value),rain)
   }
 }

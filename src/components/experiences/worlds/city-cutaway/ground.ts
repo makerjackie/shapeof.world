@@ -35,11 +35,14 @@ function strata(only: 'soil' | 'rock') {
         return mix(mix(hh(i), hh(i + vec2(1.,0.)), f.x), mix(hh(i + vec2(0.,1.)), hh(i + 1.), f.x), f.y);
       }
       // Distance to the nearest pebble rim, its own number and its shade.
-      vec3 stones(vec2 p, float fill) {
+      vec3 stones(vec2 p, float fill, float rim) {
         vec2 i = floor(p), f = fract(p);
         vec3 best = vec3(9., 0., 0.);
         for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
           vec2 g = vec2(float(x), float(y));
+          // The centre wanders by at most .28 and the long radius is
+          // at most .45. Skip cells beyond the soft edge before trig.
+          if (any(greaterThan(abs(g+.5-f), vec2(.73+rim)))) continue;
           float id = hh(i + g + 17.);
           if (id > fill) continue;
           vec2 o = g + .5 + .56 * (vec2(hh(i + g), hh(i + g + 9.)) - .5) - f;
@@ -70,7 +73,7 @@ function strata(only: 'soil' | 'rock') {
       // 1. Made ground: brown earth full of brick and broken stone.
       vec3 fillC = mix(vec3(.139,.093,.065), vec3(.32,.22,.153), cloud);
       if (y > 4.5 && px < .26) {
-        vec3 s1 = stones(g * vec2(1.84, 2.52)+.136*streak, .42);
+        vec3 s1 = stones(g * vec2(1.84, 2.52)+.136*streak, .42, .167+edge);
         vec3 rubble = s1.y < .34 ? vec3(.32,.132,.071) : s1.y < .7 ? vec3(.405,.331,.255) : vec3(.16,.14,.129);
         float rim = s1.x + .11*(dust-.5) + .068*(grit-.5);
         float piece = (1.-smoothstep(-.038-edge,.035+edge,rim))*(1.-smoothstep(.09,.26,px));
@@ -90,7 +93,7 @@ function strata(only: 'soil' | 'rock') {
       float cross = sin((y * 1.7 + g.x * .22 + .4 * nn(g * .5)) * 13.);
       vec3 sandC = mix(vec3(.51,.361,.2), vec3(.75,.584,.36), cloud + .16*cross*fine + .15*lens);
       if (y < -3.5 && y > -6.2 && fine > 0.) {
-        vec3 s4 = stones(g*vec2(3.1,4.04)+.14*streak,.34*(1.-smoothstep(-5.7,-3.6,y)));
+        vec3 s4 = stones(g*vec2(3.1,4.04)+.14*streak,.34*(1.-smoothstep(-5.7,-3.6,y)),.123+edge);
         float rim = s4.x + .14*(grit-.5);
         sandC = mix(sandC, mix(vec3(.52,.43,.35), vec3(.35,.235,.155), s4.y) * (.89+.48*s4.z),
                     (1.-smoothstep(-.022-edge,.052+edge,rim))*fine);
@@ -104,7 +107,7 @@ function strata(only: 'soil' | 'rock') {
       // 6. Weathered granite: rounded cores in a sandy matrix.
       vec3 halfC = mix(vec3(.207,.13,.091),vec3(.428,.286,.18),cloud);
       if (y < -14.65 && y > -19.6) {
-        vec3 s6 = stones(g*vec2(.361,.539)+.16*streak,.72);
+        vec3 s6 = stones(g*vec2(.361,.539)+.16*streak,.72,.156+.43*edge);
         float core = 1.-smoothstep(-.05-edge*.43,.1+edge*.43,s6.x+.11*(dust-.5));
         halfC = mix(halfC,mix(vec3(.267,.231,.193),vec3(.435,.372,.298),s6.y)*(.82+.34*grit+.31*s6.z),core);
       }

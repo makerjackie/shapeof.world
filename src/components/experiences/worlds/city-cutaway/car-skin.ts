@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { twilight, overcast } from './light-cycle'
 
 export type P = [number, number, number]
 export const PAINT = 1, WINDOW = 2, BRIGHT = 3, LAMP = 4, CAR = 5, VAN = 6, CAB = 7, BUS = 8
@@ -76,6 +77,19 @@ export class Bodywork {
       if (!i || !j) continue
       const k = base + j * (n + 1) + i
       this.indices.push(k - n - 2, k - n - 1, k, k - n - 2, k, k - 1)
+    }
+  }
+
+  /** The two outer rows are feather room, not part of the line itself.
+   * The trim pass integrates its true width over a screen pixel. */
+  seam(n: number, width: number, tone: number, at: (t: number, offset: number) => P) {
+    const first = this.coat.length
+    this.grid(n,2,0,9,(t,v) => at(t,(v-.5)*.084))
+    for (let j=0; j<3; j++) for (let i=0; i<=n; i++) {
+      const k = first + 4*(j*(n+1)+i)
+      this.coat[k]=(j-1)*.042
+      this.coat[k+1]=width
+      this.coat[k+2]=tone
     }
   }
 
@@ -162,10 +176,10 @@ export function streetFinish(glazing = false, trim = false) {
     forceSinglePass: !glazing,
     depthWrite: !glazing,
     defines: glazing ? { GLASS_PANES: 1 } : trim ? { FINE_TRIM: 1 } : {},
-    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), sweep: { value: 0 }, wet: { value: 0 } },
+    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), dusk: twilight, cloud: overcast, sweep: { value: 0 }, wet: { value: 0 } },
     vertexShader: `
       attribute vec4 finish;
-      #ifdef FINE_TRIM
+      #if defined(FINE_TRIM) && defined(USE_INSTANCING)
         attribute vec2 pivot;
         attribute vec3 roll;
         varying float detail;
@@ -179,7 +193,7 @@ export function streetFinish(glazing = false, trim = false) {
         vec4 p = vec4(position, 1.);
         vec3 n = normal;
         vCoat = finish;
-        #ifdef FINE_TRIM
+        #if defined(FINE_TRIM) && defined(USE_INSTANCING)
           detail = roll.z;
           if (pivot.y > 0.) {
             mat2 spin = mat2(roll.x,roll.y,-roll.y,roll.x);
@@ -217,8 +231,8 @@ export function streetFinish(glazing = false, trim = false) {
         v *= v + 33.33;
         return fract(v*(v+v));
       }
-      uniform float sweep, wet;
-      #ifdef FINE_TRIM
+      uniform float sweep, wet, dusk, cloud;
+      #if defined(FINE_TRIM) && defined(USE_INSTANCING)
         varying float detail;
       #endif
       float soft(float v) {
@@ -236,7 +250,9 @@ export function streetFinish(glazing = false, trim = false) {
         vec3 e = mix(building, sky, smoothstep(skyline-.10, skyline+.10, y));
         e = mix(vec3(.20,.19,.18), e, smoothstep(-.16,.04,y));
         e += vec3(1.9,1.75,1.5) * pow(max(0.,dot(r,vec3(-.40,.66,.63))),90.);
-        return e * (1. - .38 * wet);
+        vec3 twilight = mix(vec3(.116,.082,.183),vec3(.334,.309,.628),smoothstep(-.08,.61,y));
+        float shop = smoothstep(.47,.64,soft(3.*x+.3))*(1.-smoothstep(.04,.17,abs(y-.047)));
+        return mix(e * (1. - .30 * wet),twilight+vec3(.84,.384,.17)*shop,dusk);
       }
       float outline(float d, float width){
         return 1.-smoothstep(-width,width,d);
@@ -328,7 +344,7 @@ export function streetFinish(glazing = false, trim = false) {
         float key = .5 + .5 * n.y;
         vec3 tint = vCoat.rgb;
         float opacity = 1.;
-        #ifdef FINE_TRIM
+        #if defined(FINE_TRIM) && defined(USE_INSTANCING)
           opacity = detail;
         #endif
         vec3 rgb = tint * (vec3(.20,.21,.22) + vec3(1.02,.94,.82)*warm*(1.-.6*wet) + vec3(.40,.44,.47)*key);
@@ -356,10 +372,24 @@ export function streetFinish(glazing = false, trim = false) {
           rgb = mix(rgb,vec3(.006,.011,.019),blade.x);
           opacity = mix(opacity,1.,blade.x);
         #else
+          #ifdef FINE_TRIM
+            if (vCoat.a > 8.5) {
+              float pixel = max(.0001, fwidth(vCoat.x));
+              float ink = clamp((.5*(pixel+vCoat.y)-abs(vCoat.x))/pixel,0.,min(1.,vCoat.y/pixel));
+              if (ink < .002) discard;
+              opacity *= ink;
+              #ifdef USE_INSTANCING
+                vec3 coat=vec3(.91,1.,1.04);
+              #else
+                vec3 coat=vec3(1.,.41,.131);
+              #endif
+              rgb = coat*vCoat.b*(.76+.44*warm);
+            } else
+          #endif
           if (vCoat.a > 4.5) {
             rgb = cabin(avenue(reflect(-eye,n)),tint,f);
           } else if (vCoat.a > 3.5) {
-            rgb = min(tint, vec3(1.6)) * mix(.62, 1., wet);
+            rgb = min(tint, vec3(1.6)) * (.62+.67*cloud+1.28*dusk);
           } else if (vCoat.a > .5) {
             vec3 ray = reflect(-eye,n);
             vec3 env = avenue(ray);
@@ -376,6 +406,10 @@ export function streetFinish(glazing = false, trim = false) {
             }
           }
         #endif
+        if (vWorld.y>9.3 && abs(vCoat.a-4.)>.1) {
+          rgb *= vec3(1.) - dusk*vec3(.653,.59,.364) - cloud*vec3(.12,.047,.016);
+          if (abs(vCoat.a-8.)<.1) rgb+=vec3(.64,.40,.185)*dusk*smoothstep(.012,.078,rgb.r);
+        }
         // The cars below the street see light from the open side only.
         if(vWorld.y<9.3) rgb *= vec3(.745,.78,.813)*(.69+.31*smoothstep(3.2,9.4,vWorld.z));
         gl_FragColor = vec4(max(rgb,vec3(0.)),opacity);

@@ -1,5 +1,5 @@
 import { Bodywork, BRIGHT, LAMP, PAINT, CAR, VAN, CAB, mix, points, type P } from './car-skin'
-import { chassis, fascias, gasket, glass, lowerBody, paint, rim, wheels, type Vehicle } from './vehicle-body'
+import { chassis, fascias, gasket, glass, lowerBody, paint, rim, sheetNormal, wheels, type Vehicle } from './vehicle-body'
 
 // Rear and front limits at the belt, then at the roof. These define the
 // different rakes, overhangs, headroom and daylight openings of the fleet.
@@ -17,19 +17,45 @@ export function motorcar(kind: Exclude<Vehicle,'bus'|'bike'>, parked=false) {
   const [a,d,topRear,topFront,waist,taper]=cabin[kind]
   const height=spec.height, l=spec.length/2, w=spec.width/2
   const rear=truck ? .64 : -l, bottom=suv ? .231 : .182
-  const {hip,depth,sidePoint,stations}=lowerBody(b,trim,spec,rear,waist,bottom,suv || van || truck)
+  // Press the skin, trim, and lights together. Keep a positive longitudinal
+  // derivative through the last ring so the corners cannot fold over.
+  const shape=(x:number,y:number,z:number):P=>{
+    if (truck&&x<0) return [x,y,z]
+    const v=z/w, front=x>0
+    const f=Math.min(1,Math.max(0,1-(l-Math.abs(x))/.573))
+    const tuck=(front ? 1 : .75)*f*f
+    const curve=.118*v*v+.066*v**6+.051*Math.pow((y-.45)*2.2,2)
+    const droop=(front ? .078 : .045)*tuck*Math.max(0,y-.41)
+    return [x-Math.sign(x)*tuck*curve,y-droop+.068*tuck*Math.max(0,1-y*2.5),z]
+  }
+  const {hip,depth,sidePoint,stations,sideNormal,endNormal}=
+    lowerBody(b,trim,spec,rear,waist,bottom,suv || van || truck,shape)
   wheels(b,trim,spec)
   fascias(b,trim,spec,!truck)
-  const dome=(v:number)=>.039*(1-v*v)+.032*(1-v**8)
-  const lid=(x:number,v:number):P => [x,hip(x)+dome(v),v*depth(x,hip(x))]
+  const dome=(v:number)=>.027*(1-v*v)+.051*Math.sqrt(Math.max(0,1-v**10))
+  const lid=(x:number,v:number):P => {
+    const rim=Math.max(0,1-(l-Math.abs(x))/.129)
+    const y=hip(x)
+    return [x,y+dome(v)*Math.sqrt(Math.max(0,1-rim*rim)),v*depth(x,y)]
+  }
+  // One rolled sheet from shoulder to shoulder. Boundary vertices take
+  // the adjoining panel normal, oriented for this strip's winding.
+  const bonnet=([x,y,z]:P):P=>{
+    const t=z/depth(x,hip(x))
+    if (Math.abs(x)===l) {
+      const [i,j,k]=endNormal(x,y,z), s=Math.sign(x)
+      return [i*s,j*s,k*s]
+    }
+    if (Math.abs(t)>.9999) {
+      const s=Math.sign(t), [i,j,k]=sideNormal(x,y,s)
+      return [-s*i,-s*j,-s*k]
+    }
+    return sheetNormal(lid,shape,x,t)
+  }
   for (const [from,to] of [[rear,a],[d,l]]) {
     const deck=[from,...stations.filter(x=>x>from&&x<to),to]
-    b.skin(deck.length-1,18,paint,PAINT,(u,v)=>lid(deck[Math.round(u*(deck.length-1))],v*2-1))
-    const x=from===rear ? from : to
-    b.skin(18,1,paint,PAINT,(u,v)=>{
-      const [,y,z]=lid(x,u*2-1)
-      return [x,mix(hip(x),y,v),z]
-    })
+    b.skin(deck.length-1,18,paint,PAINT,(u,v)=>
+      lid(deck[Math.round(u*(deck.length-1))],-Math.cos(Math.PI*v)),1,bonnet)
   }
   const cabinAt=(u:number,v:number,t:number):P=>{
     const x=mix(mix(a,d,u),mix(topRear,topFront,u),v)
@@ -71,22 +97,26 @@ export function motorcar(kind: Exclude<Vehicle,'bus'|'bike'>, parked=false) {
     if (!truck) {
       const centre = mix(a,d,van ? .665 : .555)
       const doorX = van ? -1.37 : suv ? -1.154 : -1.139
-      for (const x of [doorX,centre,d-.069]) {
-        const y0=bottom+.088
-        trim.bead(points(10,v=>at(x+(x<-.9 ? (van ? .449 : .264)*Math.sin(v*1.57) : x===centre ? -.045*v : (van ? -.403 : -.192)*Math.sin(v*1.57)),mix(hip(x),y0,v))),.005,0x303a40)
+      const y0=bottom+.09, back=doorX+(van ? .449 : .264), front=d-(van ? .546 : .261)
+      for (const [start,end] of [[doorX,back],[centre,centre-.018],[d-.069,front]]) {
+        trim.seam(16,.009,.024,(v,gap)=>{
+          const t=1-(1-v)**2
+          const x=mix(start,end,van && start===doorX ? t*t : t)
+          return at(x+gap,mix(hip(x),y0,v),.014)
+        })
       }
-      trim.bead(points(9,u=>at(mix(doorX+(van ? .449 : .264),d-(van ? .472 : .261),u),bottom+.085)),.004,0x4f5a5e)
+      trim.seam(18,.007,.054,(v,gap)=>at(mix(back,front,v),y0+gap,.014))
       for (const x of [van ? .087 : doorX+.225, centre+.136]) {
         trim.pod(x,waist-.113,s*(depth(x,waist-.113)+.005),.186,.047,.022,0x23313a,0,.76,8)
         trim.pod(x,waist-.111,s*(depth(x,waist-.111)+.02),.171,.029,.033,rim,BRIGHT,.65,8)
       }
-      trim.bead(points(16,u=>{
-        const x=mix(-1.81,1.54,u)
-        return at(x,hip(x)-.049,.005)
-      }),.005,rim,BRIGHT)
+      trim.seam(32,.009,.56,(u,offset)=>{
+        const x=mix(-1.865,1.66,u)
+        return at(x,hip(x)-.049+offset,.012)
+      })
       if (van) {
-        trim.bead(points(8,u=>at(-1.963+u*1.166,.807)),.019,gasket)
-        trim.bead(points(8,u=>at(-1.963+u*1.166,.818,.029)),.006,rim,BRIGHT)
+        trim.seam(14,.032,.021,(u,g)=>at(-1.963+u*1.166,.807+g,.018))
+        trim.seam(14,.009,.48,(u,g)=>at(-1.963+u*1.166,.818+g,.022))
         b.pod(-2.09,1.167,s*(w-.079),.082,.467,.075,0xb5221c,LAMP,.44)
       }
       if (suv) {
@@ -103,10 +133,10 @@ export function motorcar(kind: Exclude<Vehicle,'bus'|'bike'>, parked=false) {
     b.pod(mirror,y,s*(w+.108),.126,.118,.207,truck||van ? gasket : paint,truck||van ? 0 : PAINT,.64,8)
     trim.pod(mirror-.064,y,s*(w+.108),.031,.094,.169,0x86a0ac,BRIGHT,.57,8)
     trim.bead([[mirror+.058,y,s*(w+.08)],[mirror+.033,y,s*(w+.192)]],.007,0xffb941,LAMP)
-    if (!truck) trim.bead(points(10,u=>{
-      const [x,y,z]=lid(mix(d,l-.161,u),s*mix(.92,.653,u))
-      return [x,y+.005,z]
-    }),.003,0x455159)
+    if (!truck) trim.seam(16,.005,.055,(u,gap)=>{
+      const [x,y,z]=lid(mix(d,l-.074,u),s*mix(.89,.653,u)+gap)
+      return [x,y+.006,z]
+    })
     const wiper = (u:number) => cabinAt(1,.133+.054*u,mix(-.88,.861,(s>0 ? .476 : 0)+u*.463))
     trim.bead(points(5,wiper),.009,gasket)
   }
@@ -117,17 +147,6 @@ export function motorcar(kind: Exclude<Vehicle,'bus'|'bike'>, parked=false) {
     trim.pod(-.243,height+.079,0,.25,.094,.445,0x22847b,LAMP,.44)
   }
   if (truck) bed(b,trim)
-  // Bow the entire nose, including its optics and bumper. The quarter
-  // panels turn in below the belt, well clear of the wheel openings.
-  const shape=(x:number,y:number,z:number):P=>{
-    if (truck&&x<0) return [x,y,z]
-    const v=z/w, front=x>0
-    const f=Math.min(1,Math.max(0,1-(l-Math.abs(x))/.46))
-    const tuck=(front ? 1 : .75)*f*f
-    const curve=.143*v*v+.106*v**6+.067*Math.pow((y-.45)*2.2,2)
-    const droop=(front ? .078 : .045)*tuck*Math.max(0,y-.41)
-    return [x-Math.sign(x)*tuck*curve,y-droop+.068*tuck*Math.max(0,1-y*2.5),z]
-  }
   return { shell:b.geometry(shape), trim:trim.geometry(shape) }
 }
 

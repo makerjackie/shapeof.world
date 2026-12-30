@@ -57,10 +57,14 @@ export function omnibus() {
     }
     b.skin(16,2,0x13212a,0,(u,v)=>c((u*2-1)*.957,2.31+.389*v,.014))
     b.skin(16,2,0x13212a,0,(u,v)=>c((u*2-1),waist+.113*v,.015))
-    // Lit route number, made of real strokes instead of tiny glyphs.
+    // B67 on both ends, read from the outside of the bus.
+    const letter=(column:number, path:number[][]) => trim.bead(path.map(([x,y])=>
+      c(-s*(column*.231+(x-.5)*.148),2.391+y*.24,.027)),.0145,0xffb548,LAMP,6,1.79)
+    letter(-1,[[0,0],[0,1],[.71,1],[.93,.88],[.93,.65],[.7,.52],[0,.52]])
+    letter(-1,[[.67,.52],[1,.405],[1,.126],[.73,0],[0,0]])
+    letter(0,[[.93,.99],[.41,.99],[.04,.727],[.04,.134],[.26,0],[.77,0],[1,.125],[1,.4],[.79,.53],[.04,.53]])
+    letter(1,[[0,1],[1,1],[1,.864],[.347,.251],[.347,0]])
     for (const k of [-1,1]) {
-      const digits=k===1 ? [[0,1],[1,1],[1,.5],[0,.5],[0,0],[1,0]] : [[.2,.9],[.5,1],[.5,0]]
-      trim.bead(digits.map(([x,y])=>c((x-.5)*.11+k*.096,2.404+y*.214,.025)),.015,0xffb548,LAMP,6,1.4)
       const z=k*.877
       b.pod(s*l,.801,z,.115,.34,.31,gasket,0,.51)
       for (const y of [.738,.869]) {

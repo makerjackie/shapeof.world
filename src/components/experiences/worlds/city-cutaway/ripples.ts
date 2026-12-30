@@ -13,6 +13,22 @@ export const ripples = `
     return mix(mix(wetHash(i),wetHash(i+vec2(1.,0.)),a.x),
                mix(wetHash(i+vec2(0.,1.)),wetHash(i+vec2(1.)),a.x),a.y);
   }
+  // One impact per cell. A pair of outward-moving wavefronts, attenuated
+  // before the boundary, with the specular edge integrated over a pixel.
+  float raindrop(vec2 p, float clock, float pixel) {
+    vec2 k=floor(p);
+    float r=wetHash(k);
+    vec2 q=fract(p)-.5-.33*(vec2(r,wetHash(k+9.61))-.5);
+    float age=fract(clock+r*21.71);
+    float radius=length(q);
+    float a=radius-.36*age;
+    float w=.009+.81*pixel;
+    float crest=(1.-smoothstep(0.,w,abs(a)))+.54*(1.-smoothstep(0.,w,abs(a+.067)));
+    float trough=1.-smoothstep(0.,w,abs(a+.029));
+    return (.89*crest-.46*trough)*(.41+.52*abs(q.y)/(radius+.001))
+      *smoothstep(.0,.11,age)*(1.-smoothstep(.38,.91,age))
+      *min(1.,.021/w)*(1.-smoothstep(.05,.119,pixel));
+  }
   float capillary(vec2 p, float t) {
     float a=wetNoise(p + vec2(.18*t,-.41*t));
     vec2 q=vec2(dot(p,vec2(.88,.476)),dot(p,vec2(-.476,.88)));

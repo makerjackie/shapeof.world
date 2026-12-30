@@ -24,6 +24,16 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-31-city-cutaway',
+    date: '2026-12-31',
+    title: '整条街都停电了，地铁为什么还亮着？',
+    titleEn: 'Why is the metro still lit when the whole street goes dark?',
+    body: '天刚擦黑，切断街边变电箱的电。看路灯、店招和楼上的窗户一片片暗下去，再看看脚下的列车。等大雨落下，关掉水泵，水会先漫到哪儿？',
+    bodyEn: 'At dusk, cut the power at the green box on the pavement. Watch the streetlights, shop signs and upstairs windows go dark in turn. Look down at the train. When the rain comes, stop the pumps. Where does the water rise first?',
+    worldIds: ['city-cutaway'],
+    majorUpdateWorldIds: ['city-cutaway'],
+  },
+  {
     id: '2026-12-31-bee-swarm',
     date: '2026-12-31',
     title: '一万只蜂搬家，听蜂王的吗？',
