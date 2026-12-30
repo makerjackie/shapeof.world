@@ -123,7 +123,7 @@ describe('Hospital Foley', () => {
     const cue = vi.spyOn(audio, 'cue')
     for (let f = 0; f <= 600; f++) {
       const t = f / 60
-      audio.update(t, { zone: 'ward' })
+      audio.update(t, { zone: 'ward', monitor: true })
       if (f && beatNumber(t) !== beatNumber(t - 1 / 60)) {
         expect(Math.max(vitalTrace(0, t), vitalTrace(0, t - 1 / 60))).toBeGreaterThan(.34)
       }
@@ -131,7 +131,9 @@ describe('Hospital Foley', () => {
     expect(cue).toHaveBeenCalledTimes(pulseRate / 6)
     expect(cue.mock.calls.every(([key]) => key === 'pulse')).toBe(true)
     audio.update(12, { zone: 'ward' })
-    audio.update(12.4, { zone: 'ward', moving: false })
+    audio.update(12.4, { zone: 'ward', monitor: true, moving: false })
+    // The whole ward must not pulse when the monitor is out of focus.
+    for (let i = 1; i <= 50; i++) audio.update(12.4 + i / 10, { zone: 'ward' })
     expect(cue).toHaveBeenCalledTimes(pulseRate / 6)
     audio.close()
   })

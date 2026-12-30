@@ -41,7 +41,10 @@ describe('noise and contact on the way home', () => {
         if (id === 'water' || id === 'cloth') {
           expect(Math.abs(x[0])).toBe(0)
           expect(Math.abs(x.at(-1)!)).toBe(0)
-        } else expect(Math.abs(x[0] - x.at(-1)!)).toBeLessThan(.25)
+        } else {
+          expect(x.length / 24000).toBeGreaterThan(12)
+          expect(Math.abs(x[0] - x.at(-1)!)).toBeLessThan(.25)
+        }
       }
     }
   })

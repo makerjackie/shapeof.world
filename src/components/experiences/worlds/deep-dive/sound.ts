@@ -9,7 +9,7 @@ import type { View } from './journey'
 export function waterMix(depth: number) {
   const air = 1 - ease(.06, 1.32, depth)
   const wash = Math.exp(-Math.sqrt(depth / 115))
-  return { cutoff: 122 + 4820*air + 663*wash, gain: .013 + .094*wash + .107*air }
+  return { cutoff: 122 + 4820*air + 663*wash, gain: .0058 + .001*wash + .0006*air }
 }
 
 function surf(ctx: AudioContext) {
@@ -23,10 +23,8 @@ function surf(ctx: AudioContext) {
     for (let i=0; i<data.length; i++) {
       seed = (Math.imul(seed,1664525)+1013904223) >>> 0
       const s = seed/2147483648 - 1
-      const a = 2*Math.PI*i/data.length
-      const crest = .53 + .22*Math.sin(3*a) + .14*Math.sin(4*a+1.4) + .089*Math.sin(7*a-.8*channel)
       undertow = .967*undertow + .033*s
-      data[i] = (1.13 + 1.48*crest)*undertow + (.051 + crest**3)*s
+      data[i] = (2*undertow + .21*s) * Math.min(1, i/12, (data.length-1-i)/12)
     }
   }
   return buffer
@@ -37,7 +35,6 @@ class Mix {
   private output = this.ctx.createGain()
   private wash = this.ctx.createGain()
   private tone = this.ctx.createBiquadFilter()
-  private motor = this.ctx.createGain()
   private foam = surf(this.ctx)
   private cabin = this.ctx.createConvolver()
   private loads: LoadChanges
@@ -59,13 +56,7 @@ class Mix {
     this.tone.Q.value = -.2
     source.connect(this.tone).connect(this.wash).connect(this.output)
     source.start()
-    // A narrow band of vibration from the equipment inside the sphere.
-    const filter = ctx.createBiquadFilter()
-    filter.type = 'bandpass'
-    filter.frequency.value = 101
-    filter.Q.value = 14
-    source.connect(filter).connect(this.motor).connect(this.output)
-    this.motor.gain.value = this.wash.gain.value = 0
+    this.wash.gain.value = 0
     this.update(view)
     this.output.gain.setTargetAtTime(.82,ctx.currentTime,.043)
   }
@@ -103,7 +94,6 @@ class Mix {
     const landed = depth === MAX_DEPTH && !drop
     this.wash.gain.setTargetAtTime(landed ? 0 : gain,t,.066)
     this.tone.frequency.setTargetAtTime(cutoff,t,.046)
-    this.motor.gain.setTargetAtTime(landed ? 0 : .122*ease(2,108,depth),t,.084)
     if (!prev || isWorldAudioMuted() || isWorldPaused()) return
     if (drop) {
       this.tap(793,.29,.29,0,true)
@@ -120,8 +110,8 @@ class Mix {
         this.tap(132,.26,1.65,.056,true)
         this.loads.reset(depth,t)
       } else if (v.lamp!==prev.lamp && depth===prev.depth) {
-        this.tap(2050,.33,.104,0,true)
-        this.tap(448,.026,.107,.021)
+        this.tap(2050,.59,.104,0,true)
+        this.tap(448,.058,.107,.021)
       } else {
         const seed = this.loads.advance(depth,prev.depth,t)
         if (seed === undefined) return

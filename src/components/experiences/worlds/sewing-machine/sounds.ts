@@ -121,6 +121,7 @@ export function strike(voice: Voice, rate: number, variant = 0) {
 		}
 	}
 	// A few close, dark reflections from the tabletop and the casting.
+	const drive = cloth ? 1.95 : voice === 'pawl' ? 1.25 : 0.831
 	const delays = [0.00368, 0.01271, 0.02281].map(t => Math.floor(rate * t))
 	for (let i = 0; i < samples.length; i++) {
 		const raw =
@@ -128,8 +129,12 @@ export function strike(voice: Voice, rate: number, variant = 0) {
 			0.21 * (samples[i - delays[0]] ?? 0) -
 			0.163 * (samples[i - delays[1]] ?? 0) +
 			0.116 * (samples[i - delays[2]] ?? 0)
-		samples[i] = Math.tanh(raw * 0.831) * 0.87 * clamp((0.139 - i / rate) * 166)
+		samples[i] = Math.tanh(raw * drive) * 0.87 * clamp((0.139 - i / rate) * 166)
 	}
+	// Cancel the tiny offset of each one-shot before many are scheduled in
+	// quick succession. Leave its onset and tail exactly at zero.
+	const mean = samples.reduce((sum, value) => sum + value, 0) / (samples.length - 1)
+	for (let i = 1; i < samples.length - 1; i++) samples[i] -= mean * (1 - Math.cos(TURN * i / (samples.length - 1)))
 	return samples
 }
 

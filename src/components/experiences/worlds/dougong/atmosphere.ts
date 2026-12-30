@@ -9,7 +9,7 @@ export const sampleRate = rate
 export function background(space: Space) {
 	let seed = 249765
 	const rnd = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
-	const seconds = space === 'rain' ? 9 : 18
+	const seconds = 18
 	const samples = new Float32Array(rate * seconds)
 	let low = 0,
 		mid = 0,
@@ -21,14 +21,6 @@ export function background(space: Space) {
 		high += 0.52 * (noise - high)
 		samples[i] = space === 'rain' ? 0.088 * low + 0.043 * mid + 0.022 * high : 0.023 * low + 0.004 * mid
 	}
-	const paint = (at: number, len: number, fn: (s: number, f: number) => number) => {
-		const start = Math.round(at * rate)
-		for (let j = 0; j < len * rate; j++) {
-			const i = (start + j) % samples.length
-			samples[i] += fn(j / rate, j / (len * rate))
-		}
-	}
-	const wave = (x: number) => Math.sin(x * 2 * Math.PI)
 	// The workshop stays almost silent. Repeated planing strokes used to play
 	// here, and at this distance they were heard as somebody breathing.
 	if (space === 'rain') {
@@ -55,41 +47,15 @@ export function background(space: Space) {
 			}
 			return impulse
 		})
-		for (let i = 0; i < 6300; i++) {
+		for (let i = 0; i < 700 * seconds; i++) {
 			const a = Math.floor(rnd() * samples.length)
-			const hit = drops[i < 136 ? Math.floor(rnd() * 14) : 14 + Math.floor(rnd() * 62)]
-			const vol = (i < 136 ? 0.027 : 0.014) + rnd() ** 4 * 0.042
+			const hit = drops[i < 15 * seconds ? Math.floor(rnd() * 14) : 14 + Math.floor(rnd() * 62)]
+			const vol = (i < 15 * seconds ? 0.027 : 0.014) + rnd() ** 4 * 0.042
 			for (let k = 0; k < hit.length; k++) samples[(a + k) % samples.length] += hit[k] * vol
 		}
-	} else if (space === 'bells') {
-		for (const [at, strength] of [
-			[0.52, 0.87],
-			[0.896, 0.24],
-			[2.04, 0.34],
-			[6.34, 0.67],
-			[11.66, 0.183],
-			[12.37, 0.68],
-			[12.793, 0.38],
-		]) {
-			const g = strength * (0.79 + 0.25 * rnd())
-			paint(at, 0.053, (t) => g * (rnd() - 0.5) * 0.045 * Math.exp(-t * 151))
-			strike(samples, rate, at, g)
-		}
-		for (const at of [2.56, 2.836, 3.21, 7.9, 8.27, 9.03, 14.87, 15.06, 15.32, 16.47]) {
-			const len = 0.16 + rnd() * 0.225,
-				hz = 2050 + rnd() * 1010
-			let phase = 0
-			paint(at, len, (t, f) => {
-				phase += (hz + 728 * Math.sin(f * 4.2) - f * 705 + 88 * wave(t * 61) + 74 * (rnd() - 0.5)) / rate
-				return (
-					0.014 *
-					(wave(phase) + 0.31 * wave(phase * 2.007)) *
-					Math.sin(f * Math.PI) ** 1.46 *
-					(0.73 + 0.27 * wave(t * 27))
-				)
-			})
-		}
+		for (let i = 0; i < samples.length; i++) samples[i] *= 0.09
 	}
+	// The tower uses the same room tone. Its clapper only sounds on release.
 	// Smooth the loop seam without quieting the middle of a gust.
 	const taper = Math.round(rate * 0.003)
 	for (let j = 0; j < taper; j++) {

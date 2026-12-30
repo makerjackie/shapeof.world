@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Drop, MagnifyingGlassMinus, MagnifyingGlassPlus, Path, Pause, Play, Sun } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
-import { Action, ModeBar, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { usePausedAudio, Action, ModeBar, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { LightPanel } from './LightPanel'
 import { hairWidths } from './model'
@@ -24,6 +24,7 @@ export function EuvLithography({ controls }: { controls: ExperienceControls }) {
   const control = useRef<Control>(null!); control.current ??= createControl(from.place || 'light')
   const stage = useRef<HTMLDivElement>(null)
   const [intro, setIntro] = useState<Intro>(from.place ? null : 'start'), opening = intro !== null
+  usePausedAudio(intro === 'hold')
   const [place, setPlace] = useState<PlaceId>(from.place || 'light'), [reading, setReading] = useState<Reading | null>(null)
   const pull = () => setIntro(old => old === 'pull' ? 'hold' : old && 'pull')
   useStage(stage, control, opening ? pull : undefined)

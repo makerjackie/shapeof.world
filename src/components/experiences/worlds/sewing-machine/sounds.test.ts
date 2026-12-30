@@ -27,6 +27,16 @@ describe('crank-synchronised sound', () => {
 		expect(impacts(0, 1000)).toHaveLength(14)
 		expect(impacts(0, Infinity)).toHaveLength(0)
 	})
+	it('preserves the fabric contact at low speed without accumulating DC', () => {
+		for (const kind of ['shuttle', 'cloth', 'crank', 'pawl'] as const) {
+			for (const variant of [0, 1, 2]) {
+				const wave = strike(kind, 48000, variant)
+				expect(Math.abs(wave.reduce((s, v) => s + v, 0) / wave.length)).toBeLessThan(1e-7)
+				if (kind === 'cloth') expect(Math.max(...wave.map(Math.abs))).toBeGreaterThan(.24)
+			}
+		}
+	})
+
 	it('keeps each damped impact finite, short and quiet at the tail', () => {
 		for (const rate of [44100, 48000])
 			for (const kind of ['shuttle', 'cloth', 'crank', 'pawl'] as const) {

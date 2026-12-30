@@ -1,5 +1,5 @@
 import { FireAudio } from './engine/audio/engine.js'
-import { FireAudioEngine, LiveMaster } from './engine/audio/fire-dsp.js'
+import { FireAudioEngine, LIVE_FIRE, LiveMaster } from './engine/audio/fire-dsp.js'
 
 type Mix = { intensity: number; hrr: number; dhrr: number; camDist: number; camAz: number; wind?: number }
 type Cue = { type: 'gust' | 'ignite' | 'log-shift' | 'whoosh'; strength: number }
@@ -31,7 +31,7 @@ class BufferedFire implements Voice {
   private stopped = false
 
   constructor(private ctx: AudioContext, private pop: Pop) {
-    this.dsp = new FireAudioEngine({ sampleRate: ctx.sampleRate, seed: 7 })
+    this.dsp = new FireAudioEngine({ sampleRate: ctx.sampleRate, seed: 7, params: LIVE_FIRE })
     this.limiter = new LiveMaster(ctx.sampleRate)
     this.output = ctx.createGain()
     this.output.gain.value = 0
@@ -105,7 +105,7 @@ export class FireSound {
     let voice: Voice | undefined
     if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
       try {
-        const worklet = await FireAudio.create(ctx, { seed: 7, volume: 0 })
+        const worklet = await FireAudio.create(ctx, { seed: 7, params: LIVE_FIRE, volume: 0 })
         worklet.onEvent((e: { strength: number }) => pop(e.strength))
         voice = worklet
       } catch { /* Some restrictive browsers reject worklet submodules. */ }
@@ -121,7 +121,7 @@ export class FireSound {
     const ctx = this.context
     if (!ctx || this.disposed || ctx.state === 'closed') return
     const active = this.wanted && !this.blocked
-    this.voice?.setVolume(active ? .65 : 0)
+    this.voice?.setVolume(active ? .38 : 0)
     if (active) {
       // Muting does not freeze the simulation. Resume on the current wind and
       // power without replaying a derivative spike from the previous view.
@@ -181,7 +181,7 @@ export class FireSound {
     low.type = 'lowpass'; low.frequency.setValueAtTime(9500,ctx.currentTime)
     low.frequency.exponentialRampToValueAtTime(3200,ctx.currentTime+long)
     gain.gain.setValueAtTime(.0001,ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(.16,ctx.currentTime+.28)
+    gain.gain.exponentialRampToValueAtTime(.097,ctx.currentTime+.28)
     gain.gain.exponentialRampToValueAtTime(.0004,ctx.currentTime+long)
     source.connect(high).connect(low).connect(gain).connect(ctx.destination)
     source.start()
@@ -192,7 +192,7 @@ export class FireSound {
   clang(down: boolean) {
     const ctx = this.context
     if (!this.audible || !ctx) return
-    const at = ctx.currentTime+(down ? .72 : 0), level = down ? .055 : .022
+    const at = ctx.currentTime+(down ? .72 : 0), level = down ? .061 : .043
     for (const [frequency, strength, seconds] of [[212,1,.9],[547,.6,.62],[934,.35,.42],[1478,.2,.26]] as const) {
       const tone = ctx.createOscillator(), gain = ctx.createGain()
       tone.frequency.value = frequency

@@ -5,7 +5,7 @@ import { ArrowsClockwise, Eye, Info, Pause, Play, SquaresFour, Storefront, Truck
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
-import { Action, Hint, StepBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { useAudioTransport, Action, Hint, StepBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { Explain } from '~/components/experiences/world-ui'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
@@ -40,6 +40,7 @@ export function Supermarket({ controls }: { controls: ExperienceControls }) {
   const { audio } = useMarketSound()
   const trips = useRef<HTMLParagraphElement>(null), missed = useRef<HTMLParagraphElement>(null), slot = useRef<HTMLParagraphElement>(null), face = useRef('')
   const { step, plan } = shop, tally = shop.tally
+  const syncAudio = useAudioTransport(shop.playing, step)
   // The scene reports many times a second; React only follows when a word on screen would change.
   const notify = useCallback(() => {
     const now = shop.tally
@@ -115,7 +116,7 @@ export function Supermarket({ controls }: { controls: ExperienceControls }) {
         {step === 'open' && <Hint>{tx('点一盒，拿走它')}</Hint>}
         <Tools>
           <Tool icon={Info} label={tx('这是怎么算的')} onClick={() => setNote('model')} />
-          {step !== 'day' && <Tool icon={shop.playing ? Pause : Play} label={tx(shop.playing ? '暂停' : '播放')} onClick={act(() => shop.toggle())} />}
+          {step !== 'day' && <Tool icon={shop.playing ? Pause : Play} label={tx(shop.playing ? '暂停' : '播放')} onClick={act(() => { syncAudio(); shop.toggle() })} />}
           <Tool icon={ArrowsClockwise} label={tx('重来')} onClick={enter(step)} />
         </Tools>
         <StepBar world="supermarket" label={tx('选择看哪里')} chapters={CHAPTERS.map(c => ({ ...c, label: tx(c.label) }))} steps={steps} now={step} shown={shop.shown} />

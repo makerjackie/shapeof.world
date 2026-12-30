@@ -1,3 +1,4 @@
+import { noiseBuffer } from '~/lib/ambient-audio'
 import { useEffect, useState } from 'react'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
@@ -76,29 +77,15 @@ function detail(c: AudioContext, cue: MarketCue) {
   return buffer
 }
 
-/** Long, decorrelated bands with independently drifting filter centres.
+/** Fixed bands for the cooling fan and the shop floor.
  * No recorded speech, repeating footsteps or canned scanner loop. */
 function environment(c: AudioContext, master: GainNode) {
-  const bed = c.createBuffer(2, rate * 7, rate)
-  for (let channel = 0; channel < 2; channel++) {
-    const d = bed.getChannelData(channel)
-    for (let i = 0; i < d.length; i++) d[i] = noise()
-  }
+  const bed = noiseBuffer(c, 4087, 2, rate)
   function bus() {
     const g = c.createGain()
     g.gain.value = 0
     g.connect(master)
     return g
-  }
-  function wave(target: AudioNode | AudioParam, hz: number, volume: number) {
-    const oscillator = c.createOscillator(),
-      amp = c.createGain()
-    oscillator.frequency.value = hz
-    amp.gain.value = volume
-    oscillator.connect(amp)
-    if ('setValueAtTime' in target) amp.connect(target)
-    else amp.connect(target)
-    oscillator.start()
   }
   function band(target: AudioNode, hz: number, q: number, level: number, speed: number) {
     const source = c.createBufferSource(),
@@ -113,21 +100,12 @@ function environment(c: AudioContext, master: GainNode) {
     gain.gain.value = level
     source.connect(filter).connect(gain).connect(target)
     source.start(0, Math.random() * 6)
-    return { filter, gain, source }
   }
   const cold = bus(),
     crowd = bus()
-  const vent = band(cold, 410, 0.88, 0.136, 0.94)
-  wave(vent.filter.frequency, 0.096, 32)
-  wave(cold, 94.72, 0.022)
-  wave(cold, 189.9, 0.008)
-  wave(cold, 282.65, 0.003)
-  const low = band(crowd, 447, 2.1, 0.187, 0.719)
-  const high = band(crowd, 1335, 3.4, 0.067, 1.139)
-  wave(low.filter.frequency, 0.223, 83)
-  wave(high.filter.frequency, 0.479, 187)
-  wave(low.gain.gain, 0.339, 0.038)
-  wave(high.gain.gain, 0.103, 0.021)
+  band(cold, 410, .88, .013, .94)
+  band(crowd, 447, 2.1, .015, .719)
+  band(crowd, 1335, 3.4, .0055, 1.139)
   const levels = [cold.gain, crowd.gain]
   const last = [-1, -1]
   return (values: number[]) => {

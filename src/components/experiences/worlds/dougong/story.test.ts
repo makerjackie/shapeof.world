@@ -370,13 +370,15 @@ describe('seven views of SY5-W2', () => {
 			expect(Math.abs(state.set)).toBeLessThan(0.18 * maxSlip)
 		}
 	})
-	it('keeps looping room tone, rain, and the evening calls below the impact headroom', () => {
+	it('keeps the room and rain below the impacts, without a scheduled clapper', () => {
+		const room = background('shop')
 		for (const scene of ['turn', 'reach', 'tower'] as const) {
 			const sound = background(spaceFor(scene))
 			const peak = sound.reduce((m, x) => Math.max(m, Math.abs(x)), 0)
-			expect(peak).toBeGreaterThan(scene === 'turn' ? 0.001 : 0.009)
-			expect(peak).toBeLessThan(scene === 'turn' ? 0.009 : 0.2)
-			expect(sound.length).toBe(sampleRate * (scene === 'reach' ? 9 : 18))
+			expect(peak).toBeGreaterThan(0.001)
+			expect(peak).toBeLessThan(scene === 'reach' ? 0.016 : 0.009)
+			if (scene === 'tower') expect(sound.every((v, i) => v === room[i])).toBe(true)
+			expect(sound.length).toBe(sampleRate * 18)
 			expect(sound.every(Number.isFinite)).toBe(true)
 		}
 	})

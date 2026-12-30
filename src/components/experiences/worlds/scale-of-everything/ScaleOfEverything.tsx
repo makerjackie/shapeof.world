@@ -50,7 +50,7 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
       const share = (x - LOW) / DECADES; if (knob.current) knob.current.style.setProperty('--at', share.toFixed(5))
       if (size.current) { const [n, unit] = say(10 ** x, english); const text = `${n} ${unitText.current(unit)}`; if (size.current.textContent !== text) size.current.textContent = text }
       const k = known(x, show); if (k !== show) { show = k; setNear(k) } if (bar.current) bar.current.style.width = `${((KNOWN[k][0] / 10 ** x) * Math.min(t.size.width, t.size.height)).toFixed(1)}px`
-      sound.current?.update(x, speed); wait++
+      wait++
       if (Math.abs(x - told) > 0.045 || (Math.abs(speed) < 0.01 && Math.abs(x - told) > 0.004) || Number.isNaN(told)) { told = x; setAt(x) }
       if (wait % 24 === 0 && host.current) { const root = host.current.parentElement!; t.plain = root.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'; t.avoid = [...root.querySelectorAll('.wk-title, .se-rule, .se-known, .se-count, .wk-hint')].map(e => e.getBoundingClientRect()) }
     }
@@ -85,7 +85,7 @@ export function ScaleOfEverything({ controls }: { controls: ExperienceControls }
   }, [])
 
   const fly = (to: number) => { setOpening(false); setFlying(true); theatre.current?.fly(to) }
-  const halt = () => { setFlying(false); theatre.current?.stop() }
+  const halt = () => { setFlying(false); theatre.current?.stop(); sound.current?.hush() }
   const hold = (way: number) => ({
     onPointerDown: (p: Touch<HTMLButtonElement>) => { p.currentTarget.setPointerCapture(p.pointerId); setOpening(false); halt(); if (theatre.current) theatre.current.hold = way },
     onPointerUp: () => { if (theatre.current) theatre.current.hold = 0 }, onPointerCancel: () => { if (theatre.current) theatre.current.hold = 0 }, onLostPointerCapture: () => { if (theatre.current) theatre.current.hold = 0 },

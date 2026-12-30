@@ -231,6 +231,10 @@ it('synthesises low-level stereo ambience with no loop-edge jump', () => {
   const rms = Math.sqrt(left.reduce((sum, v) => sum + v * v, 0) / left.length)
   expect(rms).toBeGreaterThan(0.003)
   expect(rms).toBeLessThan(0.02)
+  const windows = Array.from({ length: 12 }, (_, i) => left
+    .subarray(Math.floor(i * 22050 / 4), Math.floor((i + 1) * 22050 / 4))
+    .reduce((sum, v) => sum + v * v, 0))
+  expect(10 * Math.log10(Math.max(...windows) / Math.min(...windows))).toBeLessThan(3)
 })
 
 it('uses local IANA clocks even when the source place has an overseas namesake', () => {

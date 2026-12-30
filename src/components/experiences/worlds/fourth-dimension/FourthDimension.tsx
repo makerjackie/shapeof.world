@@ -60,8 +60,6 @@ export function FourthDimension({ controls }: { controls: ExperienceControls }) 
   const told = useRef(0)
   const tick = useCallback((delta: number) => {
     const l = live.current, r = theatre.current?.report ?? NOTHING
-    const here = l.mode === 'pass' ? (r.cut.name === 'none' ? 0 : 0.35 + 0.65 * (1 - Math.abs(l.push))) : l.mode === 'reach' ? 0 : l.mode === 'shadow' ? 0.4 : 0.35 + 0.3 * l.fold
-    sound.current?.update({ here, pitch: l.mode === 'pass' ? 1 - Math.abs(l.push) : l.mode === 'shadow' ? Math.abs(1 - 2 * l.turn) : l.fold, night: l.mode === 'shadow' && l.place === 'paper' ? 1 : 0 })
     told.current += delta; if (told.current < 0.1) return; told.current = 0
     show(old => old.push === l.push && old.turn === l.turn && old.tip === l.tip && old.fold === l.fold && old.away === l.away && old.playing === l.playing && old.pose === l.pose && old.duck === l.duck ? old : { ...l })
     tell(old => old.cut.name === r.cut.name && old.cut.sides === r.cut.sides && old.cut.corners === r.cut.corners && old.size === r.size && old.edge.least === r.edge.least && old.edge.most === r.edge.most && old.out === r.out && old.stuck === r.stuck && old.hits === r.hits ? old : { ...r })

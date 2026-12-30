@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowCounterClockwise, ArrowRight, ArrowsSplit, CalendarBlank, Crosshair, Drop, HandPointing, Pause, Play, PuzzlePiece, UsersThree, Wind } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
-import { Action, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { usePausedAudio, Action, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { Readout } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readNumber, readOption } from '~/lib/share-state'
@@ -26,6 +26,7 @@ export function ImmuneBattle({ controls }: { controls: ExperienceControls }) {
   const stage = useRef<HTMLDivElement>(null)
   const [opening, setOpening] = useState(!from.place), [place, setPlace] = useState<PlaceId>(from.place || 'node'), [view, setView] = useState<ShapeView>(from.view), [receptor, setReceptor] = useState<Receptor>(from.receptor)
   const [reading, setReading] = useState<Reading | null>(null), [paused, setPaused] = useState(false), [playing, setPlaying] = useState(!from.day), [helpers, setHelpers] = useState(1)
+  usePausedAudio(paused)
   useStage(stage, control)
   const { node, vessel, airway, shapes } = reading ?? {}
   useShareableState({ state: opening ? {} : { place, ...(place === 'shapes' ? view === 'virus' ? {} : { view, receptor } : {}), ...(place === 'days' && airway ? { day: Math.round(airway.day * 10) / 10, ...(airway.run === 'first' ? {} : { run: airway.run }) } : {}) } })

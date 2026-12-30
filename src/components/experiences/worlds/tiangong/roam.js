@@ -10,7 +10,7 @@ import {hub,doors,heading,exits,transitBounds,transfer,rebase,axisIn,face,distan
 import words from './copy.json'
 import views from './panorama.json'
 import {bounds,visit,classroom} from './cabin-poses.js'
-export function cabins(wake,show,reduced){
+export function cabins(wake,show,reduced,setAudioPaused){
  let trip=null,onLeave,onTab,point=-1
  let idx=0,auto=false,selected=-1,yaw=0,pitch=0
  let aimYaw=0,aimPitch=0,changeHook,x=0,y=0,z=0,tx=0,ty=0,tz=0,blend=0
@@ -24,7 +24,8 @@ export function cabins(wake,show,reduced){
   index.hidden=!v;$('listGear').setAttribute('aria-expanded',v)
   if(v){toggleInfo(false);cruise(false);clearFocus();index.scrollTop=0}
  }
- function cruise(v){
+ function cruise(v,manualPause=false){
+  setAudioPaused(manualPause)
   if(!v)trip=null
   if(v)leaveView()
   if(v&&idx===hub){flyTo(1);return}
@@ -326,7 +327,7 @@ export function cabins(wake,show,reduced){
  bar.oninput=()=>{const n=Number(bar.value);manual();clearFocus(true);seek(n)}
  $('ride').onclick=()=>{
   if(idx===hub){if(trip)trip=null;else flyTo(1);wake();return}
-  if(auto){cruise(false);return}
+  if(auto){cruise(false,true);return}
   manual();clearFocus(true)
   if(progress()>.99||cos(yaw)<0)choose(idx,true)
   cruise(true)

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowCounterClockwise, Pause, Play } from '@phosphor-icons/react'
 import { Action, Tool, Tools, WorldTitle } from '~/components/experiences/world-kit'
 import { useShareableState } from '~/components/experiences/useShareableState'
@@ -7,11 +7,9 @@ import { useWorldReducedMotion } from '~/lib/world-motion'
 import type { CandleStep, Stop } from '../journey'
 import { CandleStage } from './CandleStage'
 import { CANDLE_REGIONS, FRAME, type CandleRegion } from './model'
-import { useCandleSound } from './useCandleSound'
 
 /** An aside: one candle, its three layers, and the same flame without weight. */
-export default function CandleScene({ step, select, startPaused, audioGesture }: {
-  audioGesture: RefObject<boolean>
+export default function CandleScene({ step, select, startPaused }: {
   step: CandleStep; select(step: Stop): void; startPaused: boolean
 }) {
   const tx = useExperienceI18n()
@@ -22,7 +20,6 @@ export default function CandleScene({ step, select, startPaused, audioGesture }:
   useEffect(() => { if (calm) setPaused(true) },[calm])
   const [ready,setReady] = useState(false)
   const [failed,setFailed] = useState(false)
-  useCandleSound(step,paused || !ready,audioGesture)
   const data = CANDLE_REGIONS.find(r => r.id === region)!
   const title = micro ? '没有上下，烛火变成蓝色圆顶' : data.title
   useShareableState({ state: { at: step, hold: paused }, summary: tx(title) })

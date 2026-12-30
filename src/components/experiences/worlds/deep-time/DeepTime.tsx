@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowClockwise, ArrowLeft, ClockCounterClockwise, HouseLine, Pause, Play, Question, Sun } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { Action, Card, Hint, Slider, StepBar, Tabs, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { useAudioTransport, Action, Card, Hint, Slider, StepBar, Tabs, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readNumber, readOption } from '~/lib/share-state'
@@ -43,6 +43,7 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
     live.current = { span: age < 0 ? 'drift' : span, age: age < 0 ? 0 : clamp(age, 0, oldest(span)), playing: false, opening: age < 0 && !arrived, lat: at.lat, lon: at.lon, turn: ahead(), calm: worldPrefersReducedMotion() }
   }
   const [ui, show] = useState<Live>(() => ({ ...live.current })), [city, setCity] = useState<CityId>(start.current), [picking, setPicking] = useState(false), [chosen, setChosen] = useState(false), [news, tell] = useState<News | null>(null), [sheet, setSheet] = useState(-1), [broken, setBroken] = useState(false), [settled, setSettled] = useState(false), [gone, setGone] = useState(false)
+  const syncAudio = useAudioTransport(ui.playing, ui.span)
   const change = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); show({ ...live.current }) }, [])
   useEffect(() => { live.current.calm = calm }, [calm])
   useShareableState({ state: { home: city, ...(city === 'none' ? { lat: Math.round(ui.lat * 10) / 10, lon: Math.round(ui.lon * 10) / 10 } : {}), ...(ui.opening ? {} : { ...(ui.span === 'day' ? { span: 'day' } : {}), age: Number(ui.age.toPrecision(4)) }) } })
@@ -169,7 +170,7 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
       <div className="wk-transport dt-ruler is-day" data-experience-overlay="true">
         {ui.age > 545 && <p>{tx('大陆的样子是示意，那么久以前没人说得准')}</p>}
         <div className="dt-day">
-          <button type="button" className="wk-round" aria-label={tx(ui.playing ? '停下' : '播放')} title={tx(ui.playing ? '停下' : '播放')} onClick={() => change(ui.playing ? { playing: false } : { playing: true, ...(ui.age <= 0.5 ? { age: AGE - 1 } : {}) })}>{ui.playing ? <Pause aria-hidden="true" weight="fill" /> : <Play aria-hidden="true" weight="fill" />}</button>
+          <button type="button" className="wk-round" aria-label={tx(ui.playing ? '停下' : '播放')} title={tx(ui.playing ? '停下' : '播放')} onClick={() => { syncAudio(); change(ui.playing ? { playing: false } : { playing: true, ...(ui.age <= 0.5 ? { age: AGE - 1 } : {}) }) }}>{ui.playing ? <Pause aria-hidden="true" weight="fill" /> : <Play aria-hidden="true" weight="fill" />}</button>
           <div className="dt-clock"><time>{clockText(ui.age)}</time><span>{ago(ui.age)}</span></div>
           <div className="dt-track">
             <Slider label={tx('这一天的几点')} value={Math.round(at * FINE)} min={0} max={FINE} step={1} readout={`${clockText(ui.age)}，${ago(ui.age)}`} onChange={v => change({ age: Math.max(0, (1 - v / FINE) * AGE), playing: false })} />

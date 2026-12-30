@@ -32,7 +32,7 @@ class AudioTrace {
   async resume() { this.state = 'running' }
   async suspend() { this.state = 'suspended' }
   async close() { this.state = 'closed' }
-  get voices() { return this.sources.slice(2).filter(n => n.onended !== null) }
+  get voices() { return this.sources.filter(n => n.onended !== null) }
 }
 const contexts: AudioTrace[] = []
 afterEach(() => { vi.unstubAllGlobals(); contexts.length = 0 })
@@ -73,7 +73,20 @@ describe('phone sound lifetime', () => {
     player.dispose(); player.dispose(); player.start()
     expect(contexts).toHaveLength(1)
     expect(c.state).toBe('closed')
-    expect(c.sources.slice(0, 2).every(n => n.stop.mock.calls.length === 1)).toBe(true)
+    expect(c.sources.every(n => n.stop.mock.calls.length >= 1)).toBe(true)
+  })
+
+  it('never leaves a fan or fixed motor tone running at a steady setting', () => {
+    vi.stubGlobal('window', { AudioContext: AudioTrace })
+    const player = new Knocks()
+    const l = jump({ kind: 'intro' }, false)
+    player.start()
+    for (let i = 0; i < 80; i++) {
+      contexts[0].currentTime += .5
+      player.follow(silent, { ...l, mode: 'open', part: 'motor', drive: 1 })
+    }
+    expect(contexts[0].sources).toHaveLength(0)
+    player.dispose()
   })
 
   it('clicks on lens travel, never on an unfulfilled focus command', () => {

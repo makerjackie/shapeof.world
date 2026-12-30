@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { caliperTravel } from './brake-model'
-import { createMotorAir, DECAY, HOLD, MOTOR_LEVEL, MotorBuffer, motorWindow, RELEASE } from './motor-audio-buffer'
+import { createMotorAir, DECAY, HOLD, motorLevel, MotorBuffer, motorWindow, RELEASE } from './motor-audio-buffer'
 import { MOTOR_RATE, MotorVoice, meshPulsePhase, type MotorFrame } from './motor-audio-voice'
 import type { SceneProps } from './Scene'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
@@ -238,16 +238,17 @@ class MotorAudio {
 		const count = Math.floor(samples)
 		this.remainder = samples - count
 		if (!count) return
+		const f = motorFrame(p, distance)
 		if (!this.voice || !this.history) {
 			this.voice = new MotorVoice()
 			this.history = new MotorBuffer()
-			this.level!.gain.setTargetAtTime(MOTOR_LEVEL, now, 0.003)
+			this.level!.gain.setTargetAtTime(motorLevel(f), now, 0.003)
 		} else if (start >= this.cursor + RELEASE) {
 			this.voice = this.voice.afterGap()
 			this.history = new MotorBuffer()
 		}
 
-		const f = motorFrame(p, distance)
+		this.level!.gain.setTargetAtTime(motorLevel(f), start, .035)
 		const { loop, repeat, bridge } = this.history.prepare(f, count)
 		const buffer = c.createBuffer(2, prefix + count + bridge + loop, MOTOR_RATE)
 		const l = buffer.getChannelData(0),

@@ -1,3 +1,4 @@
+import { levelAmbience, noiseBuffer } from '~/lib/ambient-audio'
 import { megi, smooth, windAt } from './model'
 
 /** Wind, rain, sea and thunder. Every layer follows where the visitor is and how hard it blows. */
@@ -69,17 +70,19 @@ export class StormSound {
     this.on = on
     if (!on) {
       this.cancelShots()
-      this.stopWind(0.09)
-      // The master dies away first. Reserve the same short gap on resume
-      // so a quick mute / unmute cannot leave two old loops under a new one.
-      const end = (this.context?.currentTime ?? 0) + 0.09
+      this.stopWind(0)
+      const end = this.context?.currentTime ?? 0
       for (const layer of this.layers.values()) {
         for (const source of layer.playing) source.stop(end)
         layer.playing = []
         layer.next = end
       }
     }
-    if (this.context && this.master) this.master.gain.setTargetAtTime(on ? 0.76 : 0, this.context.currentTime, on ? 0.18 : 0.03)
+    if (!this.context || !this.master) return
+    const t = this.context.currentTime
+    this.master.gain.cancelScheduledValues(t)
+    if (on) this.master.gain.setTargetAtTime(.76, t, .18)
+    else this.master.gain.setValueAtTime(0, t)
   }
 
   /** On a slow link the first sweep must be audible. Filter a short loop
@@ -89,9 +92,7 @@ export class StormSound {
     if (!context || !this.master) return
     const now = context.currentTime
     if (!this.wind) {
-      const noise = context.createBuffer(1, 2 * context.sampleRate, context.sampleRate)
-      const data = noise.getChannelData(0)
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+      const noise = noiseBuffer(context, 9127, 1)
       const source = context.createBufferSource(), filter = context.createBiquadFilter(), gain = context.createGain()
       source.buffer = noise; source.loop = true
       gain.gain.value = 0
@@ -101,8 +102,8 @@ export class StormSound {
       source.start(Math.max(now, this.quietUntil))
       this.wind = { source, filter, gain }
     }
-    this.wind.gain.gain.setTargetAtTime(0.04 + 0.33 * flow, now, 0.07)
-    this.wind.filter.frequency.setTargetAtTime(180 + 910 * flow ** 2, now, 0.09)
+    this.wind.gain.gain.setTargetAtTime(.009 + .002 * flow, now, 0.07)
+    this.wind.filter.frequency.setTargetAtTime(345 + 710 * flow ** 2, now, 0.09)
   }
 
   private stopWind(seconds: number) {
@@ -123,10 +124,17 @@ export class StormSound {
   cancelShots() {
     const now = this.context?.currentTime ?? 0
     for (const [source, gain] of this.strikes) {
-      gain.gain.setTargetAtTime(0, now, 0.015)
-      source.stop(now + 0.06)
+      gain.gain.setValueAtTime(0, now)
+      source.stop(now)
     }
     this.strikes.clear()
+  }
+
+  private cache(name: string, buffer: AudioBuffer) {
+    if (layerNames.some(layer => layer === name)) {
+      levelAmbience(buffer, name === 'high' || name === 'eye' ? .0025 : .0018, name === 'eye' ? 205 : 85)
+    }
+    this.buffers.set(name, buffer)
   }
 
   private load(name: string) {
@@ -136,7 +144,7 @@ export class StormSound {
     void fetch(`${base}${name}.mp3`, { signal: this.abort.signal })
       .then(answer => { if (!answer.ok) throw new Error(String(answer.status)); return answer.arrayBuffer() })
       .then(data => context.decodeAudioData(data))
-      .then(buffer => { if (!this.closed) this.buffers.set(name, buffer) })
+      .then(buffer => { if (!this.closed) this.cache(name, buffer) })
       // A missing sound is no reason to stop the flight.
       .catch(() => { this.wanted.delete(name); this.retries.set(name, Date.now() + 8000) })
   }
@@ -185,7 +193,7 @@ export class StormSound {
     const source = context.createBufferSource(), gain = context.createGain(), pan = context.createStereoPanner(), filter = context.createBiquadFilter()
     source.buffer = buffer
     source.playbackRate.value = 0.9 + Math.random() * 0.2
-    gain.gain.value = volume; pan.pan.value = Math.max(-1, Math.min(1, side)); filter.type = 'lowpass'; filter.frequency.value = 16000 * (350 / 16000) ** dull
+    gain.gain.value = volume * (name === 'gust' ? .18 : .43); pan.pan.value = Math.max(-1, Math.min(1, side)); filter.type = 'lowpass'; filter.frequency.value = 16000 * (350 / 16000) ** dull
     source.connect(filter).connect(gain).connect(pan).connect(this.master)
     this.strikes.set(source, gain)
     source.start(context.currentTime + wait)

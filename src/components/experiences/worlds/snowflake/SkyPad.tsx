@@ -1,3 +1,4 @@
+import { useAudioTransport } from '~/components/experiences/world-kit'
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { ArrowsClockwise, Pause, Play, Wind } from '@phosphor-icons/react'
 import { useExperienceI18n } from '~/i18n/experience'
@@ -19,6 +20,7 @@ export function SkyPad({ value, trail, age, playing, blowing, asking, done, onCh
   value: Weather; trail: Sky; age: number; playing: boolean; blowing: boolean; /** Nobody has touched it yet: say what to do. */ asking: boolean; /** It has landed: the button starts another. */ done: boolean; onChange: (w: Weather) => void; onPlay: () => void; onWind: () => void
 }) {
   const tx = useExperienceI18n(), box = useRef<HTMLDivElement>(null), [used, setUsed] = useState(false)
+  const syncAudio = useAudioTransport(!done && playing)
   const read = (e: PointerEvent) => { const b = box.current!.getBoundingClientRect(); setUsed(true); onChange({ temp: -Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)) * COLD, wet: 1 - Math.min(1, Math.max(0, (e.clientY - b.top) / b.height)) }) }
   const key = (e: KeyboardEvent) => {
     const step = { ArrowLeft: [0.5, 0], ArrowRight: [-0.5, 0], ArrowUp: [0, 0.05], ArrowDown: [0, -0.05] }[e.key]; if (!step) return
@@ -39,7 +41,7 @@ export function SkyPad({ value, trail, age, playing, blowing, asking, done, onCh
       </div>
       <div className="sf-scale" aria-hidden="true">{[0, 5, 10, 15, 20, 25].map(t => <span key={t} style={{ left: `${(t / COLD) * 100}%` }}>{t === 0 ? '0°' : `−${t}°`}</span>)}</div>
       <div className="sf-bar">
-        <button type="button" className="wk-round" aria-label={tx(done ? '再养一片' : playing ? '停一停' : '接着飘')} title={tx(done ? '再养一片' : playing ? '停一停' : '接着飘')} onClick={onPlay}>{done ? <ArrowsClockwise aria-hidden="true" weight="bold" /> : playing ? <Pause aria-hidden="true" weight="fill" /> : <Play aria-hidden="true" weight="fill" />}</button>
+        <button type="button" className="wk-round" aria-label={tx(done ? '再养一片' : playing ? '停一停' : '接着飘')} title={tx(done ? '再养一片' : playing ? '停一停' : '接着飘')} onClick={() => { syncAudio(); onPlay() }}>{done ? <ArrowsClockwise aria-hidden="true" weight="bold" /> : playing ? <Pause aria-hidden="true" weight="fill" /> : <Play aria-hidden="true" weight="fill" />}</button>
         <div className="sf-life" role="progressbar" aria-label={tx('离落地还有')} aria-valuemin={0} aria-valuemax={LIFE} aria-valuenow={Math.round(age)}><b style={{ width: `${(age / LIFE) * 100}%` }} /></div>
         <output>{Math.floor(age)} / {LIFE} {tx('分钟')}</output>
         <button type="button" className="sf-wind" aria-pressed={blowing} onClick={onWind}><Wind aria-hidden="true" /><span>{tx('让风来选')}</span></button>

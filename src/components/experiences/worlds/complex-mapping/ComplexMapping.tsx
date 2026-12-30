@@ -1,3 +1,4 @@
+import { useAudioTransport } from '~/components/experiences/world-kit'
 import './styles/ComplexMapping.css'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -23,6 +24,7 @@ export function ComplexMapping({ controls }: { controls: ExperienceControls }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<ReturnType<typeof createComplexScene> | null>(null)
   const [settings, setSettings] = useState<SceneSettings>(INITIAL)
+  const syncAudio = useAudioTransport(settings.rotating)
   const [failure, setFailure] = useState(false)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
   const settingsRef = useRef(settings)
@@ -117,7 +119,7 @@ export function ComplexMapping({ controls }: { controls: ExperienceControls }) {
         <div className="experience-freebar-rail cm-fn-rail" role="group" aria-label={tx('选择函数')}>
           {FUNCTIONS.map(fn => <button type="button" key={fn.id} aria-label={names[fn.id]} className={settings.fn === fn.id ? 'is-active' : ''} aria-pressed={settings.fn === fn.id} onClick={() => change({ fn: fn.id })}>{fn.formula}</button>)}
         </div>
-        <button type="button" className="experience-freebar-play" aria-label={settings.rotating ? tx('暂停转动') : tx('自动转动')} aria-pressed={settings.rotating} disabled={settings.mapping} onClick={() => change({ rotating: !settings.rotating })}>{settings.rotating ? <Pause weight="fill" /> : <Play weight="fill" />}</button>
+        <button type="button" className="experience-freebar-play" aria-label={settings.rotating ? tx('暂停转动') : tx('自动转动')} aria-pressed={settings.rotating} disabled={settings.mapping} onClick={() => { syncAudio(); change({ rotating: !settings.rotating }) }}>{settings.rotating ? <Pause weight="fill" /> : <Play weight="fill" />}</button>
         <div className="experience-freebar-field cm-unfold"><label htmlFor="cm-unfold">{settings.mapping ? tx('映射') : tx('展开复平面')}</label><input id="cm-unfold" type="range" min="0" max="100" value={Math.round(settings.amount * 100)} onChange={e => change({ amount: Number(e.target.value) / 100 })} /></div>
       </Freebar>
       <GhostHint worldId="complex-mapping" gesture={{ type: 'drag', target: '.cm-canvas', dx: 90, dy: -30, label: tx('拖动曲面，转到另一侧') }} />

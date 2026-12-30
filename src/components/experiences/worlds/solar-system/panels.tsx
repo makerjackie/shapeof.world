@@ -1,6 +1,6 @@
 import { ArrowsOutLineHorizontal, FastForward, Lightning, MagnifyingGlassPlus, Pause, Planet, Play, X } from '@phosphor-icons/react'
 import { useEffect, useRef } from 'react'
-import { Action, Card, Transport, WorldTitle } from '~/components/experiences/world-kit'
+import { useAudioTransport, Action, Card, Transport, WorldTitle } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { BODIES, moonsOf, STOPS, STORIES, type BodyId, type PlanetId } from './bodies'
@@ -66,6 +66,7 @@ export function Visit({ page, live, toggle, playback, onOrbit, onPerigee }: { on
 /** The way to the Moon, first empty and then filled with every other planet. */
 function Gap({ live, playback: { playing, play, seek }, onPerigee }: { live: Live; playback: Playback; onPerigee: () => void }) {
   const tx = useExperienceI18n(), count = settled(live.orbit), full = count === ROW.length
+  const syncAudio = useAudioTransport(playing)
   const left = Math.round(spareRoom(EARTH_MOON_KM) / 10) * 10
   const text = full
     ? tx('按平均月距，还空出约 {n} 公里。月球到了近地点，就放不下了。').replace('{n}', String(left))
@@ -75,7 +76,7 @@ function Gap({ live, playback: { playing, play, seek }, onPerigee }: { live: Liv
     <WorldTitle kicker={tx('平均地月中心距') + ' · ' + number(EARTH_MOON_KM) + ' ' + tx('公里')}
       title={full ? tx('七颗，刚好放得下') : headline('orbit-earth', tx)} text={text}>
       {full ? <Action outline icon={ArrowsOutLineHorizontal} onClick={onPerigee}>{tx('换到近地点')}</Action>
-        : <Action outline icon={playing ? Pause : Play} onClick={play}>{playing ? tx('暂停') : live.orbit > EMPTY ? tx('继续') : place}</Action>}
+        : <Action outline icon={playing ? Pause : Play} onClick={() => { syncAudio(); play() }}>{playing ? tx('暂停') : live.orbit > EMPTY ? tx('继续') : place}</Action>}
     </WorldTitle>
     <Transport label={place} value={live.orbit} playing={playing} playLabel={tx('再排一次')} onPlay={full ? play : undefined} onChange={seek}
       note={tx('不算光环，土星量两极，其余量赤道')} readout={count + ' / ' + ROW.length} />
@@ -86,6 +87,7 @@ export function Real({ page, live, flight, playback, toggle }: {
   page: Extract<View, { mode: 'real' }>; live: Live; flight: Flight; playback: Playback; toggle: () => void
 }) {
   const tx = useExperienceI18n(), { playing, play, seek } = playback, english = useI18n().locale === 'en'
+  const syncAudio = useAudioTransport(playing, page.step)
   const playLabel = tx(playing ? '暂停' : '播放')
   if (page.step === 'signal') {
     const { estimate, progress, large, demo } = live.signal, delta = errorMs(estimate)
@@ -110,7 +112,7 @@ export function Real({ page, live, flight, playback, toggle }: {
   if (page.step === 'apart') return <>
     <WorldTitle kicker={date(live.today) + ' · UTC'} title={live.spread >= .99 ? tx('木星也只剩一个点') : headline('apart', tx)}
       text={tx(live.spread >= .99 ? '圆圈只标位置，数字是离地球的距离。行星还在合影的方向上。' : '地球留在原地，其他行星沿合影的方向退到真实距离。')}>
-      <Action outline icon={playing ? Pause : ArrowsOutLineHorizontal} onClick={play}>{tx(playing ? '暂停' : live.spread >= 1 ? '再看一次' : '拉开距离')}</Action>
+      <Action outline icon={playing ? Pause : ArrowsOutLineHorizontal} onClick={() => { syncAudio(); play() }}>{tx(playing ? '暂停' : live.spread >= 1 ? '再看一次' : '拉开距离')}</Action>
     </WorldTitle>
     <Transport label={tx('真实距离')} value={live.spread} start={tx('合影')} end={tx('真实')} onChange={seek} />
   </>

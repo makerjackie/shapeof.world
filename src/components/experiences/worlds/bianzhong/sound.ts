@@ -87,7 +87,7 @@ export function impulse(strike: Strike, rate: number, {pitches,round=0}: Voice={
   // sound for repeated strikes and fade smoothly to a true zero.
   for (let i = 0; i < samples.length; i++) {
     const t = i/rate
-    samples[i] *= .237 * (1 - (.63-.32*round)*(1-Math.exp(-t*2.52))) * Math.min(1, (samples.length-1-i)/(.22*rate))
+    samples[i] *= .132 * (1 - (.63-.32*round)*(1-Math.exp(-t*2.52))) * Math.min(1, (samples.length-1-i)/(.22*rate))
   }
   return samples
 }
@@ -241,7 +241,7 @@ export class BronzeVoice {
     const {volume,source} = this.rasp
     source.playbackRate.setTargetAtTime(.48+.63*strength,ctx.currentTime,.032)
     volume.gain.cancelScheduledValues(ctx.currentTime)
-    volume.gain.setTargetAtTime(.04+.21*strength,ctx.currentTime,.008)
+    volume.gain.setTargetAtTime(.10+.59*strength,ctx.currentTime,.008)
     volume.gain.setTargetAtTime(0,ctx.currentTime+.04,.036)
     source.stop(ctx.currentTime+.29)
   }

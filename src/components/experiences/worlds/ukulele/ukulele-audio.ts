@@ -5,6 +5,7 @@
 //  - the context is created only from a user gesture (`ensureContext` is called by a click handler);
 //  - hiding the page suspends sound temporarily and never overrides the visitor's own pause;
 //  - after `dispose()` no late callback may play, schedule or attach anything.
+import { bindWorldMuteGate } from '~/lib/world-playback'
 import type { Arrangement, NoteEvent } from './ukulele-arranger'
 import { OPEN_STRING_MIDI, pluckFraction } from './ukulele-geometry'
 import { bodyImpulse, renderPluck } from './ukulele-synth'
@@ -133,7 +134,7 @@ export class UkulelePlayer {
   private nextIdx = 0
   private t0 = 0
   private timer: ReturnType<typeof setInterval> | null = null
-  private volume = 0.9
+  private volume = .29
   private pausedAt = 0
   private systemSuspended = false
   private disposed = false
@@ -150,6 +151,7 @@ export class UkulelePlayer {
     const { input, master } = buildChain(ctx, this.volume)
     this.input = input
     this.master = master
+    bindWorldMuteGate(ctx, muted => this.setMuted(muted))
     return ctx
   }
 
@@ -174,7 +176,7 @@ export class UkulelePlayer {
 
   /** Pluck string `s` at fret `f` now, outside any song. */
   strike(s: number, f: number, vel: number) {
-    if (this.disposed) return
+    if (this.disposed || !this.volume) return
     let ctx: AudioContext
     try {
       ctx = this.ensureContext()
@@ -189,7 +191,7 @@ export class UkulelePlayer {
     void ctx.resume().then(() => {
       const note = this.waiting
       this.waiting = null
-      if (note && !this.disposed && performance.now() - note.asked < 1500) this.voice(note.s, note.f, note.vel, ctx.currentTime + 0.004)
+      if (note && !this.disposed && this.volume && ctx.state === 'running' && performance.now() - note.asked < 1500) this.voice(note.s, note.f, note.vel, ctx.currentTime + 0.004)
     }).catch(() => undefined)
   }
 
@@ -381,9 +383,14 @@ export class UkulelePlayer {
     if (asleep) this.unlock()
   }
 
-  setVolume(v: number) {
-    this.volume = v
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02)
+  setMuted(muted: boolean) {
+    this.volume = muted ? 0 : .29
+    if (muted) this.waiting = null
+    if (!this.master || !this.ctx) return
+    const t = this.ctx.currentTime
+    this.master.gain.cancelScheduledValues(t)
+    if (muted) this.master.gain.setValueAtTime(0, t)
+    else this.master.gain.setTargetAtTime(this.volume, t, .012)
   }
 
   /** The page was hidden: hold the sound without touching the visitor's play/pause choice. */

@@ -3,8 +3,8 @@
  *
  * This is not a site-wide loop. It plays only while a world without its own
  * music is open. Entering a world that owns sound, or leaving explore,
- * yields the channel. The toolbar mutes rather than pausing so unmuting
- * continues mid-track without a restart.
+ * yields the channel. The shell also suspends output while muted.
+ * Unmuting continues mid-track without a restart.
  */
 
 import { useCallback, useSyncExternalStore } from 'react'
@@ -14,7 +14,7 @@ import { createSafeStorage, type SafeStorage } from './storage'
 export const SITE_BGM_SRC = '/assets/audio/hidden-shapes.mp3'
 export const SITE_BGM_MUTE_KEY = 'oneworld.site-bgm.muted.v1'
 /** Quiet enough to sit under narration and world SFX without competing. */
-export const SITE_BGM_VOLUME = 0.28
+export const SITE_BGM_VOLUME = 0.006
 const SOUNDTRACK_START_TIMEOUT_MS = 8_000
 
 export type SiteBgmController = {

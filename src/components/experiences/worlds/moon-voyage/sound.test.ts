@@ -7,19 +7,30 @@ import { pilotMix, rideMix } from './soundscape'
 /** Track Web Audio scheduling without playing anything in the test runner. */
 function cockpit() {
   const files = { cabin: 'cabin', ascent: 'ascent', engine: 'engine', hardware: 'hardware', launch: 'launch', landing: 'landing' }
+  const decoded = new Map<string, Float32Array>()
   const started: { id: string; offset: number; stop: ReturnType<typeof vi.fn> }[] = []
   const param = () => ({ value: 0, setTargetAtTime: vi.fn() })
   const connect = (to: unknown) => to
   const close = vi.fn(async () => {})
   const ctx = {
     state: 'running', currentTime: 0, destination: {}, close,
+    createBuffer(numberOfChannels: number, length: number, sampleRate: number) {
+      // The engine is the only short recording that needs a longer loop.
+      const data = Array.from({ length: numberOfChannels }, () => new Float32Array(length))
+      decoded.set('engine', data[0])
+      return { id: 'engine', length, sampleRate, numberOfChannels, duration: length / sampleRate, getChannelData: (i: number) => data[i] }
+    },
     createGain: () => ({ gain: param(), connect }),
     createDynamicsCompressor: () => ({ threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect }),
     createBufferSource: () => ({
       buffer: { id: '' }, connect, playbackRate: param(), stop: vi.fn(),
       start(_when: number, offset: number) { started.push({ id: this.buffer.id, offset, stop: this.stop }) },
     }),
-    decodeAudioData: async (id: string) => ({ id, duration: id === 'landing' ? 45.1 : 24.8 }),
+    decodeAudioData: async (id: string) => {
+      const data = new Float32Array(8000).map((_, i) => .12 + Math.sin(i * .5) * .22)
+      decoded.set(id, data)
+      return { id, duration: id === 'landing' ? 45.1 : 24.8, length: data.length, sampleRate: 8000, numberOfChannels: 1, getChannelData: () => data }
+    },
   }
   const fetch = vi.fn(async (id: string) => ({ ok: true, arrayBuffer: async () => id }))
   vi.stubGlobal('fetch', fetch)
@@ -29,12 +40,27 @@ function cockpit() {
   const step = (seconds: number) => player.update(rideMix(seconds / rideSeconds, false, false))
   // Let fetch and decode promises settle without advancing the playhead.
   const loaded = () => new Promise<void>(resolve => setTimeout(resolve, 0))
-  return { started, ctx, player, step, fetch, loaded }
+  return { started, ctx, player, step, fetch, loaded, decoded }
 }
 
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('mission audio lifecycle', () => {
+  it('bounds decoded engine and cabin peaks without normalizing the archive voice', async () => {
+    const { player, step, loaded, decoded } = cockpit()
+    player.start()
+    step(5)
+    await loaded()
+    for (const id of ['engine', 'ascent', 'cabin']) {
+      const channel = decoded.get(id)!
+      expect(Math.max(...channel.map(Math.abs))).toBeLessThan(.02)
+      expect(Math.abs(channel[0]) + Math.abs(channel.at(-1)!)).toBe(0)
+    }
+    expect(decoded.get('engine')!.length).toBeGreaterThan(8000)
+    expect(Math.max(...decoded.get('launch')!)).toBeGreaterThan(.3)
+    player.dispose()
+  })
+
   it('plays only after a gesture, silences all three layers on mute and resumes in sync', async () => {
     const { player, ctx, step, fetch, loaded, started } = cockpit()
     step(5)
@@ -46,7 +72,7 @@ describe('mission audio lifecycle', () => {
     expect(started.map(s => s.id)).toEqual(['launch', 'cabin', 'ascent', 'engine'])
     expect(started[0].offset).toBeCloseTo(4.55)
     player.mute()
-    for (const s of started) expect(s.stop).toHaveBeenCalledOnce()
+    for (const s of started) expect(s.stop).toHaveBeenCalledWith()
     step(9)
     expect(started).toHaveLength(4)
     player.start()

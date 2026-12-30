@@ -1,3 +1,4 @@
+import { noiseBuffer } from '~/lib/ambient-audio'
 import { useEffect, useState } from 'react'
 import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
@@ -44,47 +45,33 @@ function streetAudio(c: AudioContext) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
-  const hiss = c.createBuffer(2, Math.ceil(c.sampleRate*3.7), c.sampleRate)
-  for (let ch = 0; ch < hiss.numberOfChannels; ch++) {
-    const v = hiss.getChannelData(ch)
-    for (let i = 0; i < v.length; i++) v[i] = sample()*2-1
-  }
+  const hiss = noiseBuffer(c, 1139)
 
   // Every voice starts silent. Reusing steady sources keeps scrubbing free
   // of hard cuts even if many scene changes happen within the same second.
-  function voice(hz: number, q: number, tonal = false) {
+  function voice(hz: number, q: number, scale: number) {
     const gain = c.createGain(), space = c.createStereoPanner()
     gain.gain.value = 0
     gain.connect(space).connect(output)
-    let frequency: AudioParam
-    if (tonal) {
-      const rotor = c.createOscillator()
-      rotor.frequency.value = hz
-      frequency = rotor.frequency
-      rotor.connect(gain)
-      rotor.start()
-    } else {
-      const gust = c.createBufferSource(), band = c.createBiquadFilter()
-      gust.buffer = hiss
-      gust.loop = true
-      gust.playbackRate.value = .65 + sample()*.55
-      band.type = 'bandpass'
-      band.frequency.value = hz
-      band.Q.value = q
-      frequency = band.frequency
-      gust.connect(band).connect(gain)
-      gust.start(0,sample()*3.2)
-    }
+    const gust = c.createBufferSource(), band = c.createBiquadFilter()
+    gust.buffer = hiss
+    gust.loop = true
+    gust.playbackRate.value = .65 + sample()*.55
+    band.type = 'bandpass'
+    band.frequency.value = hz
+    band.Q.value = q
+    gust.connect(band).connect(gain)
+    gust.start(0,sample()*3.2)
     return (volume: number, frequencyHz = hz, pan = 0, response = .11) => {
       const now = c.currentTime
-      target(gain.gain, volume, now, response)
-      target(frequency, frequencyHz, now, response)
+      target(gain.gain, volume * scale, now, response)
+      target(band.frequency, frequencyHz, now, response)
       target(space.pan, width(pan), now, response)
     }
   }
-  const air = voice(327, .71), spray = voice(2540,.69), tread = voice(764,.52)
-  const water = voice(646,.73), drive = voice(82,1,true), fan = voice(334,3.1)
-  const rail = voice(157,1.1), motor = voice(329,1,true), lift = voice(91,1.33)
+  const air = voice(327, .71, .038), spray = voice(2540, .69, .019), tread = voice(764, .52, .01)
+  const water = voice(646, .73, .028), fan = voice(334, 1.2, .05)
+  const rail = voice(210, .72, .05), lift = voice(91, 1.33, .10)
 
   /** Filtered impulses with short attacks avoid clicks on headphones.
    * A positive Q uses the shared noise bed. Q=0 excites one resonant mode. */
@@ -158,17 +145,17 @@ function streetAudio(c: AudioContext) {
         hit(395,161,.056,.127,.12,0,.017)
         break
       case 'reset':
-        hit(610,130,.17,.42,0,.88,0,.076)
+        hit(610,130,.25,.42,0,.88,0,.076)
         break
       case 'signal':
-        hit(2450,1162,.11,.068,-.3,3)
-        hit(3125,1758,.116,.074,.19,3,.071)
+        hit(2450,1162,.25,.068,-.3,3)
+        hit(3125,1758,.24,.074,.19,3,.071)
         break
     }
   }
 
   let prevDistance = Number.NaN, prevScene = ''
-  let nextDrop = 0, nextJoint = 0, prevTrain = NaN, lastFrame = -1, nextGlug = 0
+  let prevTrain = NaN, lastFrame = -1
   let spinning = false, prevGate = 0
   function update(frame: SoundFrame) {
     const now = c.currentTime
@@ -195,17 +182,12 @@ function streetAudio(c: AudioContext) {
     air((.048+.087*rain)*sky+.023,246+117*rain)
     spray((.033+.083*rain)*sky,2020+1018*rain)
     tread(pass * fraction(speed/.927) * (.063+.185*rain+.045*fraction(speed/7)) * (1-.67*slow), 694 - 195*width(car/5), car/6,.058)
-    if (now >= nextDrop && rain > .015) {
-      const pitch = 1530+sample()*2830
-      hit(pitch,pitch*.66,(.018+.054*sample())*sky*Math.sqrt(rain),.089+sample()*.046, sample()*1.69-.845,1.74,0,.0025)
-      nextDrop = now + (.043+.22*sample())/(.63+1.25*rain)
-    }
     const depth=frame.depth??.011
     if (pass > .032 && delta > 0 && delta < 3.5 && depth > .0001) {
       for (const axle of [HERO.axle,-HERO.axle]) {
         const p = car + axle + .65
         if (p >= 0 && p < delta) {
-          const wet = (.67+.33*rain)*pass*(1-.52*slow)*fraction(depth/.009)
+          const wet = .38*(.67+.33*rain)*pass*(1-.52*slow)*fraction(depth/.009)
           const pan = axle > 0 ? -.18 : .21
           hit(433,114,.73*wet,.76,pan,.66,0,.025)
           hit(1735,439,.47*wet,.91,pan+.25,.57,.029,.057)
@@ -233,33 +215,19 @@ function streetAudio(c: AudioContext) {
     // distinct levels, including the upper half of the discharge range.
     const liveFlow=Math.sqrt(fraction(frame.waterFlow??1))
     const hydro = drain ? .171 : tap ? .012+.11*tap : storm ? (scene==='tide'?.17:.092)*liveFlow : scene === 'slice' ? .066 : .009
-    water(Math.max(0,hydro + .054*pumping + .013*(storm?liveFlow:1)*Math.sin(now*1.855)), tap ? 1523 : drain ? 516 : 261, -.16)
-    if (now > nextGlug && (drain || tap > .2 || (storm && liveFlow>.11))) {
-      const bubble = 210 + sample()*(tap ? 1100 : 451)
-      hit(bubble,bubble*1.86,.018+.018*sample(),.091+.126*sample(),sample()-.5,0)
-      nextGlug = now + .19+.617*sample()
-    }
+    water(hydro + .054*pumping, tap ? 1523 : drain ? 516 : 261, -.16)
     const pump = (drain || scene==='tide' ? 1 : scene==='storm'?.48:scene==='slice'?.64:.1)*pumping
     if (pump > .4 && !spinning && lastFrame >= 0) {
       hit(49,133,.064,.8,.18,0,0,.137)
       clack(.14,.43)
     }
     spinning = pump > .4
-    // A transformer hums on the street's own supply, and stops with it.
-    const hum = scene === 'lamp' ? .29*(1-action) : .078
-    drive(.042*hum + .043*pump, 80 + 4*pump + .35*Math.sin(now*3.83),.09,.158)
-    fan(.205*hum + .114*pump, 206 + 11*Math.sin(now*3.3),.24,.19)
+    fan(.114*pump, 206, .24, .19)
     const trainX = Number.isFinite(train) ? train! : 0
+    // Pan across the platform instead of swelling and receding with
+    // every pass. No train rumble in the street or rhythmic motor sweep.
     const trainSpeed = Math.min(1,Math.abs(trainX-prevTrain)/dt/8) || 0
-    const nearest = (metro ? 1 : .17) / (1 + .0018*trainX*trainX)
-    const roll = nearest*(.12+.88*trainSpeed)
-    rail(.43*roll,153-36*width(trainX/19),trainX/25)
-    motor(.036*roll,236+114*trainSpeed-33*width(trainX/11),trainX/25)
-    if (now >= nextJoint && roll > .08) {
-      hit(292,155,.38*roll,.154,trainX/21,1.1)
-      hit(220,105,.315*roll,.18,trainX/21,.82,.095)
-      nextJoint = now+.37+.32*(1-trainSpeed)
-    }
+    rail(metro ? .16 + .012*trainSpeed : 0, 210, trainX/25)
     prevDistance = distance
     prevScene = scene
     prevTrain = trainX

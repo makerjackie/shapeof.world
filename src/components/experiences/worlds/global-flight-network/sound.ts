@@ -3,79 +3,38 @@ import { useSiteBgm } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import type { Scene } from './journey'
 
-/** Interior airflow, a distant fan and a short pressure pulse on each
- * transition. These are synthesized cues, independent of the airline data. */
+/** A short pressure change on a route change. No fan or repeating flybys. */
 function wind(context: AudioContext) {
-  const master = context.createGain()
-  master.gain.value = .46
-  const compressor = context.createDynamicsCompressor()
-  compressor.threshold.value = -14
-  compressor.attack.value = .006
-  compressor.release.value = .25
-  master.connect(compressor).connect(context.destination)
-  const source = context.createBufferSource()
-  const buffer = context.createBuffer(2, Math.floor(context.sampleRate * 3.37), context.sampleRate)
+  const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * .42), context.sampleRate)
+  const samples = buffer.getChannelData(0)
   let seed = 711
-  for (const channel of [0,1]) {
-    const samples = buffer.getChannelData(channel)
-    for (let i = 0; i < samples.length; i++) {
-      seed = (Math.imul(seed,1664525)+1013904223) >>> 0
-      samples[i] = seed / 2147483648 - 1
-    }
+  for (let i = 0; i < samples.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    samples[i] = seed / 2147483648 - 1
   }
-  source.buffer = buffer
-  source.loop = true
-  const body = context.createBiquadFilter(), rumble = context.createGain()
-  body.type = 'lowpass'; body.frequency.value = 224; body.Q.value = 1
-  rumble.gain.value = .35
-  source.connect(body).connect(rumble).connect(master)
-  const air = context.createBiquadFilter(), gust = context.createGain(), pan = context.createStereoPanner()
-  air.type = 'bandpass'; air.frequency.value = 740; air.Q.value = 1.1
-  gust.gain.value = .022
-  source.connect(air).connect(gust).connect(pan).connect(master)
-  const fan = context.createOscillator(), volume = context.createGain()
-  fan.frequency.value = 97; volume.gain.value = .022
-  fan.connect(volume).connect(pan)
-  const veil = context.createBiquadFilter(), accent = context.createGain()
-  veil.type = 'bandpass'; veil.frequency.value = 1300; veil.Q.value = .85
-  accent.gain.value = 0
-  source.connect(veil).connect(accent).connect(master)
-  source.start(); fan.start()
-  let last = -1, key = ''
+  let key = ''
   return {
     context,
-    update(seconds: number, scene: Scene, turning: boolean) {
-      const t = context.currentTime
-      if (t === last) return
-      last = t
-      const n = Math.max(1,(scene.route?.stops.length ?? 2)-1)
-      const travel = (seconds/(n === 1 ? 4.2 : 2.27)) % (n+.32)
-      const along = travel < n ? travel % 1 : 1
-      const pass = Math.sin(Math.PI * along) ** 3
-      const power = scene.closed && !scene.route ? 0 : scene.overview ? .53 : 1
-      pan.pan.setTargetAtTime((2*along-1)*.61,t,.13)
-      fan.frequency.setTargetAtTime(87 + 21*(1-along) + (turning ? 12 : 0),t,.085)
-      volume.gain.setTargetAtTime(.016+.041*pass*power,t,.12)
-      body.frequency.setTargetAtTime(174+202*pass*power+(turning ? 230 : 0),t,.19)
-      air.frequency.setTargetAtTime(420+870*(1-along),t,.14)
-      gust.gain.setTargetAtTime(.022 + .104*power*pass + (turning ? .09 : 0),t,.15)
-      const next = [scene.page.id,scene.origin.code,scene.end.code,scene.page.tried,scene.closed?.code].join('/')
-      if (key === next) return
+    update(scene: Scene) {
+      const next = [scene.page.id, scene.origin.code, scene.end.code, scene.page.tried, scene.closed?.code].join('/')
+      const changed = key && key !== next
       key = next
+      if (!changed || context.state !== 'running') return
+      const t = context.currentTime
       const low = scene.closed || (scene.page.id === 'records' && scene.page.tried)
-      veil.frequency.cancelScheduledValues(t)
-      veil.frequency.setValueAtTime(low ? 430 : 1600,t)
-      veil.frequency.exponentialRampToValueAtTime(low ? 92 : 555,t+.29)
-      accent.gain.cancelScheduledValues(t)
-      accent.gain.setValueAtTime(0,t)
-      accent.gain.linearRampToValueAtTime(.26,t+.017)
-      accent.gain.exponentialRampToValueAtTime(.0001,t+.39)
+      const source = context.createBufferSource(), veil = context.createBiquadFilter(), accent = context.createGain()
+      source.buffer = buffer
+      veil.type = 'bandpass'
+      veil.Q.value = .85
+      veil.frequency.setValueAtTime(low ? 430 : 1600, t)
+      veil.frequency.exponentialRampToValueAtTime(low ? 92 : 555, t + .29)
+      accent.gain.setValueAtTime(0, t)
+      accent.gain.linearRampToValueAtTime(low ? .63 : .34, t + .017)
+      accent.gain.exponentialRampToValueAtTime(.0001, t + .39)
+      source.connect(veil).connect(accent).connect(context.destination)
+      source.start()
     },
-    dispose() {
-      fan.stop(); source.stop()
-      master.disconnect()
-      void context.close().catch(() => {})
-    },
+    dispose() { void context.close().catch(() => {}) },
   }
 }
 
@@ -109,7 +68,7 @@ export function useFlightSound(paused: boolean) {
     }
   }, [muted, paused])
   useEffect(() => () => { bus.current?.dispose(); bus.current = null }, [])
-  return useCallback((time: number, scene: Scene, rotating: boolean) => {
-    bus.current?.update(time,scene,rotating)
+  return useCallback((_time: number, scene: Scene) => {
+    bus.current?.update(scene)
   }, [])
 }

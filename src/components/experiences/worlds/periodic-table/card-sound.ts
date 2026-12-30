@@ -28,7 +28,7 @@ export class CardSound {
      this.voices.push(oscillator)
     }
     // The switch feedback is a short, abstract relay click.
-    if(cue==='on'||cue==='off')tone(cue==='on'?1160:575,now,.045,.035)
+    if(cue==='on'||cue==='off')tone(cue==='on'?1160:575,now,.045,.057)
     else if(cue==='lift'){tone(1318,now,.5,.018);tone(1976,now+.07,.6,.012)}
     else {tone(174,now+.34,.16,.05);tone(262,now+.35,.09,.02)}
    }).catch(()=>{})

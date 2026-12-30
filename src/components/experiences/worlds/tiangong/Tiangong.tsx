@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
+import { usePausedAudio } from '~/components/experiences/world-kit'
 import { ScopedWorld } from '~/components/experiences/scoped-world/ScopedWorld'
 import type { createScopedRuntime } from '~/components/experiences/scoped-world/runtime'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
@@ -16,6 +17,8 @@ type Place = { mode: number; part?: number; step?: number; room?: number; item?:
 export function Tiangong({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
   const incoming = useIncomingShareState()
+  const [audioPaused, setAudioPaused] = useState(false)
+  usePausedAudio(audioPaused)
   const [place, setPlace] = useState<Place>(() => ({
     mode: readNumber(incoming, 'mode', 0, { min: 0, max: 4 }),
     part: readNumber(incoming, 'part', -1, { min: -1, max: 6 }),
@@ -31,7 +34,7 @@ export function Tiangong({ controls }: { controls: ExperienceControls }) {
   const capture = useRef<(() => string | null) | null>(null)
   const start = useCallback((environment: ReturnType<typeof createScopedRuntime>['environment']) => {
     capture.current = null
-    mount(environment, { start: latest.current, report: setPlace, camera: (take: () => string | null) => { capture.current = take } })
+    mount(environment, { start: latest.current, report: setPlace, setAudioPaused, camera: (take: () => string | null) => { capture.current = take } })
   }, [])
   useShareableState({ state: place })
   useShareCapture(useCallback(() => capture.current?.() ?? null, []))

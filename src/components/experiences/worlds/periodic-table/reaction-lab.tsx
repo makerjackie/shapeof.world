@@ -1,7 +1,7 @@
 import {elementPlayText} from './element-play-text'
 import {useEffect,useId,useRef,useState,type CSSProperties} from 'react'
 import {ArrowClockwise,ArrowUpRight,Play,Pause,Check,Power} from '@phosphor-icons/react'
-import {Action} from '~/components/experiences/world-kit'
+import {useAudioTransport, Action} from '~/components/experiences/world-kit'
 import {useI18n} from '~/i18n'
 import {useExperienceI18n} from '~/i18n/experience'
 import {experimentsFor,experimentText,clampProgress,type ExhibitEffect} from './reaction-model'
@@ -30,6 +30,7 @@ export function ReactionLab({symbol,reduced,onInteract,onDiscovery,discoveries,a
  const playback=useReactionPlayback(choice,reduced,onDiscovery,active&&visible)
  const switchAt=useRef(-Infinity),cued=useRef(cue)
  const {progress,running,started}=playback,finished=progress===1
+ const syncAudio=useAudioTransport(active?running:undefined,choice)
  const beat=!started?'ready':progress<.2?'contact':progress<.85?'change':'result'
  const render=useRef(()=>{})
  render.current=()=>{const c=canvas.current;if(!c||!experiment)return;const ctx=c.getContext('2d');if(!ctx)return;const box=c.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);const w=Math.round(box.width*dpr),h=Math.round(box.height*dpr);if(c.width!==w||c.height!==h){c.width=w;c.height=h}ctx.setTransform(dpr,0,0,dpr,0,0);drawReactionScene(ctx,box.width,box.height,experiment,progress,symbol)}
@@ -71,7 +72,7 @@ export function ReactionLab({symbol,reduced,onInteract,onDiscovery,discoveries,a
    {neon?onSpectrum&&<div className="pm-try"><Action outline onClick={onSpectrum}>{en?'See the lines in its light':'看看它光里的亮线'}</Action></div>:<>
     {!started&&<div className="pm-guess"><span id={`${id}-guess`}>{words.predictionTitle}</span><div className="pm-chips" role="group" aria-labelledby={`${id}-guess`}>{alternatives[experiment.effect].map(effect=><button key={effect} type="button" aria-pressed={guess===effect} onClick={()=>{onInteract();setGuess(effect)}}>{predictions[effect]}</button>)}</div></div>}
     <div className="pm-lab-playback">
-     <button type="button" onClick={()=>{if(running){onInteract();playback.pause()}else start()}}>{running?<Pause aria-hidden="true"/>:finished?<ArrowClockwise aria-hidden="true"/>:<Play aria-hidden="true" weight="fill"/>}{running?words.pause:tx(finished?'再看一次':started?words.continue:'开始实验')}</button>
+     <button type="button" onClick={()=>{syncAudio();if(running){onInteract();playback.pause()}else start()}}>{running?<Pause aria-hidden="true"/>:finished?<ArrowClockwise aria-hidden="true"/>:<Play aria-hidden="true" weight="fill"/>}{running?words.pause:tx(finished?'再看一次':started?words.continue:'开始实验')}</button>
      {started&&<input type="range" min="0" max="1000" step="1" value={Math.round(progress*1000)} aria-label={words.progress} aria-valuetext={`${Math.round(progress*100)}%`} style={{'--filled':`${progress*100}%`} as CSSProperties} className="wk-slider" onChange={event=>{onInteract();onTried?.();playback.seek(clampProgress(Number(event.target.value)/1000))}}/>}
     </div>
    </>}

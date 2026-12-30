@@ -123,7 +123,7 @@ function strike(c: AudioContext, kind: 'pin' | 'stop' | 'latch') {
   }
   let peak = 0
   for (let i = 0; i < out.length; i++) peak = Math.max(peak, Math.abs(out[i]))
-  for (let i = 0; i < out.length; i++) out[i] *= (heavy ? 1.23 : 1.12) / peak
+  for (let i = 0; i < out.length; i++) out[i] *= (heavy ? .74 : .94) / peak
   return buffer
 }
 
@@ -218,7 +218,7 @@ export class Sound {
     source.playbackRate.value = !heavy ? [1.02, 0.985, 1.047, 0.904, 0.934][i] : what === 'file' ? 1.012 - 0.021 * i : 1
     gain.gain.value =
       what === 'wood'
-        ? 0.67
+        ? 0.45
         : what === 'file'
           ? 0.256
           : what === 'latch'

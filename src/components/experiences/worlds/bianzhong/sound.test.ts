@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FACE, HZ, SIDE, STRIKES } from './model'
+import { PLAYABLE } from './register'
 import { impulse } from './sound'
 
 /** Amplitude at a single frequency after a Hann window. Keeps the tone
@@ -17,6 +18,15 @@ function level(samples: Float32Array, rate: number, hz: number, start = .04, sec
 }
 
 describe('synthesised strike, before room reflections', () => {
+  it('leaves enough attack headroom for all ten playable strikes', () => {
+    for (const pitches of PLAYABLE) for (const mode of STRIKES) {
+      const wave = impulse(mode, 24000, { pitches })
+      const peak = wave.reduce((a, b) => Math.max(a, Math.abs(b)), 0)
+      expect(peak).toBeLessThan(.42)
+      expect(peak).toBeGreaterThan(.1)
+    }
+  })
+
   for (const rate of [44100,48000]) for (const mode of STRIKES) {
     it(mode+' leads at '+rate+' Hz with a quieter partner and faster decaying partials', () => {
       const samples = impulse(mode,rate)

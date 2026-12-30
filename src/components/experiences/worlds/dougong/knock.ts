@@ -60,7 +60,7 @@ export function knock(layer: number, rate: number) {
 		for (let i = d; i < count; i++) signal[i] += signal[i - d] * g
 	}
 	for (let i = 0; i < count; i++) peak = Math.max(peak, Math.abs(signal[i]))
-	const gain = (pin ? 0.255 : heavy ? 0.6 : 0.454) / peak
+	const gain = (pin ? 0.255 : heavy ? 0.49 : 0.454) / peak
 	for (let i = 0; i < count; i++) signal[i] *= gain * Math.min(1, (count - i) / 256)
 	return signal
 }
@@ -79,7 +79,7 @@ export function lastJoint(rate: number) {
 			(0.229 * Math.sin(98 * w) * Math.exp(-24 * t) +
 				0.166 * Math.sin(167 * w) * Math.exp(-36 * t) +
 				0.075 * Math.sin(247 * w) * Math.exp(-64 * t))
-		out[i] = Math.tanh(1.17 * (dry[i] ?? 0) + thunk) * Math.min(1, (count - i) / 384)
+		out[i] = 0.76 * Math.tanh(1.17 * (dry[i] ?? 0) + thunk) * Math.min(1, (count - i) / 384)
 	}
 	return out
 }

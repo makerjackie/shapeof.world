@@ -3,6 +3,9 @@ import { PerspectiveCamera, Vector3, type Vector3Tuple } from 'three'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { atlas } from './anatomy.js'
+import { cargoDemo } from './cargo-ui.js'
+import { cabins } from './roam.js'
 import { cameraFrom } from './engine.js'
 import { coreAft, nodeFace, stops, wings } from './dimensions.js'
 import { bind } from './host.js'
@@ -29,7 +32,24 @@ const click = (id: string) => document.getElementById(id)!.click()
 
 beforeEach(() => {
   document.body.innerHTML = html
-  bind({ document })
+  bind({ document, window })
+})
+
+describe('music on the station', () => {
+  it.each(['animate', 'assemble', 'flowPlay', 'ride'])('only holds music on a manual pause of %s', id => {
+    const pause = vi.fn()
+    const noop = () => {}
+    if (id === 'animate') buildTour(pause)
+    if (id === 'assemble') atlas({}, noop, noop, noop, noop, noop, false, pause)
+    if (id === 'flowPlay') cargoDemo(noop, noop, pause).display(true)
+    if (id === 'ride') cabins(noop, noop, false, pause)
+    click(id)
+    expect(pause).toHaveBeenLastCalledWith(false)
+    click(id)
+    expect(pause).toHaveBeenLastCalledWith(true)
+    click(id)
+    expect(pause).toHaveBeenLastCalledWith(false)
+  })
 })
 
 describe('the six assembly dates and the hands-on docking scene', () => {

@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { probeSound, StormSound } from './sound'
 
 function audioFixture() {
+  const decoded: Float32Array[] = []
   const start = vi.fn(), stop = vi.fn(), close = vi.fn(async () => undefined)
-  const control = () => ({ value: 1, setTargetAtTime: vi.fn(), setValueAtTime: vi.fn(), setValueCurveAtTime: vi.fn() })
+  const control = () => ({ value: 1, cancelScheduledValues: vi.fn(), setTargetAtTime: vi.fn(), setValueAtTime: vi.fn(), setValueCurveAtTime: vi.fn() })
   const node = () => ({ connect: (next: unknown) => next, disconnect: vi.fn() })
   const fetch = vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }))
   const document = { hidden: false }
@@ -18,17 +19,36 @@ function audioFixture() {
     createBiquadFilter() { return { ...node(), frequency: control() } }
     createDynamicsCompressor() { return { ...node(), threshold: control(), ratio: control(), attack: control(), release: control() } }
     createBufferSource() { return { ...node(), playbackRate: control(), start, stop } }
-    async decodeAudioData() { return { duration: 21 } }
+    async decodeAudioData() {
+      const channel = new Float32Array(21 * this.sampleRate)
+      for (let i = 0; i < channel.length; i++) channel[i] = .1 + (i % 2 ? .22 : -.22)
+      decoded.push(channel)
+      return { duration: 21, length: channel.length, sampleRate: this.sampleRate, numberOfChannels: 1, getChannelData: () => channel }
+    }
   }
   vi.stubGlobal('document', document)
   vi.stubGlobal('window', { AudioContext: FakeContext })
   vi.stubGlobal('fetch', fetch)
-  return { fetch, document, start, stop, close }
+  return { fetch, document, start, stop, close, decoded }
 }
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('storm sound', () => {
+  it('levels all six decoded loops once and leaves no nonzero seam', async () => {
+    const { decoded } = audioFixture()
+    const sound = new StormSound()
+    sound.start()
+    sound.prepare(false)
+    await vi.waitFor(() => expect(sound.report.loaded).toHaveLength(6))
+    expect(decoded).toHaveLength(6)
+    for (const data of decoded) {
+      expect(Math.abs(data[0]) + Math.abs(data.at(-1)!)).toBe(0)
+      expect(data.reduce((peak, x) => Math.max(peak, Math.abs(x)), 0)).toBeLessThan(.013)
+    }
+    sound.dispose()
+  })
+
   it('waits for a visible page, loads each clip once and cancels delayed thunder on mute', async () => {
     const { fetch, document, start, stop, close } = audioFixture()
     const sound = new StormSound()
@@ -44,6 +64,7 @@ describe('storm sound', () => {
     expect(sound.report.strikes).toBe(1)
     sound.setOn(false)
     expect(stop).toHaveBeenCalledTimes(1)
+    expect(stop).toHaveBeenCalledWith(2)
     expect(sound.report.strikes).toBe(0)
     sound.shot('gust', 0.5)
     expect(start).toHaveBeenCalledTimes(1)

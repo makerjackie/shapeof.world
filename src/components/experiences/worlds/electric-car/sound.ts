@@ -1,3 +1,4 @@
+import { noiseBuffer } from '~/lib/ambient-audio'
 import { useEffect, useState } from 'react'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
@@ -38,40 +39,20 @@ function graph(c: AudioContext) {
 
 	const master = gain(), cabin = filter('lowpass', 7500, .64)
 	cabin.connect(filter('highpass', 40, .64)).connect(master).connect(c.destination)
-	const buffer = c.createBuffer(2, 3 * c.sampleRate, c.sampleRate)
-	const seam = Math.floor(.03 * c.sampleRate)
-	for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
-		const x = buffer.getChannelData(ch)
-		for (let i = 0; i < x.length; i++) x[i] = 2 * Math.random() - 1
-		for (let i = 0; i < seam; i++) x[i] += (x[x.length - seam + i] - x[i]) * (1 - i / seam)
-	}
+	const buffer = noiseBuffer(c, 6019)
 	const field = c.createBufferSource()
 	field.buffer = buffer
 	field.loop = true
-	field.loopEnd = (buffer.length - seam) / c.sampleRate
 	field.start()
 
 	function band(q: number, lag = .09) {
 		const resonance = filter('bandpass', 220, q), level = gain()
 		field.connect(resonance).connect(level).connect(cabin)
 		return (hz: number, volume: number, t: number) => {
-			resonance.frequency.setTargetAtTime(hz, t, lag)
-			level.gain.setTargetAtTime(volume, t, lag)
+			resonance.frequency.setTargetAtTime(Math.max(20, Math.min(4800, hz)), t, lag)
+			level.gain.setTargetAtTime(.021 * volume, t, lag)
 		}
 	}
-	function tone(lag = .044) {
-		const voice = c.createOscillator(), level = gain()
-		voice.type = 'sine'
-		voice.connect(level).connect(cabin)
-		voice.start()
-		return (hz: number, volume: number, t: number) => {
-			// Fade high gear whine before clipping the pitch, especially on phones.
-			voice.frequency.setTargetAtTime(Math.max(20, Math.min(5100, hz)), t, lag)
-			const envelope = unit((hz - 15) / 32) * unit((5000 - hz) / 2900)
-			level.gain.setTargetAtTime(volume * envelope, t, lag)
-		}
-	}
-
 	// A short, damped contact transient. Each second impact has its own
 	// resonant path, as when a latch first hits metal and seats in rubber.
 	function tap(hz: number, strength: number, duration: number, delay: number, q: number) {
@@ -81,7 +62,7 @@ function graph(c: AudioContext) {
 		f.frequency.setValueAtTime(hz, t)
 		f.frequency.exponentialRampToValueAtTime(hz * .54, t + duration)
 		env.gain.setValueAtTime(.0001, t)
-		env.gain.linearRampToValueAtTime(strength, t + .003)
+		env.gain.linearRampToValueAtTime(strength * 1.85, t + .003)
 		env.gain.exponentialRampToValueAtTime(.0001, t + duration)
 		src.connect(f).connect(env).connect(cabin)
 		contacts.add(src)
@@ -104,8 +85,8 @@ function graph(c: AudioContext) {
 			contacts.clear()
 		},
 		road: band(.56), tyre: band(1.2), wind: band(.53, .17), fan: band(.62, .27), pad: band(1.3),
-		servo: band(2.8, .055), actuator: tone(.055), pump: tone(.18),
-		rotor: tone(), stator: tone(), second: tone(), mesh1: tone(), mesh2: tone(),
+		servo: band(2.8, .055),
+		rotor: band(1.2), stator: band(1.4), second: band(1.4), mesh1: band(1.6), mesh2: band(1.6),
 	}
 }
 
@@ -188,8 +169,8 @@ class CarSound {
 		this.lastHit = c.currentTime
 		switch (kind) {
 			case 'tick':
-				b.tap(1940, .28, .034, 0, 2.6)
-				b.tap(462, .29, .051, .014, 1.6)
+				b.tap(1940, .53, .034, 0, 2.6)
+				b.tap(462, .55, .051, .014, 1.6)
 				break
 			case 'latch':
 				b.tap(1490, .34, .075, 0, 2.1)
@@ -209,8 +190,8 @@ class CarSound {
 				b.tap(197, .7, .23, .027, 1.2)
 				break
 			case 'release':
-				b.tap(721, .4, .105, 0, 1.6)
-				b.tap(2410, .22, .07, .042, 2.1)
+				b.tap(721, .64, .105, 0, 1.6)
+				b.tap(2410, .34, .07, .042, 2.1)
 		}
 	}
 
@@ -245,15 +226,12 @@ class CarSound {
 		const charging = unit(s.chargeKW / CAR.dcMaxKW)
 		const layers=brakeLayers(s)
 		const outside = (1 - .55 * cabin) * (1 - .72 * close) * (1 - .57 * disc)
-		const time=downhill?s.elapsed:t
-		const gust = .92 + .06 * Math.sin(.88 * time) + .04 * Math.sin(2.9 * time)
-		const ripple = 1 + .04 * Math.sin(s.wheelAngle)
 		b.master.gain.setTargetAtTime(.57, t, .055)
 		b.cabin.frequency.setTargetAtTime(7400 - 6060 * cabin, t, .13)
-		b.road(122 + rolling * 95, .49 * rolling * outside * ripple, t)
+		b.road(122 + rolling * 95, .49 * rolling * outside, t)
 		b.tyre(710 + rolling * 368, .16 * rolling * outside, t)
-		b.wind((415 + airflow * 680) * gust, .19 * airflow ** 1.55 * outside * gust, t)
-		b.pad(1320 + rolling * 585, (downhill ? .35 : .18) * (1 + .56 * disc) * layers.pads * ripple, t)
+		b.wind(415 + airflow * 680, .19 * airflow ** 1.55 * outside, t)
+		b.pad(1320 + rolling * 585, (downhill ? .35 : .18) * (1 + .56 * disc) * layers.pads, t)
 
 		// Mechanical and electrical orders follow the true shaft rpm even
 		// when the cutaway slows the displayed rotation to avoid aliasing.
@@ -268,9 +246,7 @@ class CarSound {
 
 		const fan = unit(.68 * s.cooling + .53 * charging)
 		b.fan(276 + 362 * fan, .18 * fan, t)
-		b.pump(83 + 66 * fan, .019 * fan, t)
 		b.servo(475 + 910 * moving, .24 * Math.sqrt(moving), t)
-		b.actuator(146 + 263 * moving, .022 * Math.sqrt(moving), t)
 
 		// The final low-speed contact is a friction transient. It only
 		// fires on a forward crossing, never on a paused inspection frame.

@@ -6,6 +6,7 @@ import { Freebar } from '~/components/experiences/Freebar';
 import { GhostHint } from '~/components/experiences/GhostHint';
 import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode';
 import { useRegisterExperienceCapabilities } from '~/components/experiences/ExperienceCapabilities';
+import { useAudioTransport } from '~/components/experiences/world-kit';
 import { FilmBar, WorldTitle } from '~/components/experiences/world-ui';
 import { isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback';
 import { createNeuralScene, type NeuralState } from './neural-scene';
@@ -217,7 +218,9 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 		if (travel.current) travel.current.resume = !motion.current;
 		else updatePlayback(!motion.current);
 	};
+	const syncFilmAudio = useAudioTransport(storyMode ? playing : undefined);
 	const toggle = () => {
+		syncFilmAudio();
 		controls.registerInteraction();
 		travel.current = null;
 		if (film.current.seconds >= JOURNEY_SECONDS) {
@@ -234,6 +237,13 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 	};
 	const pose = journeyAt(seconds),
 		neural = seconds >= 16;
+	const showingReplay = storyMode ? pose.chapter === 4 : neural && !atlas;
+	const syncReplayAudio = useAudioTransport(showingReplay ? !state.interrupted && circuit.time < circuit.duration : undefined);
+	const toggleReplay = () => {
+		syncReplayAudio();
+		if (circuit.time >= circuit.duration) change({ stimulus: (state.stimulus ?? 0) + 1, interrupted: false });
+		else change({ interrupted: !state.interrupted });
+	};
 	const baseline = data ? traceConnections(data, state.selected) : [];
 	const reached = data ? new Set(traceConnections(data, state.selected, 3, state.blocked).map((e) => e.to)).size : 0;
 	const name = data?.meta.types[data.types[state.selected]] || tx('未命名细胞');
@@ -308,11 +318,7 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 						<CircuitPanel
 							state={circuit}
 							paused={state.interrupted ?? false}
-							onPause={() =>
-								circuit.time >= circuit.duration
-									? change({ stimulus: (state.stimulus ?? 0) + 1, interrupted: false })
-									: change({ interrupted: !state.interrupted })
-							}
+							onPause={toggleReplay}
 							onSeek={(value) => change({ replaySeek: value, seekVersion: (state.seekVersion ?? 0) + 1, interrupted: true })}
 						/>
 					)}
@@ -343,11 +349,7 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 								<CircuitPanel
 									state={circuit}
 									paused={state.interrupted ?? false}
-									onPause={() =>
-										circuit.time >= circuit.duration
-											? change({ stimulus: (state.stimulus ?? 0) + 1, interrupted: false })
-											: change({ interrupted: !state.interrupted })
-									}
+									onPause={toggleReplay}
 									onSeek={(value) => change({ replaySeek: value, seekVersion: (state.seekVersion ?? 0) + 1, interrupted: true })}
 								/>
 							)}

@@ -294,15 +294,15 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
     if (alive && sky.gustNext < 0 && stormy > 0.3 && blowing > 0.68) { sky.gustNext = 5 + Math.random() * 5; player?.shot('gust', 0.35 + 0.4 * felt.rough, 0, Math.random() * 1.6 - 0.8) }
     if (!jumped && !stopped && mode === 'fly' && sky.lastFlight < 0.787 && s >= 0.787 && s - sky.lastFlight < 0.02) player?.shot('burst', 0.9)
     sky.lastFlight = s
-    const howl = 0.72 + 0.42 * blowing
+    const howl = 0.92 + 0.08 * blowing
     if (mode === 'fly') {
       const dry = 1 - smooth(0.29, 0.35, s), closing = smooth(0.5, 0.75, s), eye = felt.inEye
       const toWall = (path.x * right.x + path.z * right.z) / around
       player?.update({
-        high: dry * (0.42 + 0.4 * smooth(0.08, 0.27, s)),
+        high: dry * 0.82 * smooth(0.08, 0.27, s),
         band: smooth(0.28, 0.36, s) * (1 - 0.7 * felt.wall) * (1 - eye) * (0.68 + 0.17 * closing) * howl,
         wall: (0.75 * closing * (0.35 + 0.65 * felt.wall)) * howl * (1 - eye) + 0.24 * eye * (1 - 0.35 * smooth(0.82, 1, s)),
-        rain: felt.rain * 0.75 * (0.8 + 0.3 * blowing),
+        rain: felt.rain * 0.75 * (0.92 + 0.08 * blowing),
         sea: felt.low * 0.8 * (1 - 0.8 * eye),
         eye: eye * 0.72,
       }, 0.72 * eye, toWall, Math.min(1, felt.wind / megi.wind))

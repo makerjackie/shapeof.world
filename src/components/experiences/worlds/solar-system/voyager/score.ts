@@ -5,7 +5,7 @@ export class VoyagerScore {
   private beat = -1
   constructor(private context: AudioContext, output: AudioNode) {
     this.master = context.createGain()
-    this.master.gain.value = .34
+    this.master.gain.value = .025
     this.master.connect(output)
   }
   stop() {

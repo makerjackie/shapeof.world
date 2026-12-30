@@ -8,10 +8,11 @@ const steps=[
  ['外门沿弧面滑开','外舱门宽 1.2 米。电机带动舱门，沿舱壁滑向一侧。'],
  ['把载荷送出舱','载荷转移机构能运送重达 400 公斤的货物。载荷在舱口等待机械臂抓取。']
 ]
-export function cargoDemo(wake,normal){
+export function cargoDemo(wake,normal,setAudioPaused){
  let u=0,playing=false,cut=true,active=false
  const input=$('payloadAt')
- function play(p){
+ function play(p,manual=false){
+  setAudioPaused(manual&&!p)
   playing=p
   icon($('flowPlay'),p?'pause':u>=1?'reset':'play',p?'暂停演示':u>=1?'重新演示':'演示货物出舱')
   wake()
@@ -31,7 +32,7 @@ export function cargoDemo(wake,normal){
  }
  function toggle(){
   if(u>=1)set(0)
-  play(!playing)
+  play(!playing,true)
  }
  function display(v=true,auto=false){
   active=v

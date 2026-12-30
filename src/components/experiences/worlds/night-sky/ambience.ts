@@ -19,7 +19,7 @@ export function useAmbience(canvas: RefObject<HTMLCanvasElement | null>, night: 
       return
     }
     if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
-    out.gain.setTargetAtTime(state.current.night ? 0.78 : 0.19, ctx.currentTime, 0.86)
+    out.gain.setTargetAtTime(state.current.night ? 0.34 : 0.24, ctx.currentTime, 0.86)
   }
   useEffect(() => {
     const start = () => {

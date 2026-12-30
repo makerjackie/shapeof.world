@@ -445,6 +445,17 @@ export const CAL = { ticks: 5.086, crackles: 39.57, roar: 0.1342, breath: 0.7272
 // ---------------------------------------------------------------------------------------------
 // Engine
 // ---------------------------------------------------------------------------------------------
+// Interactive mix. Keep the film renderer's event clock (including sparks),
+// but separate the quiet continuous fire from deliberate foreground actions.
+export const LIVE_FIRE = {
+  steady: true, crickets: 0, distDepth: .18, roarHpHz: 130,
+  mix: {
+    breath: -Infinity, lapping: -Infinity, crickets: -Infinity, whump: -Infinity,
+    roar: -39, hiss: -51, ticks: -64, crackles: -61, embers: -63,
+    logs: -19, hero: -9, pops: -11, whoosh: -14,
+  },
+};
+
 export class FireAudioEngine {
   constructor({ sampleRate = 48000, seed = 1, params = {}, solo = null } = {}) {
     const fs = (this.fs = sampleRate);
@@ -713,6 +724,14 @@ export class FireAudioEngine {
     this.hissAmp = Ie * ((1 - p.hissSurge) + p.hissSurge * Math.min(zh * zh * zh * zh, 16) / 3) * Math.exp(p.hissAct * ua - 0.5 * p.hissAct * p.hissAct + p.hissFlut * uf - 0.5 * p.hissFlut * p.hissFlut) * (1 + 0.8 * this.gust);
     this.lapAmp = Math.pow(Ie, 1.2) * (1 + 1.2 * this.gust);
 
+    if (p.steady) {
+      // Keep heat release and flicker out of the gain envelope. Only the
+      // amount of fuel left and a small change with wind affect the bed.
+      const fuel = clamp((this.I - .08) * 1.4, 0, 1);
+      this.roarAmp = fuel;
+      this.hissAmp = fuel * (1 + .2 * this.windS);
+    }
+
     // combustion "whump": p ~ dQ/dt (expansion louder than contraction)
     const dr = this.D / Math.max(0.25, Hs);
     let eW = Math.tanh(Math.max(0, dr) / 2) + 0.35 * Math.tanh(Math.max(0, -dr) / 2);
@@ -731,6 +750,12 @@ export class FireAudioEngine {
     this.pPop = p.popRate * Math.pow(Ie, 1.5) * (1 + this.gustLag) / this.fs;
     this.pEmb = p.emberRate * Math.min(1, 1.5 * Ie) / this.fs;
 
+    if (p.steady) {
+      // The last traces of heat under a cover should not produce a lone
+      // loud pop. Preserve the event stream which also drives the picture.
+      this.crackleGain = this.roarAmp;
+    }
+
     // distance: ~1/r with near-field clamp (gain 1 at refDist), HF shelf, apparent width
     const r = this.dist, rN = p.nearField, r0 = p.refDist;
     const dg2 = (r0 * r0 + rN * rN) / (r * r + rN * rN);
@@ -742,7 +767,7 @@ export class FireAudioEngine {
     this.bedW = bw < 0.3 ? 0.3 : bw > 1 ? 1 : bw;
 
     // whoosh band: wind gust + flame swell
-    const wd = this.gust + 1.6 * this.fl;
+    const wd = (p.steady ? g : this.gust) + 1.6 * this.fl;
     this.whooshAmp = Math.pow(Math.min(1.5, wd), 1.5);
     if (this.whooshAmp > 1e-4) {
       const wf = 250 + 750 * Math.min(1, wd), fs = this.fs;
@@ -784,7 +809,7 @@ export class FireAudioEngine {
     let nSub = 1; while (nSub < 8 && r.next() < p.crkSubP) nSub++;
     const body = p.crkBody * r.logRange(0.3, 1.5) * (0.5 + sz), fBody = r.logRange(160, 800);
     const pan = spMode === 1 ? clamp(sp + this._stereo(x, z) - this._stereo(cx, cz), -1, 1) : this._stereo(x, z);
-    this.crackles.get().start(this.rVoiceNoise, amp, tau, fc, Q, raw, pan, p.send.crackles, nSub, p.crkSubGapMs, this.mixG.crackles,
+    this.crackles.get().start(this.rVoiceNoise, amp * (this.crackleGain ?? 1), tau, fc, Q, raw, pan, p.send.crackles, nSub, p.crkSubGapMs, this.mixG.crackles,
       p.crkCorr * r.range(0.7, 1.3), body, fBody, p.crkTail, p.crkTailMs * r.logRange(0.6, 1.6), p.crkSubGapMin);
     this.hawkes += Math.min(0.85, p.hawkesBranching * (0.6 + 0.8 * sz)) / (p.hawkesTauMs * 1e-3);
   }
@@ -808,7 +833,7 @@ export class FireAudioEngine {
     let s = rec.s;
     if (random) { s = r.pareto(0.25, 1.2, 2.2); rec.strength = clamp((s - 0.3) / 0.95, 0, 1); this._randPos(this.p.fireRadius * 0.8); rec.x = this._px; rec.z = this._pz; rec.y = r.range(0.05, 0.3); }
     const pan = this._recStereo(rec);
-    const L = this.mixG.pops, send = this.p.send.pops;
+    const L = this.mixG.pops * (random && this.p.steady ? .001 * this.crackleGain : 1), send = this.p.send.pops;
     // 1) rupture click (sub-ms N-wave-ish burst)
     this.crackles.get().start(this.rVoiceNoise, 0.5 * Math.pow(s, 0.8), 0.5, 7000, 0.7, 0.85, pan, send, 1, 0, L, 0.5);
     // 2) cavity / fragment ring (Helmholtz-like 1.2-4.5 kHz; bigger pocket = lower, longer)
@@ -998,7 +1023,7 @@ export class FireAudioEngine {
       if (rP.i === RB) rP.refill();
       if (rP.buf[rP.i++] < this.pPop) { const qp = this._q(this.n, C_POP); if (qp) { qp.hasSize = false; qp.strength = 0; this._firePop(qp); Q.release(qp); } }
       if (rE.i === RB) rE.refill();
-      if (rE.buf[rE.i++] < this.pEmb) { this._randPos(this.p.fireRadius); this._tinkle(M.embers * this.rEmb.range(0.2, 1), this._stereo(this._px, this._pz), S.embers); }
+      if (rE.buf[rE.i++] < this.pEmb) { this._randPos(this.p.fireRadius); this._tinkle(M.embers * (this.crackleGain ?? 1) * this.rEmb.range(0.2, 1), this._stereo(this._px, this._pz), S.embers); }
 
       let bL = 0, bR = 0, sL = 0, sR = 0;
       // --- ticks (independent L/R micro-crackle streams)
@@ -1017,7 +1042,7 @@ export class FireAudioEngine {
           if (F.env > 1e-5) { if (rT.i === RB) rT.refill(); const x = F.env * (rT.buf[rT.i++] * 2 - 1); F.env *= F.d; if (F.route < 0.55) x0 += x; else x1 += x; }
           q = F.hp; q.x = x0; q.run(); const y0 = q.y;
           q = F.b2; q.x = x1; q.run();
-          const y = (y0 + q.y * 1.5) * M.ticks * this.duckG;
+          const y = (y0 + q.y * 1.5) * M.ticks * this.duckG * (this.crackleGain ?? 1);
           if (c === 0) { bL += y; sL += y * S.ticks; } else { bR += y; sR += y * S.ticks; }
         }
       }

@@ -1,13 +1,15 @@
+import { noiseBuffer } from '~/lib/ambient-audio'
 import { useEffect, useState } from 'react'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
-import { LAB } from './lab/path'
 import { beatNumber } from './monitor'
+import { LAB } from './lab/path'
 
 export type HospitalMix = {
   zone: 'hospital' | 'lab' | 'ct' | 'volume' | 'ward'
   progress?: number
   moving?: boolean
+  monitor?: boolean
   /** Sound source on screen, -1 at the left edge, +1 at the right. */
   pan?: number
 }
@@ -21,8 +23,8 @@ type Part = [kind: 'ring' | 'hiss', delay: number, duration: number, attack: num
 
 const effects = {
   pulse: [
-    ['ring', 0, .091, .009, .038, 793, 793],
-    ['ring', 0, .058, .008, .009, 1586, 1586],
+    ['ring', 0, .091, .009, .066, 793, 793],
+    ['ring', 0, .058, .008, .016, 1586, 1586],
   ],
   lift: [
     ['ring', 0, 0.74, 0.008, 0.078, 904, 902],
@@ -93,13 +95,13 @@ function makeEffect(context: AudioContext, cue: HospitalCue) {
         phase += TAU * frequency / rate
         sample = Math.sin(phase)
       }
-      samples[start + i] += sample * level * envelope
+      samples[start + i] += sample * level * envelope * (cue === 'slice' ? 2.2 : cue === 'click' ? 1.5 : 1)
     }
   }
   return buffer
 }
 
-/** A quiet stereo ventilation bed, a narrow motor resonance and its mechanical air noise.
+/** Mechanical air noise confined to the visible moving scanner and lab line.
  * All layers are live nodes, so a user dragging backwards never reverses a recording. */
 function buildMix(context: AudioContext) {
   const bus = context.createGain()
@@ -107,28 +109,13 @@ function buildMix(context: AudioContext) {
   bus.connect(context.destination)
   bus.gain.setTargetAtTime(0.84, context.currentTime, 0.035)
 
-  const noise = context.createBuffer(2, Math.floor(context.sampleRate * 2.7), context.sampleRate)
-  for (let c = 0; c < 2; c++) {
-    const channel = noise.getChannelData(c)
-    for (let i = 0; i < channel.length; i++) channel[i] = Math.random() * 2 - 1
-  }
+  const noise = noiseBuffer(context, 2579)
   const air = context.createBufferSource()
   air.buffer = noise
   air.loop = true
   const floor = context.createBiquadFilter()
   floor.type = 'highpass'
   floor.frequency.value = 94
-  const vent = context.createBiquadFilter()
-  vent.type = 'lowpass'
-  vent.frequency.value = 614
-  const room = context.createGain()
-  room.gain.value = 0.078
-  air.connect(floor).connect(vent).connect(room).connect(bus)
-
-  const rotor = context.createOscillator()
-  rotor.frequency.value = 102
-  const hum = context.createGain()
-  hum.gain.value = 0.003
   const bearing = context.createBiquadFilter()
   bearing.type = 'bandpass'
   bearing.frequency.value = 320
@@ -136,7 +123,8 @@ function buildMix(context: AudioContext) {
   const motor = context.createGain()
   motor.gain.value = 0
   const pan = context.createStereoPanner()
-  rotor.connect(hum).connect(pan).connect(bus)
+  air.connect(floor)
+  pan.connect(bus)
   floor.connect(bearing).connect(motor).connect(pan)
 
   // A single short, muffled reflection off the opposite wall.
@@ -149,8 +137,7 @@ function buildMix(context: AudioContext) {
   wall.frequency.value = 2400
   echo.connect(wall).connect(wet).connect(bus)
   air.start()
-  rotor.start()
-  return { context, bus, echo, vent, room, pan, motor, bearing, rotor, hum }
+  return { context, bus, echo, pan, motor, bearing }
 }
 
 const milestones: [number, HospitalCue, number][] = [
@@ -258,15 +245,14 @@ export class HospitalSound {
     source.start()
   }
 
-  /** t is the same clock in seconds used by the scanner. The carousel makes a turn in 4 s. */
-  update(t: number, { zone, progress = 0, moving = true, pan = 0 }: HospitalMix) {
+  update(t: number, { zone, progress = 0, moving = true, monitor = false, pan = 0 }: HospitalMix) {
     const mix = this.mix
     if (!mix || blocked() || mix.context.state !== 'running') return
     const p = clamp(progress, 0, 1)
     const delta = p - this.progress
     const continuous = zone === this.previous && t >= this.lastTime && t - this.lastTime < 0.45
     if (continuous) {
-      if (zone === 'ward' && moving && beatNumber(t) > beatNumber(this.lastTime)) {
+      if (zone === 'ward' && monitor && moving && beatNumber(t) > beatNumber(this.lastTime)) {
         this.cue('pulse', pan)
       } else if (zone === 'lab' && delta > 0 && delta < 0.13) {
         for (const [at, cue, side] of milestones) {
@@ -288,16 +274,9 @@ export class HospitalSound {
     const ct = zone === 'ct' && moving
     const line = zone === 'lab' && moving && p < LAB.parked
     const driving = line && (p < LAB.reader || (p > LAB.depart && p < LAB.dock) || p > LAB.transfer)
-    const cycle = ct ? Math.sin(t * Math.PI / 2) : 0
-    const roomLevel = zone === 'volume' ? 0.023 : zone === 'hospital' ? 0.088 : 0.068
-    const follow = (param: AudioParam, value: number, tau = 0.065) => param.setTargetAtTime(value, now, tau)
-    follow(mix.room.gain, roomLevel, 0.2)
-    follow(mix.vent.frequency, zone === 'hospital' ? 684 : 494, 0.25)
-    follow(mix.pan.pan, clamp(pan * 0.58 - cycle * 0.24, -1, 1))
-    follow(mix.hum.gain, ct ? 0.017 + 0.002 * cycle : line ? 0.009 : zone === 'volume' ? 0 : 0.003)
-    follow(mix.rotor.frequency, ct ? 127 - 2 * cycle : driving ? 187 : line ? 149 : 102)
-    follow(mix.bearing.frequency, ct ? 598 + cycle * 174 : driving ? 1160 : 445)
-    follow(mix.motor.gain, ct ? 0.152 + 0.039 * cycle : driving ? 0.098 : line ? 0.065 : 0)
+    mix.pan.pan.setTargetAtTime(clamp(pan * .58, -1, 1), now, .065)
+    mix.bearing.frequency.setTargetAtTime(ct ? 598 : driving ? 1160 : 445, now, .065)
+    mix.motor.gain.setTargetAtTime(ct ? .015 : driving ? .011 : line ? .009 : 0, now, .065)
   }
 }
 

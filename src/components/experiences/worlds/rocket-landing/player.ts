@@ -89,6 +89,7 @@ export function player(host: HTMLDivElement, pin: HTMLDivElement, initial: Entry
 		}
 	}
 	function sync() {
+		audio.syncPause(!!paused(), shot.chapter, playing)
 		publish(status())
 		lastPublish = performance.now()
 	}
@@ -509,7 +510,7 @@ export function player(host: HTMLDivElement, pin: HTMLDivElement, initial: Entry
 	function visibility() {
 		last = 0
 		startedAt = null
-		audio.pause(!!paused())
+		audio.syncPause(!!paused(), shot.chapter, playing)
 		if (paused()) {
 			cancelAnimationFrame(frame)
 			frame = 0

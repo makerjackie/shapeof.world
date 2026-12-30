@@ -7,9 +7,10 @@
  * handles phones, phones held sideways, keyboards and the picture-only view.
  * Pass text that is already translated: tx('中文').
  */
-import { useId, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { CaretLeft, CaretRight, Pause, Play, X, type Icon } from '@phosphor-icons/react'
 
+import { holdWorldAudio } from '~/lib/world-playback'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useRegisterExperienceCapabilities } from '../ExperienceCapabilities'
 import { Action, Slider, WorldTitle } from '../world-ui'
@@ -125,6 +126,27 @@ export function Card({ kicker, title, onClose, closeLabel, onPrevious, onNext, p
   )
 }
 
+/** Only use a pause flag for a real hold, never for an idle scene. */
+export function usePausedAudio(paused: boolean) {
+  useEffect(() => paused ? holdWorldAudio() : undefined, [paused])
+}
+
+/** Pause audio only on an explicit pause. An idle slider, a completed
+ * animation and scrubbing must still allow the visitor to trigger sounds. */
+export function useAudioTransport(playing: boolean | undefined, scope?: string) {
+  const held = useRef<(() => void) | undefined>(undefined)
+  function release() {
+    held.current?.()
+    held.current = undefined
+  }
+  useEffect(() => release, [scope])
+  useEffect(() => { if (playing !== false) release() }, [playing])
+  return () => {
+    if (playing) held.current ??= holdWorldAudio()
+    else release()
+  }
+}
+
 /** Play button and slider above the modes: time, scale, how far something is taken apart. */
 export function Transport({ label, value, min = 0, max = 1, step = 0.001, onChange, playing, onPlay, playLabel, start, end, readout, note }: {
   label: string
@@ -142,12 +164,13 @@ export function Transport({ label, value, min = 0, max = 1, step = 0.001, onChan
   /** One line above the bar, for limits of the model. */
   note?: string
 }) {
+  const syncAudio = useAudioTransport(onPlay ? playing : undefined, label)
   return (
     <div className="wk-transport" data-experience-overlay="true">
       {note && <p>{note}</p>}
       <div className="wk-glass">
         {onPlay && (
-          <button type="button" className="wk-round" aria-label={playLabel} title={playLabel} onClick={onPlay}>
+          <button type="button" className="wk-round" aria-label={playLabel} title={playLabel} onClick={() => { syncAudio(); onPlay() }}>
             {playing ? <Pause aria-hidden="true" weight="fill" /> : <Play aria-hidden="true" weight="fill" />}
           </button>
         )}

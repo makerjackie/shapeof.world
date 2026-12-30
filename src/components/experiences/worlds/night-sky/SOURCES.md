@@ -128,7 +128,7 @@
 - 地球底图由 Reto Stöckli 制作，[NASA Earth Observatory Blue Marble Next Generation 地形版](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/)的 [2004 年 7 月图](https://assets.science.nasa.gov/dynamicimage/assets/science/esd/eo/images/bmng/bmng-topography/july/world.topo.200407.3x5400x2700.jpg?w=1024&h=512&fit=clip)，取 1024 × 512 并压成 WebP。[NASA 媒体使用条款](https://www.nasa.gov/nasa-brand-center/images-and-media/)允许使用 NASA 原创资料，注明来源。使用固定月份的地表纹理，不表示当天云量。选点用正射投影的反解。
 - [Natural Earth 1:10m 居民点](https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_populated_places.zip)按人口、行政中心和观星地点筛成 1,061 座城，采用其坐标、地名、时区字段，[公有领域](https://www.naturalearthdata.com/about/terms-of-use/)。用 IANA 的 [zone.tab](https://data.iana.org/time-zones/tzdb/zone.tab) 与 [backward](https://data.iana.org/time-zones/tzdb/backward) 核对地区和别名，两文件均明示公有领域。构建时用 macOS Foundation 转简体和拼音，人工校正多音字与部分同名误配。地球选点保留所点经纬度，附近约 0.55° 内有收录城市时借用该城市时区，其他位置按经度每 15° 取最近整小时并在界面注明。另据帕多瓦市政府给出的坐标加入帕多瓦，共 1,062 座。未建行政时区边界模型。
 - 定位只在按下对应按钮时向系统请求，采用设备时区。地点搜索、天文计算、点星与合成声音均在本机。分享链接带所选经纬度、时区、UTC 毫秒、方位、仰角、焦距、取景偏移和开关。按 [W3C Device Orientation](https://www.w3.org/TR/orientation-event/) 的 Z、X′、Y″ 顺序求手机后摄法线方向。只在用户启动后请求，信号缺失或被拒绝时回到手拖。手机指南针、磁偏角与设备校准均会影响对准精度。
-- 夜风是带通滤波的双声道噪声，虫鸣为三组短促脉冲，由 [outdoors.ts](./outdoors.ts) 合成，在 [ambience.ts](./ambience.ts) 用 Web Audio 播放。初次交互后淡入，服从站内静音与页面可见性，没有外部录音或音乐素材。
+- 夜风是带通滤波的双声道噪声，由 [outdoors.ts](./outdoors.ts) 合成，在 [ambience.ts](./ambience.ts) 用 Web Audio 播放。初次交互后淡入，服从站内静音与页面可见性，没有外部录音或音乐素材。
 
 ## 自由看的五个去处
 

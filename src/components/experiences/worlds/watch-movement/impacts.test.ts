@@ -50,7 +50,7 @@ describe('watch sound', () => {
         strike(kind, high, samples, rate)
         const peak = Math.max(...samples.map(Math.abs))
         expect(peak).toBeGreaterThan(.04)
-        expect(peak).toBeLessThan(.86)
+        expect(peak).toBeLessThan(.42)
         expect(Math.abs(samples.at(-1)!)).toBeLessThan(.002)
       }
     }

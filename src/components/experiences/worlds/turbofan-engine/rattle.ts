@@ -1,3 +1,4 @@
+import { noiseBuffer } from '~/lib/ambient-audio'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { clamp, DESIGN, ROWS } from './model'
@@ -73,13 +74,7 @@ export function engineAudio(c: BaseAudioContext) {
 	mix.connect(limiter).connect(c.destination)
 	const sources: AudioScheduledSourceNode[] = []
 	const at = (p: AudioParam, target: number, lag = 0.043) => p.setTargetAtTime(target, c.currentTime, lag)
-	const noise = c.createBuffer(1, c.sampleRate * 3, c.sampleRate),
-		data = noise.getChannelData(0)
-	let state = 87345
-	for (let i = 0; i < data.length; i++) {
-		state = (1664525 * state + 1013904223) >>> 0
-		data[i] = state / 2147483648 - 1
-	}
+	const noise = noiseBuffer(c, 87345, 1)
 	function air(type: BiquadFilterType, q: number, level: number, offset: number) {
 		const src = c.createBufferSource(),
 			filter = c.createBiquadFilter(),
@@ -126,12 +121,12 @@ export function engineAudio(c: BaseAudioContext) {
 			if (drive === previous) return
 			previous = drive
 			const { shaft, passage, buzz: shock } = pitch(drive)
-			at(mix.gain, 0.59 * Math.sqrt(drive))
+			at(mix.gain, 0.18 * Math.sqrt(drive))
 			wind(83 + drive * 411)
 			exhaust(285 + drive ** 1.78 * 3100)
 			blades(passage, 0.039 - 0.024 * drive)
 			low(2 * shaft, 0.064)
-			whine((DESIGN.highRpm / 60) * (0.46 + 0.54 * drive) * 9, 0.009 + 0.013 * drive)
+			whine((DESIGN.highRpm / 60) * (0.46 + 0.54 * drive) * 9, 0.003 + 0.004 * drive)
 			buzz(shaft, 0.135 * shock)
 		},
 		stop: () => {

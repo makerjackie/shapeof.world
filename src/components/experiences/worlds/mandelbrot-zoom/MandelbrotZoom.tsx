@@ -1,3 +1,4 @@
+import { useAudioTransport } from '~/components/experiences/world-kit'
 import './styles/MandelbrotZoom.css'
 import { useEffect, useRef, useState } from 'react'
 import { Fine } from '~/lib/fine-screen'
@@ -24,6 +25,7 @@ export function MandelbrotZoom({ controls }: { controls: ExperienceControls }) {
   const controlsRef = useRef(controls)
   controlsRef.current = controls
   const [playing, setPlaying] = useState(false)
+  const syncAudio = useAudioTransport(playing)
   const [julia, setJulia] = useState(false)
   const [palette, setPalette] = useState(0)
   const [hud, setHud] = useState<Camera>(INITIAL_CAMERA)
@@ -78,6 +80,7 @@ export function MandelbrotZoom({ controls }: { controls: ExperienceControls }) {
   }
 
   const togglePlayback = () => {
+    syncAudio()
     controlsRef.current.registerInteraction()
     const s = state.current
     if (!s.playing && !s.julia) {

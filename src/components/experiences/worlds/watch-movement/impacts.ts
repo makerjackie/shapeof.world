@@ -36,10 +36,10 @@ export type Voice = Contact | 'ratchet' | 'gear' | 'seat' | 'set'
 const PROFILES: Record<Voice, [pitch: number, decay: number, level: number]> = {
   unlock: [3400, .0048, .19],
   impulse: [2460, .0054, .14],
-  lock: [3910, .0078, .49],
+  lock: [3910, .0078, .29],
   ratchet: [2350, .0031, .17],
   gear: [1630, .0048, .13],
-  seat: [1110, .0125, .36],
+  seat: [1110, .0125, .27],
   set: [2020, .0053, .2],
 }
 

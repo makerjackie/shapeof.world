@@ -1,3 +1,4 @@
+import { useAudioTransport } from '~/components/experiences/world-kit'
 import './styles/EquationWormhole.css'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -71,6 +72,7 @@ export function EquationWormhole({ controls }: { controls: ExperienceControls })
   const [subjectId, setSubjectId] = useState<FormulaSubject['id']>('classic')
   const [sceneId, setSceneId] = useState<SceneId>('wormhole')
   const [playing, setPlaying] = useState(true)
+  const syncAudio = useAudioTransport(playing)
   const [reducedMotion, setReducedMotion] = useState(false)
   const [speed, setSpeed] = useState(100)
   const [card, setCard] = useState<FormulaEntry | null>(null)
@@ -471,6 +473,7 @@ export function EquationWormhole({ controls }: { controls: ExperienceControls })
             data-playing={playing ? 'true' : 'false'}
             onClick={() => {
               controls.registerInteraction()
+              syncAudio()
               setPlaying((p) => !p)
             }}
             aria-label={tx(playing ? '暂停' : '播放')}

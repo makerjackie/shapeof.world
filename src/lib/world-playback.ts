@@ -34,6 +34,8 @@ let mediaPlayback = new WeakMap<HTMLMediaElement, { suspend: () => void; resume:
 
 let paused = false
 let muted = false
+const audioHolds = new Set<symbol>()
+const localGates = new WeakMap<AudioContext, { muted: boolean; set: (value: boolean) => void }>()
 let nextFrameId = 1
 let nativeRequestAnimationFrame: WorldPlaybackHost['requestAnimationFrame'] | null = null
 let nativeCancelAnimationFrame: WorldPlaybackHost['cancelAnimationFrame'] | null = null
@@ -99,7 +101,7 @@ function dispatchWindowEvent(type: string) {
 }
 
 function audioBlocked(): boolean {
-  return paused || muted
+  return paused || muted || audioHolds.size > 0
 }
 
 function synchronizeAudio() {
@@ -130,6 +132,49 @@ export function setWorldAudioMuted(next: boolean): void {
   if (muted === next) return
   muted = next
   synchronizeAudio()
+}
+
+/**
+ * For players whose transport uses the audio clock, mute the output without
+ * freezing that clock. Hiding the page or pausing still suspends the context.
+ * The gate must silence all voices, including those scheduled in advance.
+ */
+export function bindWorldMuteGate(context: AudioContext, set: (value: boolean) => void) {
+  localGates.set(context, { muted, set })
+  set(muted)
+  if (muted) synchronizeAudio()
+}
+
+/** A local transport and pagehide can overlap. Neither should stop animation
+ * frames, undo the visitor's mute or wake a context still held by the other. */
+export function holdWorldAudio() {
+  const token = Symbol()
+  audioHolds.add(token)
+  if (audioHolds.size === 1) synchronizeAudio()
+  return () => {
+    if (audioHolds.delete(token) && audioHolds.size === 0) synchronizeAudio()
+  }
+}
+
+export function bindWorldAudio(
+  page: EventTarget,
+  settings: { isMuted(): boolean; subscribe(listener: () => void): () => void },
+) {
+  let release: (() => void) | undefined
+  const hide = () => { release ??= holdWorldAudio() }
+  const show = () => { release?.(); release = undefined }
+  const sync = () => setWorldAudioMuted(settings.isMuted())
+  const unsubscribe = settings.subscribe(sync)
+  sync()
+  page.addEventListener('pagehide', hide)
+  page.addEventListener('pageshow', show)
+  return () => {
+    unsubscribe()
+    page.removeEventListener('pagehide', hide)
+    page.removeEventListener('pageshow', show)
+    show()
+    setWorldAudioMuted(false)
+  }
 }
 
 export function requestWorldFrame(callback: FrameRequestCallback): number {
@@ -194,11 +239,21 @@ function installAudioContextGuard(host: WorldPlaybackHost) {
       super(options)
       this.#wantsPlayback = this.state === 'running'
       trackedAudioContexts.add(this)
+      // Some engines unlock a newly created context on the next gesture even
+      // if it was already suspended when the mute arrived.
+      this.addEventListener?.('statechange', () => {
+        if (this.#blocked && this.state === 'running') void this.#reconcile().catch(() => {})
+      })
       void this.synchronizePlayback().catch(() => {})
     }
 
     synchronizePlayback(): Promise<void> {
-      const nextBlocked = audioBlocked()
+      const gate = localGates.get(this)
+      if (gate && gate.muted !== muted) {
+        gate.muted = muted
+        gate.set(muted)
+      }
+      const nextBlocked = gate ? paused || audioHolds.size > 0 : audioBlocked()
       if (nextBlocked && !this.#blocked && !this.#transition) {
         // Browser/autoplay suspension is not a request for the shell to resume it.
         this.#wantsPlayback = this.state === 'running'
@@ -329,6 +384,7 @@ export function resetWorldPlaybackForTests(): void {
   restoreHost?.()
   paused = false
   muted = false
+  audioHolds.clear()
   nextFrameId = 1
   pauseListeners.clear()
   resumeListeners.clear()

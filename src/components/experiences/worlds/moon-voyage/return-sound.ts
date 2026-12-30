@@ -1,11 +1,11 @@
 /** Small procedural effects for the return. Filtered noise only, with no
  * timers, network requests, oscillators, or dependence on video frame rate. */
-import { clamp, dice } from './math'
+import { dice } from './math'
 
 export type ReturnBed = 'pressure' | 'wind' | 'ocean'
 export type ReturnHit = 'water' | 'cloth'
 export type ReturnSound = ReturnBed | ReturnHit
-const rates = { pressure: 5.6, wind: 6.25, ocean: 8.35, water: 2.37, cloth: .91 }
+const rates = { pressure: 14.17, wind: 13.63, ocean: 15.23, water: 2.37, cloth: .91 }
 const seeds = { pressure: 13, wind: 89, ocean: 47, water: 995, cloth: 662 }
 const level = { pressure: .117, wind: .09, ocean: .094, water: .135, cloth: .107 }
 const sampleRate = 24000
@@ -17,7 +17,7 @@ export function *generateEffect(ctx: BaseAudioContext, id: ReturnSound) {
     const noise = dice(seeds[id] * 2 + ear)
     const common = dice(seeds[id] + 29)
     const samples = new Float32Array(n + join), out = data.getChannelData(ear)
-    let bass = 0, thump = 0, mid = 0, silk = 0, crackle = 0, wave = 0, gust = 0, slow = 0
+    let bass = 0, thump = 0, mid = 0, silk = 0, crackle = 0
     let wall = 0, panel = 0, hull = 0, shell = 0, foam = 0
     let drop = 0, oscillation = 0, rate = 0
     for (let i = 0; i < samples.length; i++) {
@@ -31,9 +31,6 @@ export function *generateEffect(ctx: BaseAudioContext, id: ReturnSound) {
       thump += (x - thump) * .026
       mid += (x - mid) * .14
       silk += (white - silk) * .48
-      gust += (shared - gust) * .0011
-      slow += (gust - slow) * .00036
-      wave += (slow - wave) * .00018
       if (noise() < .0018) crackle = noise()
       crackle *= .987
       // Two lossy panel resonances. Water has a smoother low end and
@@ -56,14 +53,11 @@ export function *generateEffect(ctx: BaseAudioContext, id: ReturnSound) {
       const deep = (thump - bass) * 10, body = (mid - thump) * 4.1, air = (silk - mid) * 1.71
       let v: number
       if (id === 'pressure') {
-        const rough = clamp(.68 + gust * 5, .25, 1.18)
         v = deep * .69 + body * (.12 + .61 * crackle) + air * .039 + panel * 2.2 + shell * .67
-        v *= rough
       } else if (id === 'wind') {
-        const g = clamp(.72 + slow * 19, .36, 1.18)
-        v = (deep * .14 + body * .49 + air * .21 + foam * .87 + shell * .49) * g
+        v = deep * .14 + body * .49 + air * .21 + foam * .87 + shell * .49
       } else if (id === 'ocean') {
-        const wash = clamp(.46 + wave * 53 + slow * 11, .04, 1)
+        const wash = .46
         const bubbles = Math.sin(oscillation) * drop
         v = deep * (.43 - .21 * wash) + (.39 * body + .27 * air + 1.5 * foam + .48 * bubbles) * wash
         v += .11 * (silk - white) * crackle + .49 * wall
@@ -90,7 +84,7 @@ export function *generateEffect(ctx: BaseAudioContext, id: ReturnSound) {
       let v = samples[i]
       if (i < join) {
         const a = i / join
-        v = samples[n + i] * (1 - a) + v * a
+        v = samples[n + i] * Math.sqrt(1 - a) + v * Math.sqrt(a)
       }
       if (!join) v *= Math.min(1, i / 36, (n - i - 1) / 690)
       out[i] = v
