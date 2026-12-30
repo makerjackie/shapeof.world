@@ -12,6 +12,8 @@ export type World = {
   /** Looks like a real body. Not on the first screen, and its cover says so before it opens. */
   graphic: boolean
   name: Words
+  /** The Chinese name in its words, so a line never ends inside one. */
+  pieces: string[]
   question: Words
   /** Names and other words people look for, in both languages and in small letters. */
   search: string

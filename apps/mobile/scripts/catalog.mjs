@@ -8,6 +8,7 @@ import path from 'node:path'
 import sharp from 'sharp'
 import { creditsOf } from './lib/credits.mjs'
 import { app, BRIDGE_VERSION, commit, readJson, readNames, readPack, sha256, site } from './lib/pack.mjs'
+import { pieces } from './lib/words.mjs'
 
 const covers = path.join(app, 'assets/worlds'), generated = path.join(app, 'src/generated')
 
@@ -62,9 +63,10 @@ export async function writeCatalog(pack, needs) {
     const en = world.translations.en, short = (title, poster) => (poster && poster.length < title.length ? poster : title)
     const [x] = (world.posterPosition ?? '50% 50%').split(' ').map(Number.parseFloat)
     const files = (needs[id] ?? []).filter((name) => /^assets\/[^/]+\//u.test(name) && !name.startsWith('assets/posters/')).map((name) => `/${name}`)
+    const name = shortNames[id] ?? { zh: short(world.title, world.posterTitle), en: short(en.title, en.posterTitle) }
     return `  {
     id: ${JSON.stringify(id)}, field: ${JSON.stringify(field)}, graphic: ${world.graphic === true},
-    name: ${JSON.stringify(shortNames[id] ?? { zh: short(world.title, world.posterTitle), en: short(en.title, en.posterTitle) })},
+    name: ${JSON.stringify(name)}, pieces: ${JSON.stringify(pieces(name.zh))},
     question: ${JSON.stringify({ zh: world.question, en: en.question })},
     search: ${JSON.stringify([world.title, world.posterTitle, world.topicLabel, en.title, en.posterTitle, en.topicLabel, worldKeywords[id] ?? ''].join(' ').toLowerCase())},
     focusX: ${(x || 50) / 100},
