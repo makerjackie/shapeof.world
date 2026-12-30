@@ -7,7 +7,11 @@ import { say } from '../words'
 import { Icon, Touch } from './parts'
 import { ink, serif } from './theme'
 
-export const shade = (from: number, to = 0.86) => ({ experimental_backgroundImage: `linear-gradient(to bottom, rgba(7,9,11,0) ${from}%, rgba(7,9,11,${to}) 100%)` })
+/** Darkens towards the foot for the words there. It sets in slowly, or a light picture shows where it begins. */
+export const shade = (from: number, to = 0.86) => {
+  const at = (share: number) => Math.round(from + (100 - from) * share), dark = (share: number) => (to * share).toFixed(2)
+  return { experimental_backgroundImage: `linear-gradient(to bottom, rgba(7,9,11,0) ${from}%, rgba(7,9,11,${dark(0.14)}) ${at(0.25)}%, rgba(7,9,11,${dark(0.52)}) ${at(0.55)}%, rgba(7,9,11,${to}) 100%)` }
+}
 
 /** Finds a cover on the screen so the way in and the way out both belong to it. */
 export function useWhereabouts(radius: number) {
@@ -31,7 +35,7 @@ export function Cover({ world, width, height, wide = false, size = 18 }: { world
     <View style={{ width, height }}>
       <Touch ref={ref} onPress={() => open(world, whereabouts)} accessibilityLabel={`${world.title[locale]}. ${world.hook[locale] ?? ''}`} style={[styles.card, { width, height }]}>
         <Image source={wide ? world.cover.wide : world.cover.tall} style={{ width, height }} resizeMode="cover" resizeMethod="scale" fadeDuration={0} />
-        <View style={[StyleSheet.absoluteFill, styles.words, shade(wide ? 28 : 44, 0.9)]}>
+        <View style={[StyleSheet.absoluteFill, styles.words, shade(wide ? 28 : 38, 0.9)]}>
           <Text style={[serif(locale, size), styles.name]} numberOfLines={wide ? 2 : 4}>{world.title[locale]}</Text>
         </View>
       </Touch>

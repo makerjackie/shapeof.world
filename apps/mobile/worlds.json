@@ -18,6 +18,6 @@
   "shelves": [
     { "id": "take-apart", "title": { "zh": "拆开看看", "en": "Take it apart" }, "worlds": ["lock", "car-teardown", "watch-movement", "dougong"] },
     { "id": "far-away", "title": { "zh": "去一个去不了的地方", "en": "Go where nobody can" }, "worlds": ["black-hole-flyby", "deep-dive", "typhoon-eye", "rocket-landing"] },
-    { "id": "one-touch", "title": { "zh": "一碰就有反应", "en": "It answers your finger" }, "worlds": ["bianzhong", "snowflake", "lock", "rocket-landing"] }
+    { "id": "one-touch", "title": { "zh": "一碰就有反应", "en": "It answers your finger" }, "worlds": ["bianzhong", "snowflake"] }
   ]
 }

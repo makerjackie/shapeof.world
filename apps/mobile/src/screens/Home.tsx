@@ -1,5 +1,6 @@
 import { Fragment, memo } from 'react'
 import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
 import * as SplashScreen from 'expo-splash-screen'
 import { useNavigation } from '@react-navigation/native'
 import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context'
@@ -35,22 +36,33 @@ export function Home() {
   const inside = width - left - right, four = (inside - 3 * GAP) / 4
   const card = wide ? { width: four, height: four * 0.64, wide } : { width: width >= 600 ? four : width * 0.345, height: (width >= 600 ? four : width * 0.345) * 4 / 3, wide }
   const small = { width: card.width * (wide ? 0.72 : 1.12), height: card.width * (wide ? 0.45 : 0.72), wide: true }
+  const down = useSharedValue(0), scrolled = useAnimatedScrollHandler((event) => down.set(event.contentOffset.y))
+  const veil = useAnimatedStyle(() => ({ opacity: interpolate(down.get(), [0, 60], [0, 1], 'clamp') }))
+  /** A short shelf fills the width with larger covers instead of leaving a hole. */
+  const filled = (count: number): Card => {
+    const each = (inside - (count - 1) * GAP) / count
+    if (each <= card.width) return card
+    const tall = Math.min(each * (wide ? 0.64 : 4 / 3), card.height * 1.45)
+    return { width: each, height: tall, wide: each / tall > 1.15 }
+  }
 
   return (
     <View style={styles.page}>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 34 }} showsVerticalScrollIndicator={false}>
+      <Animated.ScrollView onScroll={scrolled} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: insets.bottom + 34 }} showsVerticalScrollIndicator={false}>
         {wide
           ? <WideTop world={first} locale={locale} width={width} height={height} left={left} right={right} insets={insets} />
           : <TallTop world={first} locale={locale} width={width} height={height} left={left} right={right} insets={insets} />}
         {shelves.map((shelf, index) => (
           <Fragment key={shelf.id}>
-            <Row title={shelf.title[locale]} worlds={present(shelf.worlds)} {...{ locale, card, left, right }} />
+            <Row title={shelf.title[locale]} worlds={present(shelf.worlds)} card={filled(shelf.worlds.length)} {...{ locale, left, right }} />
             {/* After the first shelf: the first screen is for what there is, not for what has been. One lonely cover looks empty; two begin a row. */}
             {index === 0 && again.length > 1 && <Row title={say(locale, 'recent')} worlds={again} {...{ locale, left, right }} card={small} />}
             {index === 0 && loved.length > 0 && <Row title={say(locale, 'favourites')} worlds={loved} {...{ locale, card, left, right }} />}
           </Fragment>
         ))}
-      </ScrollView>
+      </Animated.ScrollView>
+      {/* The clock stays readable when covers and titles pass under it. */}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, veil, { bottom: undefined, height: insets.top + 16, experimental_backgroundImage: 'linear-gradient(to bottom, rgba(7,9,11,.9), rgba(7,9,11,.7) 60%, rgba(7,9,11,0))' }]} />
     </View>
   )
 }
