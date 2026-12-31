@@ -116,7 +116,7 @@ export class Theatre {
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     Object.assign(this.page, { wide: box.width, tall: box.height, narrow: box.width / box.height < 0.9 || (box.width < 720 && box.height > 520), low: box.height < 520 && box.width / box.height > 1.2 })
-    const budget = (this.page.light ? 1.25e6 : 3.6e6) * this.quality, ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))); this.stage.resize(box.width, box.height, ratio); this.placed = false
+    const budget = (this.page.light ? 1.45e6 : 3.6e6) * this.quality, ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))); this.stage.resize(box.width, box.height, ratio); this.placed = false
   }
   private beat(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return

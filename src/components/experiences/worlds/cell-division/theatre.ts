@@ -67,7 +67,7 @@ export class Theatre {
   onBroken: () => void = () => {}
   private measure() { const width = Math.max(1, this.host.clientWidth), height = Math.max(1, this.host.clientHeight); this.frame = { width, height, tall: width <= 720 || width / height < 0.9, small: Math.min(width, height) <= 520 } }
   private fine = new Fine(0.6)
-  private resize() { this.measure(); const { width, height, small } = this.frame, dpr = Math.min(window.devicePixelRatio || 1, 2); if (!this.ratio) this.ratio = small ? Math.min(dpr, 1.7) : clamp(dpr, 1.25, 1.6); this.glass.resize(width, height, this.fine.ratio(width, height, this.ratio)) }
+  private resize() { this.measure(); const { width, height, small } = this.frame, dpr = Math.min(window.devicePixelRatio || 1, 2); if (!this.ratio) this.ratio = small ? dpr : clamp(dpr, 1.25, 1.6); this.glass.resize(width, height, this.fine.ratio(width, height, this.ratio)) }
   private spot(e: PointerEvent) { const r = this.canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top } }
   private down(e: PointerEvent) {
     this.canvas.setPointerCapture(e.pointerId); const p = this.spot(e); this.fingers.set(e.pointerId, p)

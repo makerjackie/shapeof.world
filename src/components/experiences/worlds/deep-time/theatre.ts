@@ -143,7 +143,7 @@ export class Theatre {
   }
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
-    this.wide = box.width; this.tall = box.height; const budget = (this.small ? 0.95e6 : 2.5e6) * [1, 0.7, 0.48, 0.32][this.level], ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))))
+    this.wide = box.width; this.tall = box.height; const budget = (this.small ? 1.45e6 : 2.5e6) * [1, 0.7, 0.48, 0.32][this.level], ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))))
     this.stage.resize(box.width, box.height, ratio); this.globe?.resize(this.stage.light.width, this.stage.light.height)
   }
 

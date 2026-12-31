@@ -79,7 +79,7 @@ export function Scene(props:SceneProps) {
         w=Math.max(1,canvas.clientWidth)
         h=Math.max(1,canvas.clientHeight)
         const max=Math.sqrt((mobile?1.68e6:3.54e6)/(w*h))
-        dpr=fine.ratio(w,h,Math.min(devicePixelRatio||1,mobile?1.84:1.64,max)*density.scale)
+        dpr=fine.ratio(w,h,Math.min(devicePixelRatio||1,mobile?2:1.64,max)*density.scale)
         d.resize(w,h)
         setUpright(w<h*.96)
         city.resize(w,h,dpr)

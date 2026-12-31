@@ -69,7 +69,7 @@ export class Theatre {
     this.road = new Road(this.sky, this.pictures, files, english, Math.min(8, gl.capabilities.getMaxAnisotropy()), () => live.still)
     this.opening = new Opening(files); this.mirror = new Mirror(this.road.mirror.texture); this.opening.scene.add(this.mirror.mesh)
     this.gap = new Gap(this.sky, this.pictures); this.shown = live.mode; this.gone = live.started ? 1 : 0; this.glass = this.gone
-    this.ratio = Math.min(window.devicePixelRatio || 1, window.innerWidth <= 720 ? 1.75 : 2)
+    this.ratio = Math.min(window.devicePixelRatio || 1, 2)
     this.watch = new ResizeObserver(() => this.resize()); this.watch.observe(host); this.resize()
     const on = <K extends keyof HTMLElementEventMap>(el: HTMLElement | Window, name: K, f: (e: HTMLElementEventMap[K]) => void, o?: AddEventListenerOptions) => { el.addEventListener(name, f as EventListener, o); this.undo.push(() => el.removeEventListener(name, f as EventListener, o)) }
     on(canvas, 'pointerdown', e => this.down(e)); on(window, 'pointermove', e => this.move(e)); on(window, 'pointerup', e => this.up(e)); on(window, 'pointercancel', e => this.up(e))

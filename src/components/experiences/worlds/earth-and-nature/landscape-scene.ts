@@ -228,7 +228,7 @@ export class LandscapeScene {
   resize(width: number, height: number) {
     if (width < 2 || height < 2) return
     this.viewport = { width, height }
-    const usual = Math.min(window.devicePixelRatio || 1, this.touch ? 1.7 : 1.5) * this.scale
+    const usual = Math.min(window.devicePixelRatio || 1, this.touch ? 2 : 1.5) * this.scale
     this.renderer.setPixelRatio(this.fine.ratio(width, height, usual))
     this.renderer.setSize(width, height, false)
     this.camera.aspect = width / height

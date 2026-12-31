@@ -185,7 +185,7 @@ export class Expedition {
     this.w = Math.max(1, this.canvas.clientWidth)
     this.h = Math.max(1, this.canvas.clientHeight)
     // Bound fill rate on high-DPI handsets. At 390 × 844 this is about 1.84 CSS samples per axis.
-    const limit = this.w <= 900 && this.h <= 940 ? 1_120_000 : 2_000_000
+    const limit = this.w <= 900 && this.h <= 940 ? 1_450_000 : 2_000_000
     this.gl.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(limit / (this.w * this.h))))
     this.gl.setSize(this.w, this.h, false)
     this.uniforms.screen.value = this.canvas.height

@@ -54,7 +54,7 @@ export class Theatre {
 
   private resize() {
     const width = Math.max(1, this.host.clientWidth), height = Math.max(1, this.host.clientHeight), dpr = Math.min(window.devicePixelRatio || 1, 2), small = Math.min(width, height) <= 520
-    if (!this.ratio) this.ratio = small ? Math.min(dpr, 1.6) : clamp(dpr, 1.25, 1.6)
+    if (!this.ratio) this.ratio = small ? dpr : clamp(dpr, 1.25, 1.6)
     this.frame = { width, height, tall: width / height < (width <= 720 ? 1.3 : 0.9), small }; this.press.resize(width, height, this.ratio)
   }
   private spot(e: PointerEvent) { const r = this.canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top } }

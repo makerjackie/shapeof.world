@@ -116,7 +116,7 @@ export class Theatre {
     this.wide = box.width; this.tall = box.height; this.lastPaint = ''
     // Reduce from the actual full-size buffer. On a small display even a
     // reduced pixel budget may still exceed the device's full resolution.
-    const budget = this.light ? 1.35e6 : 3e6
+    const budget = this.light ? 1.45e6 : 3e6
     const full = Math.min(clamp(window.devicePixelRatio || 1, 1.5, 2), Math.sqrt(budget / (box.width * box.height)))
     this.stage.resize(box.width, box.height, full * (this.crisp ? 1 : Math.sqrt(this.quality)))
   }

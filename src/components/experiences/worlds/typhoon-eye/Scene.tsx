@@ -40,7 +40,7 @@ const reach = { look: [Infinity, 0.33, 1.13, 0.15, 3.3], cut: [0.11, 0.062, 0.07
 
 export function Scene({ mode, live, view, sound, onAtlas, onTick }: { mode: ModeId; live: RefObject<Live>; view: number; sound: RefObject<StormSound | null>; onAtlas: (observed: boolean) => void; onTick: (delta: number) => void }) {
   // Slow computers get a softer picture instead of a jerky one.
-  const [sharp, setSharp] = useState(1.5)
+  const [sharp, setSharp] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches ? 2 : 1.5)
   const [dpr, watch, finer] = useFine([1, sharp], 0.36, true)
   const soften = useCallback(() => { if (!finer) setSharp(now => Math.max(1, now - 0.25)) }, [finer])
   return (

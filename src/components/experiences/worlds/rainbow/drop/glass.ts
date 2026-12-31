@@ -156,7 +156,7 @@ export function openGlass(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, failIfMajorPerformanceCaveat: true, powerPreference: 'high-performance' })
   if (!gl) return null
   const phone = matchMedia('(pointer: coarse)').matches
-  let budget = phone ? 1_000_000 : 2_600_000, slow = 0, seen = 0, last = 0
+  let budget = phone ? 1_450_000 : 2_600_000, slow = 0, seen = 0, last = 0
   let programs: Array<{ program: WebGLProgram; slots: Slots }> = []
   let shape: WebGLVertexArrayObject | null = null, plain: WebGLVertexArrayObject | null = null, buffer: WebGLBuffer | null = null
   let field: WebGLTexture | null = null, light: WebGLTexture | null = null, target: WebGLFramebuffer | null = null

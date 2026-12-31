@@ -132,7 +132,7 @@ export async function createPortable(canvas: HTMLCanvasElement, options: Campfir
   }
   const draw = () => {
     if (!frame || !surface) return
-    const dpr = Math.min(devicePixelRatio,small ? 1.55 : 1.25)*state.pixelScale
+    const dpr = Math.min(devicePixelRatio,small ? 2 : 1.25)*state.pixelScale
     const width = Math.max(16,Math.round(canvas.clientWidth*dpr))
     const height = Math.max(16,Math.round(canvas.clientHeight*dpr))
     if (canvas.width !== width) canvas.width = width

@@ -356,7 +356,7 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
   let maskTexture: WebGLTexture | null = null, shownMask = ''
   let profileTexture: WebGLTexture | null = null, noiseTexture: WebGLTexture | null = null, shownProfile: RainbowProfile | null = null
   let bladeShape: WebGLVertexArrayObject | null = null, rainShape: WebGLVertexArrayObject | null = null, plain: WebGLVertexArrayObject | null = null
-  let budget = phone ? 1_000_000 : 2_300_000, slow = 0, seen = 0, last = 0, retries = 0, gaveUp = 0
+  let budget = phone ? 1_450_000 : 2_300_000, slow = 0, seen = 0, last = 0, retries = 0, gaveUp = 0
   const fine = new Fine(0.5)
   let stillKey = ''
   let verySlowFrames = 0

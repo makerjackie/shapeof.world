@@ -132,6 +132,6 @@ function Room({ control, onRead, onSlow, simple, intro, arrive }: Props & { onSl
 }
 
 export function Stage(props: Props) {
-  const [dpr, setDpr] = useState(1.75), [simple] = useState(() => typeof window !== 'undefined' && window.innerWidth * window.innerHeight < 420_000)
+  const [dpr, setDpr] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 720 ? 2 : 1.75), [simple] = useState(() => typeof window !== 'undefined' && window.innerWidth * window.innerHeight < 420_000)
   return <Canvas frameloop={props.intro === 'start' || props.intro === 'hold' ? 'demand' : 'always'} dpr={[Math.min(1, dpr), dpr]} camera={{ fov: 36, near: 1, far: 1e5 }} gl={{ antialias: false, powerPreference: 'high-performance' }}><Room {...props} onSlow={setDpr} simple={simple} /></Canvas>
 }

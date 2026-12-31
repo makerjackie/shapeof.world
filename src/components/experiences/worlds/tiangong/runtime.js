@@ -131,8 +131,8 @@ async function main(){
   lateral=height<=510&&width>height
   small=!lateral&&(width<=720||width/height<=.9)
   // Bound both fill rate and memory while retaining details on a phone.
-  const cap=small?1250000:2600000
-  const pixel=Math.min(small?1.84:1.53,Math.sqrt(cap/(width*height)),Math.max(1.31,devicePixelRatio||1))
+  const cap=small?1450000:2600000
+  const pixel=Math.min(small?2:1.53,Math.sqrt(cap/(width*height)),Math.max(1.31,devicePixelRatio||1))
   engine.size(Math.max(1,Math.round(width*pixel)),Math.max(1,Math.round(height*pixel)))
   if(mode===3)film.layout(width,height,small)
   scene.r=0;wake()

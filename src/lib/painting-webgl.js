@@ -1,3 +1,5 @@
+import { strain } from './frame-pace'
+
 // The three painting worlds share a small WebGL renderer, without a scene engine.
 // Keep geometry intact; bound pixel work and skip batches outside the camera.
 export class PaintingVertices {
@@ -44,8 +46,8 @@ export function createPaintingBuildYield(schedule) {
 
 export function paintingRenderSize(width, height, dpr, quality = 1, adaptive = 1) {
   width = Math.max(1, width); height = Math.max(1, height)
-  const ratio = Math.min(dpr || 1, width < 600 ? 1 : 1.5) * quality * adaptive
-  const pixelLimit = (width < 600 ? 450000 : 1500000) * quality * quality
+  const ratio = Math.min(dpr || 1, width < 600 ? 2 : 1.5) * quality * adaptive
+  const pixelLimit = (width < 600 ? 1450000 : 1500000) * quality * quality
   const scale = Math.min(ratio, Math.sqrt(pixelLimit / (width * height)))
   return [Math.max(1, Math.floor(width * scale)), Math.max(1, Math.floor(height * scale))]
 }
@@ -63,7 +65,7 @@ export function createPaintingQuality() {
       if (!start) { start = time; frames = 0; return false }
       frames++
       if (frames < 8 || time - start < 1200) return false
-      const slow = (time - start) / frames > 40
+      const slow = strain((time - start) / frames) > 34
       start = time; frames = 0
       if (!slow) return false
       scale = Math.max(.65, scale * .85)

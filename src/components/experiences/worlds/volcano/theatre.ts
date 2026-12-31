@@ -151,7 +151,7 @@ export class Theatre {
   }
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
-    this.wide = box.width; this.tall = box.height; const pipe = this.inPipe(this.shown ?? this.live.view), cut = [1, 0.72, 0.5, 0.34][this.level], budget = (pipe ? (this.small ? 0.6e6 : 1.1e6) : this.small ? 1.25e6 : 2.6e6) * cut, ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))))
+    this.wide = box.width; this.tall = box.height; const pipe = this.inPipe(this.shown ?? this.live.view), cut = [1, 0.72, 0.5, 0.34][this.level], budget = (pipe ? (this.small ? 0.6e6 : 1.1e6) : this.small ? 1.45e6 : 2.6e6) * cut, ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))))
     this.stage.resize(box.width, box.height, ratio); const { width, height } = this.stage.light, most = (this.small ? 1.1e5 : 3e5) * [1, 0.78, 0.58, 0.42][this.level], share = Math.min(0.5, Math.sqrt(most / (width * height)))
     this.hill?.plume.resize(width * share, height * share)
   }

@@ -103,7 +103,7 @@ export function Scene({ director, mixer, failed, setFailed }: SceneProps) {
     let quality = 1, samples = 0, slow = 0, stable = 0
     const ratio = () => {
       const mobile = Math.min(width, height) < 620
-      const base = Math.min(window.devicePixelRatio || 1, mobile ? 1.7 : 1.56, Math.sqrt(3.5e6 / (width * height)))
+      const base = Math.min(window.devicePixelRatio || 1, mobile ? 2.25 : 1.56, Math.sqrt(3.5e6 / (width * height)))
       return fine.ratio(width, height, base * quality)
     }
     let port: Port

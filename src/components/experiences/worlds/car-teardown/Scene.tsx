@@ -661,7 +661,7 @@ function Contents(current: SceneProps) {
 }
 export function CarScene(p: SceneProps) {
 	// Screens with large pixels are drawn finer for as long as the computer keeps up.
-	const [dpr, watch] = useFine([1, 1.6], 0.32, true)
+	const [dpr, watch] = useFine([1, typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches ? 2 : 1.6], 0.32, true)
 	return (
 		<Canvas
 			className="ct-canvas"

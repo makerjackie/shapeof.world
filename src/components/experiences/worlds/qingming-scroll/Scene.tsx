@@ -42,7 +42,7 @@ function Stage({ first, engine, marks, layer, near, handlers }: { first: Shot; e
 /** Draws the town and keeps the dots on their places. All words come in already translated. */
 export function Scene({ first, engine, marks, near = 1e9, onReady, onTap, onTwice, onMoved, onPin, onFrame }: { first: Shot; engine: MutableRefObject<World | null>; marks: readonly Mark[]; near?: number; onReady: (w: World) => void; onTap: Taps['tap']; onTwice: Taps['twice']; onMoved: Taps['moved']; onPin: (id: string) => void; onFrame: () => void }) {
   const layer = useRef<HTMLDivElement>(null), handlers = useRef<Handlers>(null!); handlers.current = { onReady, onFrame, tap: onTap, twice: onTwice, moved: onMoved }
-  const [sharp, setSharp] = useState(() => window.matchMedia('(pointer: coarse)').matches ? 1.5 : 1.75), [dpr, watching, finer] = useFine([1, sharp])
+  const [sharp, setSharp] = useState(() => window.matchMedia('(pointer: coarse)').matches ? 2.25 : 1.75), [dpr, watching, finer] = useFine([1, sharp])
   return (
     <>
       <Canvas shadows="percentage" dpr={dpr} gl={{ antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false }} flat>

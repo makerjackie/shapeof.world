@@ -97,7 +97,7 @@ export class Theatre {
 
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
-    this.wide = box.width; this.tall = box.height; const budget = (this.lite ? 1.1e6 : 3.2e6) * this.quality, ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))))
+    this.wide = box.width; this.tall = box.height; const budget = (this.lite ? 1.45e6 : 3.2e6) * this.quality, ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))))
     this.stage.resize(box.width, box.height, ratio); const w = this.stage.gl.domElement.width, h = this.stage.gl.domElement.height; this.ground.resize(w, h); this.view.set(w, h); if (this.voyage) this.voyage.delta.narrow = this.narrow; if (this.lookback && this.lookback.narrow !== this.narrow) this.ask(this.lookback.gaze)
   }
   private step(now: number) {

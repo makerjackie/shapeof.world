@@ -57,7 +57,7 @@ export function Scene(props: SceneProps) {
         w = Math.max(1, canvas.clientWidth); h = Math.max(1, canvas.clientHeight)
         const most = Math.sqrt((small ? 1.5e6 : 3.3e6) / (w * h))
         d.resize(w, h)
-        world.resize(w, h, fine.ratio(w, h, Math.min(devicePixelRatio || 1, small ? 1.8 : 1.6, most) * throttled))
+        world.resize(w, h, fine.ratio(w, h, Math.min(devicePixelRatio || 1, small ? 2 : 1.6, most) * throttled))
         labels.update(); still = 0
       }
       // Setting the size of a canvas wipes it, so that waits for the start of the next frame.

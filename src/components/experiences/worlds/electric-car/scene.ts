@@ -166,7 +166,7 @@ export class Showroom {
     const w=this.w=Math.max(2,this.host.clientWidth)
     const h=this.h=Math.max(2,this.host.clientHeight)
     const cap=Math.sqrt((this.small?1.65e6:3.32e6)/(w*h))
-    const usual=Math.min(devicePixelRatio,this.small?1.86:2,cap)*this.quality
+    const usual=Math.min(devicePixelRatio,2,cap)*this.quality
     this.renderer.setPixelRatio(this.fine.ratio(w,h,usual))
     this.renderer.setSize(w,h,false)
     this.dirty=true

@@ -36,7 +36,7 @@ export type SceneProps = {
 export function Scene(props: SceneProps) {
   const [small] = useState(() => typeof window !== 'undefined' && (Math.min(window.innerWidth, window.innerHeight) < 600))
   return (
-    <Canvas camera={{ fov: 30, position: [6, 16, 40] }} dpr={[1, small ? 1.75 : 2]} gl={{ antialias: true, powerPreference: 'high-performance' }} flat>
+    <Canvas camera={{ fov: 30, position: [6, 16, 40] }} dpr={[1, 2]} gl={{ antialias: true, powerPreference: 'high-performance' }} flat>
       <color attach="background" args={['#03060d']} />
       <World {...props} small={small} />
     </Canvas>

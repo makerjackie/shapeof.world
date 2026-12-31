@@ -99,7 +99,7 @@ export class Theatre {
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.wide = box.width; this.tall = box.height
-    const budget = (this.light ? 1.15e6 : 2.7e6) * this.quality; this.ratio = Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))
+    const budget = (this.light ? 1.45e6 : 2.7e6) * this.quality; this.ratio = Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))
     this.painter.resize(Math.round(box.width * this.ratio), Math.round(box.height * this.ratio))
   }
   private step(now: number) {

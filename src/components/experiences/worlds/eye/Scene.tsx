@@ -67,7 +67,7 @@ function Lab({ control, book, onRead, onSlow }: Props & { onSlow: (dpr: number) 
 }
 
 export function Scene(props: Props) {
-  const [dpr, setDpr] = useState(1.75)
+  const [dpr, setDpr] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 720 ? 2 : 1.75)
   // An ordinary screen gets half as many pixels again, so that thin outlines stay smooth.
   return <Canvas dpr={[Math.min(1.5, dpr), dpr]} camera={{ fov: 32, near: 0.2, far: 400 }} gl={{ antialias: false, powerPreference: 'high-performance' }}><Lab {...props} onSlow={setDpr} /></Canvas>
 }

@@ -325,7 +325,7 @@ export class Mountain {
   resize() {
     const box = this.canvas.getBoundingClientRect(), w = Math.max(1, box.width), h = Math.max(1, box.height)
     this.size = [w, h]
-    const most = this.small || Math.min(w, h) < 560 ? 1.6 : 1.5, ratio = Math.min(window.devicePixelRatio || 1, most) * (1 - this.slow * .16)
+    const most = this.small || Math.min(w, h) < 560 ? 2 : 1.5, ratio = Math.min(window.devicePixelRatio || 1, most) * (1 - this.slow * .16)
     this.ratio = Math.max(.7, ratio)
     this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false)
     const pw = Math.round(w * this.ratio), ph = Math.round(h * this.ratio)

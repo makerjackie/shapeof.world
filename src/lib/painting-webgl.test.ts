@@ -8,7 +8,7 @@ describe('painting renderer budgets', () => {
     const [w,h] = paintingRenderSize(2560,1440,3)
     expect(w*h).toBeLessThanOrEqual(1500000)
     expect(w/h).toBeCloseTo(2560/1440,2)
-    expect(paintingRenderSize(390,766,3)).toEqual([390,766])
+    expect(paintingRenderSize(390,766,3)).toEqual([780,1532])
     const fine = paintingRenderSize(2560,1440,3,1.25)
     expect(fine[0]*fine[1]).toBeGreaterThan(w*h)
     expect(paintingRenderSize(0,0,0)).toEqual([1,1])

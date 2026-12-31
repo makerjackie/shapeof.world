@@ -26,7 +26,7 @@ export function Scene({ mode, opening, layer, place, clear, now, onTick, tags, c
   mode: ModeId; opening: boolean; layer: LayerId; place: PlaceId; clear: boolean; now: Now; onTick: (delta: number) => void
   tags: Record<PlaceId, string>; crater: string; labels: CraterLabels; onPick: (p: PlaceId) => void; reset: number; still: boolean
 }) {
-  const [usual, setUsual] = useState(() => Math.min(1.5, typeof window === 'undefined' ? 1 : window.devicePixelRatio)), [dpr, watching, finer] = useFine(usual)
+  const [usual, setUsual] = useState(() => typeof window === 'undefined' ? 1 : Math.min(window.matchMedia('(pointer: coarse)').matches ? 2 : 1.5, window.devicePixelRatio)), [dpr, watching, finer] = useFine(usual)
   return (
     <Canvas flat dpr={dpr} camera={{ fov: 38, near: .05, far: 6000 }} gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}>
       {watching}

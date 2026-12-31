@@ -98,6 +98,6 @@ function Lab({ control, opening, onRead, onSlow }: Props & { onSlow: (dpr: numbe
 }
 
 export function Scene(props: Props) {
-  const [dpr, setDpr] = useState(1.75)
+  const [dpr, setDpr] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 720 ? 2 : 1.75)
   return <Canvas dpr={[Math.min(1, dpr), dpr]} camera={{ fov, near: 2, far: 520 }} gl={{ antialias: false, powerPreference: 'high-performance' }}><Lab {...props} onSlow={setDpr} /></Canvas>
 }

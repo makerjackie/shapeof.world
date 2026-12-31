@@ -106,7 +106,7 @@ export class Theatre {
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.wide = box.width; this.tall = box.height
-    const budget = (this.light ? 1.3e6 : 3.4e6) * this.quality, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1.5, 2), Math.sqrt(budget / (box.width * box.height)))
+    const budget = (this.light ? 1.45e6 : 3.4e6) * this.quality, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1.5, 2), Math.sqrt(budget / (box.width * box.height)))
     this.stage.resize(box.width, box.height, ratio); this.machine?.threads.material.uniforms.uView.value.set(box.width, box.height); this.classroom?.lay(this.narrow); this.placed = false
   }
   private step(now: number) {

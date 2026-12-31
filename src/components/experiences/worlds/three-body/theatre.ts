@@ -102,7 +102,7 @@ export class Theatre {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.wake()
     this.wide = box.width; this.tall = box.height
-    const budget = (this.light ? 1.3e6 : 3e6) * this.quality, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))
+    const budget = (this.light ? 1.45e6 : 3e6) * this.quality, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))
     this.stage.resize(box.width, box.height, ratio); const { width, height } = this.stage.light; this.other.setSize(width, height); this.ground?.resize(width, height, this.light ? 0.35 : 0.5)
   }
 
