@@ -207,6 +207,8 @@ export class GasRenderer {
       if (same) {
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.historyTargets[this.turn]); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, targets[this.turn])
         gl.blitFramebuffer(0, 0, this.W, this.H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.LINEAR)
+        // Safari takes a picture that is deleted while it is read from off the target that is drawn to: every other frame stayed black.
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       }
       this.W = W; this.H = H; this.canvas.width = W; this.canvas.height = H
       this.freeFull()
