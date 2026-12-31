@@ -31,7 +31,7 @@ export function start(link: Record<string, string> = {}): Visit {
   }
   const z = view === 'slice' ? readNumber(link, 'z', BOTTOM, { min: BOTTOM, max: TOP }) : BOTTOM
   const zoom = view === 'slice' ? readNumber(link, 'zoom', 0, { min: 0, max: 2 }) : 0
-  return { view, shape, rules, z, zoom, open: view === 'drawers' && link.shape === shape }
+  return { view, shape, rules, z, zoom, open: view === 'drawers' && readOption(link, 'shape', ['', ...SHAPES], '') === shape }
 }
 
 export function packed({ view, shape, rules, open, z, zoom }: Visit) {
