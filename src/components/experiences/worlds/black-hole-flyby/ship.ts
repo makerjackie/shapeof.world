@@ -70,6 +70,7 @@ export class Ship {
   private readonly size: number
   private readonly levels: number
   private drawn = 0
+  private turn = false
   /** The unbent sky as a cube, and its colour and brightness. */
   vault: { map: WebGLTexture | null; light: number[] } = { map: null, light: [0, 0, 0] }
   private hole: number[] = [0, 0, 1]
@@ -88,7 +89,10 @@ export class Ship {
     // targets support those sample counts. Some mobile GPUs report none.
     const counts = (format: number) => Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES) as Int32Array ?? [])
     const depth = counts(gl.DEPTH_COMPONENT24)
-    this.samples = Math.max(0, ...counts(gl.RGBA16F).filter(k => k <= 4 && depth.includes(k)))
+    // A phone draws the hull at the full density of its screen, where two samples already look round;
+    // four would take 150 MB there.
+    const most = small ? 2 : 4
+    this.samples = Math.max(0, ...counts(gl.RGBA16F).filter(k => k <= most && depth.includes(k)))
     this.body = makeProgram(gl, 'ship', BODY_VS, BODY_FS)
     this.flame = makeProgram(gl, 'flame', FLAME_VS, FLAME_FS)
     this.gather = makeProgram(gl, 'light on the ship', VS, GATHER)
@@ -223,13 +227,17 @@ export class Ship {
     return { x: cross(y, z), y, z }
   }
 
-  /** Renews one side of the surroundings per frame; all six the first time. Then adds up how much light comes from where. */
+  /** Renews one side of the surroundings, and in the next frame adds up how much light comes from where. All of it the first time. */
   reflect(view: GasView, draw: DrawAround) {
-    const { x, y, z } = this.axes(), gl = this.gl
+    const { x, y, z } = this.axes(), gl = this.gl, first = !this.drawn, gathers = first || this.turn
+    this.turn = !this.turn
     const sides: Face[] = [{ f: x, r: flip(z), u: flip(y) }, { f: flip(x), r: z, u: flip(y) }, { f: y, r: x, u: z }, { f: flip(y), r: x, u: flip(z) }, { f: z, r: x, u: flip(y) }, { f: flip(z), r: flip(x), u: flip(y) }]
-    for (let k = this.drawn ? 1 : 6; k > 0; k--) { const i = this.drawn++ % 6; draw(this.faces[i], this.size, sides[i]) }
-    gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.around)
-    gl.generateMipmap(gl.TEXTURE_CUBE_MAP)
+    if (first || !gathers) {
+      for (let k = first ? 6 : 1; k > 0; k--) { const i = this.drawn++ % 6; draw(this.faces[i], this.size, sides[i]) }
+      gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.around)
+      gl.generateMipmap(gl.TEXTURE_CUBE_MAP)
+    }
+    if (!gathers) return
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.lightTarget); gl.viewport(0, 0, 16, 4)
     // where the disc stands, seen from the moving ship, and how much of the sky it takes up
     const away = Math.hypot(...view.p)

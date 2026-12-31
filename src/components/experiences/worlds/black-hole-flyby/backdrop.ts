@@ -177,7 +177,8 @@ export class Backdrop {
     }
   }
 
-  resize(W: number, H: number) {
+  /** `glow`: how much wider this picture is than the one the glow of the stars was painted for. */
+  resize(W: number, H: number, glow = 1) {
     const gl = this.gl
     if (this.scene?.w === W && this.scene.h === H) return
     for (const m of [this.scene, ...this.mips]) if (m) { gl.deleteTexture(m.t); gl.deleteFramebuffer(m.f) }
@@ -187,7 +188,7 @@ export class Backdrop {
       return { t, f, w, h }
     }
     this.scene = target(W, H); this.mips = []
-    for (let i = 0, w = W, h = H; i < 5; i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); this.mips.push(target(w, h)) }
+    for (let i = 0, w = Math.round(W / glow), h = Math.round(H / glow); i < 5; i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); this.mips.push(target(w, h)) }
   }
 
   /**
@@ -210,7 +211,7 @@ export class Backdrop {
     pass(scene, this.P.sky, { ...common, ...this.maps, uPx: 1 / focal, uExposure: LOOK.exposure / .62 })
     if (this.stars) this.drawStars(common, view, hole, beta, gamma, focal, [r, u, f], tan, W, H)
     let from = scene
-    this.mips.forEach((m, i) => { pass(m, this.P.down, { uT: from.t, uS: [1 / from.w, 1 / from.h], uFirst: i ? 0 : 1 }); from = m })
+    this.mips.forEach((m, i) => { pass(m, this.P.down, { uT: from.t, uS: [.5 / m.w, .5 / m.h], uFirst: i ? 0 : 1 }); from = m })
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE)
     for (let i = this.mips.length - 1; i > 0; i--) { const s = this.mips[i]; pass(this.mips[i - 1], this.P.up, { uT: s.t, uS: [1 / s.w, 1 / s.h], uW: .62 }) }
     gl.disable(gl.BLEND)
@@ -218,7 +219,8 @@ export class Backdrop {
 
   private drawStars(common: Record<string, unknown>, view: GasView, h: V, beta: V, gamma: number, focal: number, [, , f]: [V, V, V], tan: readonly [number, number], W: number, H: number) {
     const gl = this.gl, stars = this.stars!, lens = this.lens
-    const point = LOOK.point * Math.max(1, H / 1300), shiftUp = (1 + Math.hypot(...beta)) / (1 - Math.hypot(...beta)), faintest = .004 * 6.2832 * point * point / ((focal / 2005) ** 2 * LOOK.stars * shiftUp)
+    // A sharper screen gets finer stars, not just the same ones with more pixels in them.
+    const point = LOOK.point * Math.max(1, H / 1300) ** .7, shiftUp = (1 + Math.hypot(...beta)) / (1 - Math.hypot(...beta)), faintest = .004 * 6.2832 * point * point / ((focal / 2005) ** 2 * LOOK.stars * shiftUp)
     // widest angle from the middle of the picture to a corner, in the frame of someone hovering
     const reach = Math.hypot(tan[0] * (1 + Math.abs(view.shift[0])), tan[1] * (1 + Math.abs(view.shift[1])))
     const rest = (d: V): V => { const k = dot(beta, d), q = gamma * (1 - k), a = gamma * gamma / (gamma + 1) * k - gamma; return [(d[0] + a * beta[0]) / q, (d[1] + a * beta[1]) / q, (d[2] + a * beta[2]) / q] }

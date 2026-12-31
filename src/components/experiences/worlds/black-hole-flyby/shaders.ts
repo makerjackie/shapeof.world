@@ -263,19 +263,22 @@ void main(){
       for(int k=0;k<3;k++){ vec2 o = k==0?vec2(.5,.17):(k==1?vec2(-.17,.5):vec2(-.4,-.35)); vec3 n2 = dirAt(ndc+o*2./uRes,D2); C += trace(n2,D2,bn,e2,v2,T2,X2,W2,q1); Tr+=T2; } C*=.25; Tr*=.25; } }
   // motion of the first visible gas (straight-line position; good enough near the camera)
   float Dh = length(uCam); vec3 ap, dX = vec3(0.);
-  if(Ws>.05){ float Dm = Ds/Ws; vec3 X = Xs/Ws; float direct = (1.-smoothstep(.1,.35, length(X-(uCam+n*Dm))/max(Dm,.1)));
-    float rr = max(length(X.xy),3.); dX = -omega(rr)*vec3(-X.y,X.x,0.)*uDt*direct*smoothstep(.05,.4,Ws); ap = uCam+n*mix(Dh,Dm,direct)+dX; }
+  vec3 X = Xs/max(Ws,1e-3); vec2 jx = dFdx(X.xy), jy = dFdy(X.xy), drift = vec2(0.);
+  if(Ws>.05){ float Dm = Ds/Ws; float direct = (1.-smoothstep(.1,.35, length(X-(uCam+n*Dm))/max(Dm,.1)));
+    float rr = max(length(X.xy),3.); vec3 back = -omega(rr)*vec3(-X.y,X.x,0.)*uDt*smoothstep(.05,.4,Ws); dX = back*direct; ap = uCam+n*mix(Dh,Dm,direct)+dX;
+    // Light that came round the hole: how the disc lies on the screen there is read off the rays beside this one.
+    float det = jx.x*jy.y-jx.y*jy.x; if(abs(det)>1e-7){ vec2 s = vec2(back.x*jy.y-back.y*jy.x, jx.x*back.y-jx.y*back.x)/det; drift = s*(1.-direct)*(1.-smoothstep(2.,4.,length(s))); } }
   else ap = uCam+n*mix(400.,Dh,smoothstep(.03,.12,bend));
   vec3 rel = normalize(ap-uPCam); float kb = dot(uPBeta,rel); rel += (uPGam*uPGam/(uPGam+1.)*kb+uPGam)*uPBeta;
   float zf = max(dot(rel,uPF),1e-3); vec2 pn = vec2(dot(rel,uPR)/uPTan.x, dot(rel,uPU)/uPTan.y)/zf + uPShift;
-  oM = vec4((ndc-pn)*.5, Ws, 0.);
+  oM = vec4((ndc-pn)*.5-drift/uRes, Ws, 0.);
   C *= uKey;                                           // more than 1 for the ship: the disc is what lights it
   oC = vec4(min(C,vec3(200.)),Tr);                     // alpha: how much of the sky behind comes through the gas
 }`
 
 /** Blends each frame with the ones before it: smooth edges, and full size from fewer rays. */
 export const TAA = HEAD + `
-uniform sampler2D uC, uM, uH; uniform vec2 uLo, uHi, uJit; uniform float uReset, uRush; out vec4 o;
+uniform sampler2D uC, uM, uH; uniform vec2 uLo, uHi, uJit; uniform float uReset, uRush, uCalm, uRested; out vec4 o;
 vec4 ty(vec4 v){ vec3 c = v.rgb/(1.+max(v.r,max(v.g,v.b))); return vec4(dot(c,vec3(.25,.5,.25)), dot(c,vec3(.5,0.,-.5)), dot(c,vec3(-.25,.5,-.25)), v.a); }
 vec3 fy(vec4 y){ float t=y.x-y.z; vec3 c = max(vec3(t+y.y, y.x+y.z, t-y.y),0.); return c/max(1.-max(c.r,max(c.g,c.b)),1e-3); }
 vec4 hist(vec2 uv){ vec2 p=uv*uHi-.5, f=fract(p), i=floor(p)+.5; vec2 w0=f*(-.5+f*(1.-.5*f)), w1=1.+f*f*(-2.5+1.5*f), w2=f*(.5+f*(2.-1.5*f)), w3=f*f*(-.5+.5*f);
@@ -286,27 +289,31 @@ vec4 hist(vec2 uv){ vec2 p=uv*uHi-.5, f=fract(p), i=floor(p)+.5; vec2 w0=f*(-.5+
   return max(s/W,0.); }
 void main(){
   vec2 uv = gl_FragCoord.xy/uHi, q = uv*uLo-.5-uJit; ivec2 b = ivec2(round(q)), mx = ivec2(uLo)-1;
+  // Where the picture stands still, a ray counts only for the pixels right beside it, and they wait for the next one:
+  // within a few frames every pixel has had its own. Where it moves, each ray has to do for all the pixels around it.
+  vec2 mv = textureLod(uM, uv, 0.).xy; float px = length(mv*uHi), still = uReset>.5 ? 0. : uCalm*(1.-smoothstep(.6,3.,px)), dense = uHi.y/uLo.y;
+  float narrow = mix(2.3, max(2.3,1.15*dense*dense), still);
   vec4 c=vec4(0.), m1=vec4(0.), m2=vec4(0.); float ws=0., near=0., wq=0.;
   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ ivec2 k=clamp(b+ivec2(x,y),ivec2(0),mx); vec4 s=ty(texelFetch(uC,k,0)); vec2 d=vec2(b+ivec2(x,y))-q;
-    float w=exp(-2.3*dot(d,d)); float wb=exp(-.5*dot(d,d)); c+=s*w; ws+=w; near=max(near,w); m1+=s*wb; m2+=s*s*wb; wq+=wb; }
+    float w=exp(-narrow*dot(d,d))+1e-9; float wb=exp(-.5*dot(d,d)); c+=s*w; ws+=w; near=max(near,w); m1+=s*wb; m2+=s*s*wb; wq+=wb; }
   c/=ws; m1/=wq; m2/=wq;
   vec4 sg=sqrt(max(m2-m1*m1,0.));
-  vec2 mv = textureLod(uM, uv, 0.).xy; vec2 pu = uv-mv;
-  float a = mix(.05,.15,near); a = mix(a,.35,uRush);
+  vec2 pu = uv-mv;
+  float a = mix(mix(.05,.15,near), near/(near+clamp(1.2+uRested*.4,1.2,9.)), still*smoothstep(1.02,1.3,dense)); a = mix(a,.35,uRush);
   vec4 h;
   if(uReset>.5 || any(lessThan(pu,vec2(0.))) || any(greaterThan(pu,vec2(1.)))){ h=c; a=1.; }
-  else { h = ty(hist(pu)); float px=length(mv*uHi), st=(1.-smoothstep(.4,2.5,px)), gk=mix(2.1,3.,st);
+  else { h = ty(hist(pu)); float st=(1.-smoothstep(.4,2.5,px)), gk=mix(2.1,mix(3.,4.5,smoothstep(1.02,1.3,dense)),st);
     h=clamp(h,m1-gk*sg,m1+gk*sg); a = mix(a, min(a*1.8,1.), smoothstep(2.,24.,px)); }
   h = mix(h,c,a); o = vec4(fy(h),clamp(h.a,0.,1.));
 }`
 
 export const DOWN = HEAD + `
-uniform sampler2D uT, uK; uniform vec2 uPx; uniform float uFirst, uShip, uExp; out vec4 o;
+uniform sampler2D uT, uK; uniform vec2 uPx, uStep; uniform float uFirst, uShip, uExp; out vec4 o;   // uStep: pixels of the source for one of these, 2 or a little more
 vec3 S(vec2 u){ vec3 c=textureLod(uT,u,0.).rgb; if(uShip>0.){ vec4 k=textureLod(uK,u,0.); c=c*(1.-k.a*uShip)+k.rgb/max(1.-max(k.r,max(k.g,k.b)),.02)*uShip/uExp; } return c; }
 float K(vec3 c){ return 1./(1.+max(c.r,max(c.g,c.b))*uFirst); }
-void main(){ vec2 u = gl_FragCoord.xy*2.*uPx;
-  vec3 a=S(u+uPx*vec2(-2,-2)),b=S(u+uPx*vec2(0,-2)),c=S(u+uPx*vec2(2,-2)),d=S(u+uPx*vec2(-2,0)),e=S(u),f=S(u+uPx*vec2(2,0)),g=S(u+uPx*vec2(-2,2)),h=S(u+uPx*vec2(0,2)),i=S(u+uPx*vec2(2,2)),
-  j=S(u+uPx*vec2(-1,-1)),k=S(u+uPx*vec2(1,-1)),l=S(u+uPx*vec2(-1,1)),m=S(u+uPx*vec2(1,1));
+void main(){ vec2 u = gl_FragCoord.xy*uStep*uPx, p = uPx*uStep*.5;
+  vec3 a=S(u+p*vec2(-2,-2)),b=S(u+p*vec2(0,-2)),c=S(u+p*vec2(2,-2)),d=S(u+p*vec2(-2,0)),e=S(u),f=S(u+p*vec2(2,0)),g=S(u+p*vec2(-2,2)),h=S(u+p*vec2(0,2)),i=S(u+p*vec2(2,2)),
+  j=S(u+p*vec2(-1,-1)),k=S(u+p*vec2(1,-1)),l=S(u+p*vec2(-1,1)),m=S(u+p*vec2(1,1));
   vec3 q0=(j+k+l+m)*.25,q1=(a+b+d+e)*.25,q2=(b+c+e+f)*.25,q3=(d+e+g+h)*.25,q4=(e+f+h+i)*.25;
   float w0=.5*K(q0),w1=.125*K(q1),w2=.125*K(q2),w3=.125*K(q3),w4=.125*K(q4);
   o=vec4((q0*w0+q1*w1+q2*w2+q3*w3+q4*w4)/(w0+w1+w2+w3+w4),1.); }`

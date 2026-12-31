@@ -123,7 +123,8 @@ export class Director {
   resize(width: number, height: number) {
     this.width = Math.max(2, width); this.height = Math.max(2, height)
     this.walk.resize(this.width, this.height)
-    if (this.gas.compiled && this.lit) this.gas.resize(this.width, this.height)
+    // A canvas that changes its size is empty until it is drawn again.
+    if (this.gas.compiled && this.lit) { this.gas.resize(this.width, this.height); this.gas.again() }
     this.wake()
   }
 
@@ -367,10 +368,10 @@ export class Director {
     film({ director: this, view, viewFrom, delta })
     gas.warmth = soft.warmth
     gas.streak = mix(1, .5, smooth(15, 60, Math.abs(el)))
+    if (!this.calm) gas.pace(ms)
     gas.render(view, this.calm && !(flying && wish.playing) ? 0 : (flying ? (wish.playing ? this.news.rate : 0) : GAS_RATE) * delta)
     gas.fine.show(gas.gl)
     this.displayed = view
-    if (!this.calm) gas.pace(ms)
     // The clock and the sound follow the moving camera, not its destination.
     this.news.r = R
     this.news.speed = Math.hypot(...view.beta)

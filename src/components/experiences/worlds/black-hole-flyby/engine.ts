@@ -1,5 +1,6 @@
 /** Draws the whole picture: the Milky Way bent round the hole, the glowing disc in front of it, and the ship. */
 import { Fine } from '~/lib/fine-screen'
+import { strain } from '~/lib/frame-pace'
 import { Backdrop, type SkyTurn } from './backdrop'
 import { cubeFS, quadVS } from './backdrop-shaders'
 import { BLUE_NOISE } from './blue-noise'
@@ -52,6 +53,16 @@ export function hang(az: number, el: number, lean: number): SkyTurn {
   return [x, [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]], z]
 }
 
+/**
+ * Pixels of the picture at most: all that a phone's screen has, and a large window at twice the density. Rays are far
+ * fewer. Each frame sends them a little to the side of the last, and where nothing moves they add up to every pixel.
+ */
+const MOST = { small: 4.2e6, large: 6e6 }
+/** The glow keeps the reach it was painted with, at pictures of this many pixels. */
+const PAINTED = { small: 1.7e6, large: 3.4e6 }
+/** Frames judged at a time, a longer one than which was something being made ready, and how many pass after a change. */
+const FRAMES = 30, HITCH = 120, SETTLE = 24
+
 const halton = (i: number, base: number) => { let f = 1, r = 0; while (i > 0) { f /= base; r += f * (i % base); i = Math.floor(i / base) } return r }
 const CYCLE = 38, NOISE = 128, SKY = 256
 
@@ -75,7 +86,12 @@ export class GasRenderer {
   private cssW = 1; private cssH = 1
   readonly fine = new Fine()
   /** Share of the rays, and of the pixels of the picture itself, that this machine can keep up with. */
-  private quality = 1; private sharp = 1; private ceiling = 1.13; private slow = 0; private seen = 0
+  private quality = 1; private sharp = 1
+  private frames: number[] = []; private skip = SETTLE; private late = 0; private easy = 0; private tries = 0
+  /** How much wider this picture is than the one the glow was painted for. */
+  private glow = 1
+  /** 1: the eye stands still. And frames since then: how much there is to add to. */
+  private calm = 0; private rested = 0
   readonly small: boolean
   /** Set to render at a fixed share of full size (screenshots, posters). */
   fixedScale = 0
@@ -176,23 +192,31 @@ export class GasRenderer {
   resize(cssW = this.cssW, cssH = this.cssH) {
     this.cssW = Math.max(2, cssW); this.cssH = Math.max(2, cssH)
     const gl = this.gl
-    const dpr = this.fine.ratio(this.cssW, this.cssH, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((this.small ? 1.7e6 : 3.4e6) * this.sharp / (this.cssW * this.cssH))))
+    const area = this.cssW * this.cssH, screen = window.devicePixelRatio || 1, kind = this.small ? 'small' : 'large'
+    const dpr = this.fine.ratio(this.cssW, this.cssH, Math.min(screen, 3, Math.sqrt(MOST[kind] * this.sharp / area)))
     const W = Math.max(2, Math.round(this.cssW * dpr)), H = Math.max(2, Math.round(this.cssH * dpr))
+    this.glow = this.fine.on ? 1 : Math.max(1, dpr / Math.min(screen, 2, Math.sqrt(PAINTED[kind] / area)))
     const scale = this.fixedScale || Math.min(1, Math.sqrt((this.small ? .5e6 : 1.05e6) * this.quality / (W * H)))
     const w = Math.max(2, Math.round(W * scale)), h = Math.max(2, Math.round(H * scale))
     if (W !== this.W || H !== this.H) {
+      const history = [makeTexture(gl, W, H), makeTexture(gl, W, H)], targets = history.map(texture => makeTarget(gl, texture))
+      // The same picture with more or fewer pixels carries on from what is there: nobody sees it change.
+      const same = this.history.length > 0 && !this.reset && Math.abs(W / H - this.W / this.H) < .01
+      if (same) {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.historyTargets[this.turn]); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, targets[this.turn])
+        gl.blitFramebuffer(0, 0, this.W, this.H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.LINEAR)
+      }
       this.W = W; this.H = H; this.canvas.width = W; this.canvas.height = H
       this.freeFull()
-      this.history = [makeTexture(gl, W, H), makeTexture(gl, W, H)]
-      this.historyTargets = this.history.map(texture => makeTarget(gl, texture))
-      let bw = W, bh = H
+      this.history = history; this.historyTargets = targets
+      let bw = Math.round(W / this.glow), bh = Math.round(H / this.glow)
       for (let i = 0; i < 7; i++) {
         bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1)
         const d = makeTexture(gl, bw, bh), u = makeTexture(gl, bw, bh)
         this.levels.push({ w: bw, h: bh, d, u, df: makeTarget(gl, d), uf: makeTarget(gl, u) })
       }
-      this.reset = true
-      this.backdrop.resize(W, H)
+      this.reset = !same; this.rested = 0
+      this.backdrop.resize(W, H, this.glow)
     }
     this.fitShip()
     if (w !== this.w || h !== this.h || !this.rig) {
@@ -230,18 +254,42 @@ export class GasRenderer {
   /** Next frame starts fresh instead of blending with the last one. */
   cut() { this.reset = true; this.ship?.cut() }
 
-  /** Fewer rays when frames come late, more again after a calm spell. `ms` is the time since the last frame. */
+  /**
+   * Fewer rays when frames come late, more again after a calm spell. `ms` is the time since the last frame. The middle
+   * one of many frames decides: while a world opens, a few always take long, and they say nothing about the ones to come.
+   */
   pace(ms: number) {
     if (this.fixedScale) return
-    if (this.fine.tick(ms / 1000)) { this.slow = 16; this.seen = 0; this.resize(); return }
-    if (ms > 200 || ++this.seen <= 40) return
-    this.slow = this.slow ? this.slow + (ms - this.slow) * .04 : 16
-    // first fewer rays, which hardly shows; then a slightly smaller picture, so that the soft gas never turns to blocks
-    if (this.slow > 21 && !this.fine.on && (this.quality > .45 || this.sharp > .45)) {
-      if (this.quality > .45) { this.ceiling = this.quality * .95; this.quality *= .84 } else this.sharp *= .8
-      this.slow = 16; this.seen = 0; this.resize()
+    if (this.fine.tick(ms / 1000)) { this.settle(); this.resize(); return }
+    if (ms > HITCH) { this.frames.length = 0; this.skip = SETTLE; return }
+    if (this.skip > 0) { this.skip--; return }
+    if (this.frames.push(strain(ms)) < FRAMES) return
+    const middle = this.frames.sort((a, b) => a - b)[FRAMES >> 1]
+    this.frames.length = 0
+    this.late = middle > 21 ? this.late + 1 : 0; this.easy = middle < 17.6 ? this.easy + 1 : 0
+    if (!this.fine.on && (this.late > 1 || middle > 40)) {
+      const far = middle > 40 ? .6 : .8
+      // first fewer rays, which only takes a moment longer to add up; then a smaller picture; then fewer still
+      if (this.quality > .7) this.quality *= far
+      else if (this.sharp > .42) this.sharp *= far
+      else if (this.quality > .4) this.quality *= far
+      else return
+      this.settle(); this.resize()
+    } else if (this.easy > 11 && this.tries < 3 && (this.quality < 1 || this.sharp < 1)) {
+      // What was too much a while ago may do now: the phone was busy with something else, or it has cooled down.
+      if (this.sharp < 1) this.sharp = Math.min(1, this.sharp * 1.25); else this.quality = Math.min(1, this.quality * 1.25)
+      this.tries++; this.settle(); this.resize()
     }
-    else if (this.slow < 17.6 && this.seen > 600 && this.quality * 1.12 < this.ceiling) { this.quality = Math.min(1, this.quality * 1.12); this.seen = 0; this.resize() }
+  }
+
+  private settle() { this.frames.length = 0; this.skip = SETTLE; this.late = this.easy = 0 }
+
+  /** How far the picture has moved since the last frame, in pixels, for an eye that turned or went on. */
+  private moved(view: GasView, before: GasView) {
+    const pixel = 2 * view.tanY / this.H, away = Math.hypot(...view.p)
+    const turned = Math.hypot(view.f[0] - before.f[0], view.f[1] - before.f[1], view.f[2] - before.f[2]) + Math.hypot(view.u[0] - before.u[0], view.u[1] - before.u[1], view.u[2] - before.u[2])
+    const went = Math.hypot(view.p[0] - before.p[0], view.p[1] - before.p[1], view.p[2] - before.p[2]) / away
+    return (turned + went + Math.abs(view.tanY - before.tanY) + Math.abs(view.mass - before.mass)) / pixel
   }
 
   private rays(view: GasView, w: number, h: number, before: GasView, jitter: readonly [number, number], gasStep: number, tall = this.H): Record<string, Uniform> {
@@ -279,30 +327,32 @@ export class GasRenderer {
       const before = this.before && !this.reset ? this.before : view
       const jitter = [halton(this.frame % 32 + 1, 2) - .5, halton(this.frame % 32 + 1, 3) - .5] as const
       const rush = Math.min(1, Math.abs(view.mass - before.mass) * 60)
+      this.calm += (Math.min(1, Math.max(0, 1.6 - this.moved(view, before))) - this.calm) * .3
+      this.rested = this.calm > .5 ? this.rested + 1 : 0
       this.draw(P.march, rig.cf, this.w, this.h, this.rays(view, this.w, this.h, before, jitter, step))
       const now = this.turn ^ 1
-      this.draw(P.taa, this.historyTargets[now], this.W, this.H, { uC: rig.c, uM: rig.m, uH: this.history[this.turn], uLo: [this.w, this.h], uHi: [this.W, this.H], uJit: jitter, uReset: this.reset ? 1 : 0, uRush: rush })
+      this.draw(P.taa, this.historyTargets[now], this.W, this.H, { uC: rig.c, uM: rig.m, uH: this.history[this.turn], uLo: [this.w, this.h], uHi: [this.W, this.H], uJit: jitter, uReset: this.reset ? 1 : 0, uRush: rush, uCalm: this.calm, uRested: this.rested })
       this.turn = now; this.reset = false
       const picture = softTexture = this.history[now]
 
       // the telescope's smear, done at a size where it spans only a few pixels
-      const sigma = view.smear > 0 ? view.smear / Math.hypot(...view.p) * this.H / 2 / view.tanY : 0
-      if (sigma > .3) {
-        const k = Math.min(5, Math.max(0, Math.floor(Math.log2(sigma / 2.2))))
+      const smear = view.smear > 0 ? view.smear / Math.hypot(...view.p) * this.H / 2 / view.tanY : 0
+      if (smear > .3) {
+        const k = Math.min(5, Math.max(0, Math.floor(Math.log2(smear / this.glow / 2.2)))), sigma = k ? smear / this.glow : smear
         if (!this.soft[k]) {
-          const w = Math.max(2, this.W >> k), h = Math.max(2, this.H >> k), t = makeTexture(gl, w, h), a = makeTexture(gl, w, h)
+          const { w, h } = k ? this.levels[k - 1] : { w: this.W, h: this.H }, t = makeTexture(gl, w, h), a = makeTexture(gl, w, h)
           this.soft[k] = { w, h, t, a, f: makeTarget(gl, t), af: makeTarget(gl, a) }
         }
         let source = picture, sw = this.W, sh = this.H
-        for (let i = 0; i < k; i++) { const l = this.levels[i]; this.draw(P.down, l.df, l.w, l.h, { uT: source, uPx: [1 / sw, 1 / sh], uFirst: 0 }); source = l.d; sw = l.w; sh = l.h }
+        for (let i = 0; i < k; i++) { const l = this.levels[i]; this.draw(P.down, l.df, l.w, l.h, { uT: source, uPx: [1 / sw, 1 / sh], uStep: [sw / l.w, sh / l.h], uFirst: 0 }); source = l.d; sw = l.w; sh = l.h }
         const s = this.soft[k], already = (4 ** k - 1) * .42, rest = Math.sqrt(Math.max(.16, (sigma * sigma - already) / 4 ** k))
         this.draw(P.gauss, s.af, s.w, s.h, { uT: source, uDir: [1, 0], uSig: rest })
         this.draw(P.gauss, s.f, s.w, s.h, { uT: s.a, uDir: [0, 1], uSig: rest })
-        softTexture = s.t; softShare = Math.min(1, (sigma - .3) / .7)
+        softTexture = s.t; softShare = Math.min(1, (smear - .3) / .7)
       }
 
       let source = picture, sw = this.W, sh = this.H
-      this.levels.forEach((l, i) => { this.draw(P.down, l.df, l.w, l.h, { uT: source, uPx: [1 / sw, 1 / sh], uFirst: i ? 0 : 1, uK: ship?.picture ?? this.blue, uShip: !i && ship?.picture ? view.ship : 0, uExp: LOOK.exposure * view.exposure }); source = l.d; sw = l.w; sh = l.h })
+      this.levels.forEach((l, i) => { this.draw(P.down, l.df, l.w, l.h, { uT: source, uPx: [1 / sw, 1 / sh], uStep: [sw / l.w, sh / l.h], uFirst: i ? 0 : 1, uK: ship?.picture ?? this.blue, uShip: !i && ship?.picture ? view.ship : 0, uExp: LOOK.exposure * view.exposure }); source = l.d; sw = l.w; sh = l.h })
       for (let i = this.levels.length - 2; i >= 0; i--) {
         const l = this.levels[i], next = this.levels[i + 1]
         this.draw(P.up, l.uf, l.w, l.h, { uT: i === this.levels.length - 2 ? next.d : next.u, uB: l.d, uPx: [1 / next.w, 1 / next.h], uSize: [l.w, l.h], uMix: .62 })

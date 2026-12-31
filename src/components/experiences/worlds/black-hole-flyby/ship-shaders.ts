@@ -26,10 +26,10 @@ void main(){ int k=int(gl_FragCoord.x);
   if(gl_FragCoord.y>2.){ const int A=5, B=12; float w=2.*uReach.x/7., x0=(float(k)-3.)*w; vec3 c=vec3(0.), m=vec3(0.);
     for(int j=0;j<B;j++)for(int i=0;i<A;i++){ float x=x0+((float(i)+.5)/float(A)-.5)*w, y=((float(j)+.5)/float(B)*2.-1.)*uReach.y;
       vec3 d=uAim*vec3(vec2(sin(x),1.)*vec2(cos(y),sin(y)),cos(x)*cos(y)); vec4 q=textureLod(uAround,d,uLod-1.); q.rgb*=cos(y)*w*2.*uReach.y/float(A*B); c+=q.rgb; m+=d*dot(q.rgb,Y); }
-    o=gl_FragCoord.y<3.?vec4(mix(vec3(dot(c,Y)),c,.8),1.):vec4(normalize(m+uAim*vec3(sin(x0),0.,cos(x0))*1e-6),1.); return; } vec3 s=vec3(0.); const int N=32; float w=0.;
+    o=gl_FragCoord.y<3.?vec4(mix(vec3(dot(c,Y)),c,.8),1.):vec4(normalize(m+uAim*vec3(sin(x0),0.,cos(x0))*1e-6),1.); return; } vec3 s=vec3(0.); const int N=16; float w=0.;
   for(int f=0;f<6;f++)for(int y=0;y<N;y++)for(int x=0;x<N;x++){ vec2 p=(vec2(x,y)+.5)/float(N)*2.-1.;
     vec3 d=f==0?vec3(1.,-p.y,-p.x):f==1?vec3(-1.,-p.y,p.x):f==2?vec3(p.x,1.,p.y):f==3?vec3(p.x,-1.,-p.y):f==4?vec3(p.x,-p.y,1.):vec3(-p.x,-p.y,-1.);
-    float l=dot(d,d), a=1./(l*sqrt(l)); d/=sqrt(l); w+=a; s+=(gl_FragCoord.y<1.?textureLod(uAround,d,uLod).rgb:textureLod(uSky,uAxes*d,3.).rgb*uVault)*basis(k,d)*a; }
+    float l=dot(d,d), a=1./(l*sqrt(l)); d/=sqrt(l); w+=a; s+=(gl_FragCoord.y<1.?textureLod(uAround,d,uLod+1.).rgb:textureLod(uSky,uAxes*d,4.).rgb*uVault)*basis(k,d)*a; }
   s*=12.566371/w; o=vec4(mix(vec3(dot(s,Y)),s,.8),1.); }`
 
 /** Patterns for each material, drawn once: rg the slope, b how light, a how rough. */
