@@ -17,6 +17,7 @@ import { blend, light, Press, shine, type Air, type Seam, type Sheet } from './p
 import { Ribosome } from './ribosome'
 import { GAP, GATE, HELD, YARD } from './road'
 import { soft } from './strand'
+import { strain } from '~/lib/frame-pace'
 
 export type Files = { nucleus: string; pore: string; ribosome: string; blood: string }
 /** Where the eye stands: around a point, turned and raised, so far away. `x` and `y` move the subject off the middle, in shares of the picture. */
@@ -145,7 +146,7 @@ export class Theatre {
   private run = (now: number) => {
     this.raf = requestAnimationFrame(this.run); const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 1 / 60; this.last = now
     // Draw fewer pixels when the frames come slowly.
-    this.slow = mix(this.slow, dt, 0.04); if (this.slow > 1 / 32 && this.ratio > 1 && this.time > 6) { this.ratio = Math.max(1, this.ratio * 0.84); this.slow = 0; this.resize() }
+    this.slow = mix(this.slow, strain(dt), 0.04); if (this.slow > 1 / 32 && this.ratio > 1 && this.time > 6) { this.ratio = Math.max(1, this.ratio * 0.84); this.slow = 0; this.resize() }
     this.step(dt)
   }
   step(dt: number) {

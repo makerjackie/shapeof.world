@@ -8,6 +8,7 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { FOV } from './layout'
 import { snapshot } from './photo'
 import { smallDevice } from './textures'
+import { strain } from '~/lib/frame-pace'
 
 // The site shell also accepts first-generation WebGL. Three's current renderer
 // needs WebGL 2. Failing inside Canvas's async setup bypasses React boundaries.
@@ -48,7 +49,7 @@ function Guard({ setLost, recover, ease }: { setLost: (v: boolean) => void; reco
   }, [canvas, recover, setLost])
   useFrame((_, dt) => {
     if (document.hidden || dt > .3 || warmup.current-- > 0) return
-    slow.current = Math.max(0, slow.current + (dt > .037 ? 1 : -1))
+    slow.current = Math.max(0, slow.current + (strain(dt) > .037 ? 1 : -1))
     if (slow.current < 17) return
     warmup.current = 30; slow.current = 0; ease()
   })

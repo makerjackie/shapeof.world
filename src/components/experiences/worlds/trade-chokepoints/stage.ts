@@ -8,6 +8,7 @@ import { bar, hull, posts } from './hulls'
 import { along, EDGES, GATES, latitude, mercator, SHEETS, type Cargo, type Closed, type GateId, type Spot, type Voyage } from './network'
 import { Fleet, type Scale } from './fleet'
 import * as glsl from './shaders'
+import { strain } from '~/lib/frame-pace'
 
 const files = import.meta.glob<string>('./art/*.webp', { eager: true, query: '?url', import: 'default' })
 const RAD = Math.PI / 180
@@ -337,7 +338,7 @@ export class Stage {
     this.last = now
     if (!this.ready) return
     // A phone that cannot keep up gets fewer pixels, not fewer ships.
-    this.slow += (real > .024 ? real : -real * .5); this.slow = Math.max(0, this.slow)
+    this.slow += (strain(real) > .024 ? real : -real * .5); this.slow = Math.max(0, this.slow)
     if (this.slow > 1.6 && this.dpr > 1 && !document.hidden) { this.slow = 0; this.dpr = Math.max(1, this.dpr - .35); this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(this.width, this.height, false); this.uniforms.uView.value.set(this.width * this.dpr, this.height * this.dpr) }
     this.advance(dt); this.draw()
   }

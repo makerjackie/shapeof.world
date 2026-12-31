@@ -9,6 +9,7 @@ import type { Moment, Sky, Vec } from './moment'
 import { Space, pathColours, planetColour, sunColours, type Colour } from './space'
 import { Fill, Stage, lightTarget } from './stage'
 import { HOME_YAW, crowdCourse, spin, twin, type Dance, type Twin } from './story'
+import { strain } from '~/lib/frame-pace'
 
 export type ModeId = 'look' | 'space' | 'nudge' | 'fate' | 'dance'
 export type FateId = 'jumble' | 'pair' | 'real'
@@ -114,7 +115,7 @@ export class Theatre {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
     if (this.live.still && !this.live.playing && now > this.awakeUntil && this.stage.fade === 1) return
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
-    this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
+    this.slow = mix(this.slow || strain(delta), strain(delta), 0.05); this.counted++
     if (this.counted > 80 && this.stage.fade > 0.99 && this.slow > 0.0215 && this.quality > 0.3) { this.quality *= 0.72; this.counted = 0; this.slow = 0; this.fit() }
     this.onTick(delta); this.paint(delta)
     // The first shader compilation can take longer than the entire quiet

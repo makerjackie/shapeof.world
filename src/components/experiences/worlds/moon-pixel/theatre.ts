@@ -10,6 +10,7 @@ import { Mirror, Opening } from './opening'
 import { Road, type Frame } from './road'
 import { Sky } from './sky'
 import { Pictures, Stage } from './stage'
+import { strain } from '~/lib/frame-pace'
 
 export type ModeId = 'ride' | 'gap' | 'ball'
 export type Files = { disc: string; limb: string; sky: string; city: CityFiles & { region: string } }
@@ -139,7 +140,7 @@ export class Theatre {
     this.raf = requestAnimationFrame(this.run)
     const dt = this.last ? Math.min(.25, (now - this.last) / 1000) : 1 / 60; this.last = now
     // Draw fewer pixels when the frames come slowly.
-    this.slow = mix(this.slow, dt, .04); if (this.slow > 1 / 34 && this.ratio > 1 && this.time > 2) { this.ratio = Math.max(1, this.ratio * .82); this.slow = 0; this.resize() }
+    this.slow = mix(this.slow, strain(dt), .04); if (this.slow > 1 / 34 && this.ratio > 1 && this.time > 2) { this.ratio = Math.max(1, this.ratio * .82); this.slow = 0; this.resize() }
     this.step(dt)
   }
   step(dt: number) {

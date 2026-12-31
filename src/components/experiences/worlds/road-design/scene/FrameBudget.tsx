@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type ComponentRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import type { OrbitControls } from '@react-three/drei'
+import { strain } from '~/lib/frame-pace'
 
 /** Keep long exposures and dense street façades responsive on smaller GPUs. */
 export function FrameBudget({version,onDprChange}:{version:string;onDprChange?:(dpr:number)=>void}) {
@@ -26,7 +27,7 @@ export function FrameBudget({version,onDprChange}:{version:string;onDprChange?:(
   useFrame((state, delta) => {
     if (document.hidden || delta > 0.2 || performance.now() < settleUntil.current) return
     const window = sample.current
-    window.elapsed += delta; window.frames++
+    window.elapsed += strain(delta); window.frames++
     if (window.elapsed < 1.5) return
     const average = window.elapsed / window.frames
     const ceiling = Math.min(1.5, devicePixelRatio), current = state.viewport.dpr

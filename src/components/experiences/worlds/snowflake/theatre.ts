@@ -2,6 +2,7 @@
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { Fine } from '~/lib/fine-screen'
+import { strain } from '~/lib/frame-pace'
 import { Flake, Growers } from './flake'
 import { Form } from './form'
 import { Backdrop, Plate, type Pose } from './ice'
@@ -112,7 +113,7 @@ export class Theatre {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
     if (this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
-    this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted++ % 20 === 0) this.bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
+    this.slow = mix(this.slow || strain(delta), strain(delta), 0.05); if (this.counted++ % 20 === 0) this.bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
     if (this.counted > 90 && this.slow > 0.0235 && this.quality > 0.3) { this.quality *= 0.72; this.counted = 0; this.slow = 0; this.fit() }
     this.growers.tick(); this.onTick(delta); this.paint(delta); this.fine.show(this.stage.gl)
   }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { isWorldPaused } from '~/lib/world-playback'
+import { strain } from '~/lib/frame-pace'
 import { Assembly } from './assembly'
 import { Faults, type Face } from './faults'
 import { StageRoom, type Room } from './frame'
@@ -157,7 +158,7 @@ export class Theatre {
   /** Test a smaller render target once if drawing costs multiple frames. If
    * the bottleneck is elsewhere restore full resolution, even on a slow GPU. */
   private adapt(dt: number) {
-    this.slow = mix(this.slow || dt, dt, .05); this.counted++
+    this.slow = mix(this.slow || strain(dt), strain(dt), .05); this.counted++
     if (this.counted < 100 || this.stage.fade < 1 || this.stage.keep > 0) return
     if (this.before && this.slow > this.before * .92) {
       this.quality /= .75; this.before = 0; this.counted = -1800; this.fit()

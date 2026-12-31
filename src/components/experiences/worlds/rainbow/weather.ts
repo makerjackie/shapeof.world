@@ -5,6 +5,7 @@
  * puddle and every drop looks up its own angle from the antisolar direction.
  */
 import { Fine } from '~/lib/fine-screen'
+import { strain } from '~/lib/frame-pace'
 
 import type { Painted } from './drop/probe'
 import type { RainbowProfile } from './rainbow-optics'
@@ -480,7 +481,7 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
       } else verySlowFrames = 0
       last = now
       if (fine.tick(gap / 1000) || fine.on) slow = seen = 0
-      else if (gap < 200) { slow += gap; seen++ }
+      else if (gap < 200) { slow += strain(gap); seen++ }
       if (seen === 45) {
         if (slow / seen > 21 && budget > 420_000) budget *= 0.72
         slow = seen = 0

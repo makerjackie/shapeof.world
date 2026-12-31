@@ -52,6 +52,7 @@ import { worldThumbnail } from '~/lib/posters'
 import { userFacingSources } from '~/lib/world-sources'
 import { attributedShareUrl } from '~/lib/share-url'
 import { withShareState } from '~/lib/share-state'
+import { learnRhythm } from '~/lib/frame-pace'
 import {
   exitMobileBrowserFullscreen,
   requestMobileBrowserFullscreen,
@@ -227,6 +228,8 @@ function ExperienceShellView({
     : (world.index ?? '')
   const displayTotal = navigation.displayTotal
   const showSoundToggle = world.audioPolicy !== 'world-owned'
+  // While the world is still being fetched: a phone that saves power shows half as many frames.
+  useEffect(() => learnRhythm(), [])
   useEffect(() => {
     const shellClass = 'experience-shell-active'
     document.documentElement.classList.add(shellClass)

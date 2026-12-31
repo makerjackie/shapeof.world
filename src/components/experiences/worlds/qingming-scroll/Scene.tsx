@@ -8,6 +8,7 @@ import signs from './signs.webp'
 import { listen, type Taps } from './hands'
 import { World, type Shot } from './world'
 import { film } from '~/components/experiences/world-kit/film'
+import { unhurried } from '~/lib/frame-pace'
 
 export type Mark = { id: string; label: string; at: readonly [number, number, number]; always?: boolean }
 type Handlers = Taps & { onReady: (w: World) => void; onFrame: () => void }
@@ -46,7 +47,7 @@ export function Scene({ first, engine, marks, near = 1e9, onReady, onTap, onTwic
     <>
       <Canvas shadows="percentage" dpr={dpr} gl={{ antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false }} flat>
         {watching}
-        <PerformanceMonitor flipflops={3} bounds={() => [33, 58]} onDecline={() => { if (finer) return; if (sharp > 1) setSharp(d => Math.max(1, d - 0.25)); else engine.current?.relax() }} />
+        <PerformanceMonitor flipflops={3} bounds={() => [33, 58]} onDecline={() => { if (finer || unhurried()) return; if (sharp > 1) setSharp(d => Math.max(1, d - 0.25)); else engine.current?.relax() }} />
         <Suspense fallback={null}><Stage first={first} engine={engine} marks={marks} layer={layer} near={near} handlers={handlers} /></Suspense>
       </Canvas>
       <div ref={layer} className="qm-pins" data-experience-overlay="true">

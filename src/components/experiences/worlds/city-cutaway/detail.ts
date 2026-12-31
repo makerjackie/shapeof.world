@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { smooth } from './model'
 import { build, texture, type Workshop, type XYZ } from './workshop'
+import { strain } from '~/lib/frame-pace'
 
 /** Follow sustained frame cost, independently of Fine's supersampling.
  * A lone missed frame (loading, garbage collection or switching tabs)
@@ -22,6 +23,7 @@ export class DrawingDensity {
 
   tick(seconds: number) {
     if (seconds <= 0 || seconds > .22) return false
+    seconds = strain(seconds)
     const budget = 1 / (this.mobile ? 45 : 55)
     this.elapsed += Math.min(seconds, .05)
     if (seconds > budget) ++this.misses

@@ -16,6 +16,7 @@ import { Film } from './tone'
 import { limitedHeart, lowerHeartDensity } from './quality'
 import { Tour, type Trip } from './Tour'
 import { film } from '~/components/experiences/world-kit/film'
+import { unhurried } from '~/lib/frame-pace'
 
 export type Mode = 'beat' | 'open' | 'follow' | 'signal' | 'rate'
 const UP = new T.Vector3(0, 1, 0)
@@ -267,7 +268,7 @@ export function Scene({ view, trip, mode, resting, shot, shotKey, reset, spin, p
         {watching}
         <PerformanceMonitor iterations={8}
           onDecline={({ averages }) => {
-            if (!finer && !('__film' in globalThis)) setSharp(d => lowerHeartDensity(d, window.devicePixelRatio, averages))
+            if (!finer && !unhurried() && !('__film' in globalThis)) setSharp(d => lowerHeartDensity(d, window.devicePixelRatio, averages))
           }}
           onIncline={() => { if (sharp < 1) setSharp(1) }} />
         <color attach="background" args={['#020203']} />

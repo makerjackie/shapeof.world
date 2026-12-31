@@ -6,6 +6,7 @@ import { HIGH, Machine, STEPS } from './machine'
 import { openNet, openSchool, order, think, THREE, ONE, TWO } from './model'
 import { Stage } from './stage'
 import { cat, closing, digits, ink, letterA, SIDE, three, trace, type Drawing } from './strokes'
+import { strain } from '~/lib/frame-pace'
 
 export type ModeId = 'look' | 'write' | 'layers' | 'learn'
 export type Preset = 'three' | 'eight' | 'letter' | 'cat' | 'blank'
@@ -110,7 +111,7 @@ export class Theatre {
   }
   private step(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
-    this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
+    this.slow = mix(this.slow || strain(delta), strain(delta), 0.05); this.counted++
     if (this.counted > 80 && this.stage.fade > 0.99 && this.slow > 0.0215 && this.quality > 0.4) this.sharpen(0.75)
     // A busy moment, such as the page still loading, should not leave the picture soft for good.
     else if (this.counted > 300 && this.slow < 0.0178 && this.quality < 1 && this.climbs < 3) { this.climbs++; this.sharpen(1 / 0.75) }

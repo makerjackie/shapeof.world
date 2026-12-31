@@ -11,6 +11,7 @@ import type { Atlas } from './atlas-file'
 import { Body, onStage, pieceAt, type Key, type Lives, type Mode, type View } from './Body'
 import { bandOf, isUpright, NameMover, type Band, type Tag, type TagRefs } from './Names'
 import { film } from '~/components/experiences/world-kit/film'
+import { unhurried } from '~/lib/frame-pace'
 
 export type Shot = { at: [number, number, number]; from: [number, number, number]; radius: number; wide: number }
 const UP = new T.Vector3(0, 1, 0), THIGHEST = 1.7
@@ -143,7 +144,7 @@ export function Scene({ bodies, view, lives, mode, shot, shotKey, reset, spin, c
   return (
     <Canvas aria-label={label} shadows={plain ? false : { type: T.PCFShadowMap }} dpr={dpr} camera={{ fov: 24, near: .02, far: 120 }} gl={{ antialias: false, powerPreference: 'high-performance' }}>
       {watching}
-      <PerformanceMonitor flipflops={2} onDecline={() => setSharp(d => Math.max(1, d - .35))} />
+      <PerformanceMonitor flipflops={2} onDecline={() => { if (!unhurried()) setSharp(d => Math.max(1, d - .35)) }} />
       {wall ? <primitive attach="background" object={wall} /> : <color attach="background" args={['#5a616e']} />}
       <Lamps plain={plain} reach={Math.max(.12, Math.min(1.25, shot.radius * 1.4))} />
       <Ticker onTick={onTick} /><Floor who="her" lives={lives} view={view} /><Floor who="him" lives={lives} view={view} />

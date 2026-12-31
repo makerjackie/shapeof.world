@@ -12,6 +12,7 @@ import type { ModeId } from './share'
 import { GroundView, skyDir, type SkyView } from './sky'
 import { FILES, Pictures } from './textures'
 import { film } from '~/components/experiences/world-kit/film'
+import { unhurried } from '~/lib/frame-pace'
 
 export type Live = { epoch: number; tilt: number }
 export type ClockFace = 'now' | 'west' | 'dates'
@@ -301,7 +302,7 @@ export function Scene(props: Props) {
   return (
     <Canvas dpr={ratio} camera={{ position: [0, 0, 8], fov: FOV, near: .1, far: 1000 }} gl={{ antialias: true, alpha: false, powerPreference: 'high-performance', stencil: false }}
       onCreated={({ gl }) => { gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1; gl.setClearColor('#050a16') }}>
-      <PerformanceMonitor bounds={() => [36, 58]} flipflops={3} onDecline={() => setRatio(r => Math.max(1, r * .82))} />
+      <PerformanceMonitor bounds={() => [36, 58]} flipflops={3} onDecline={() => { if (!unhurried()) setRatio(r => Math.max(1, r * .82)) }} />
       <Director {...props} />
     </Canvas>
   )

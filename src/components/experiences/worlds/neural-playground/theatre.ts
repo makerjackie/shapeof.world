@@ -12,6 +12,7 @@ import type { Size } from './net'
 import type { PaintingId } from './pictures'
 import { Fill, Stage } from './stage'
 import { around, clamp, frame, mix, RAD, still, type Hand, type View } from './view'
+import { strain } from '~/lib/frame-pace'
 
 export { still }
 export const MODES = ['learn', 'hill', 'parts', 'test', 'play'] as const
@@ -91,7 +92,7 @@ export class Theatre {
   }
   private beat(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
-    this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
+    this.slow = mix(this.slow || strain(delta), strain(delta), 0.05); this.counted++
     if (this.counted > 90 && this.stage.fade > 0.99 && this.slow > 0.0215 && this.quality > 0.36) this.sharpen(0.75)
     else if (this.counted > 300 && this.slow < 0.0178 && this.quality < 1 && this.climbs < 3) { this.climbs++; this.sharpen(1 / 0.75) }
     this.onTick(delta); this.paint(delta)

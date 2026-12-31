@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 
 import { Fine } from '~/lib/fine-screen'
+import { strain } from '~/lib/frame-pace'
 
 import { CELL_M, GRID } from './landscape-model'
 import { LAND, LAND_VERTEX, LIGHT, MIX, NOISE, RAIN, RAIN_VERTEX, RELIEF, SCREEN, SKY } from './shaders'
@@ -327,7 +328,7 @@ export class LandscapeScene {
   /** 画不过来的设备，少画一些像素。 */
   private keepUp(seconds: number) {
     if (this.fine.on || seconds > 0.2) return
-    this.slow = this.slow * 0.97 + (seconds > 0.024 ? 0.03 : 0)
+    this.slow = this.slow * 0.97 + (strain(seconds) > 0.024 ? 0.03 : 0)
     if (this.slow < 0.5 || this.scale < 0.6) return
     this.scale *= 0.84
     this.slow = 0

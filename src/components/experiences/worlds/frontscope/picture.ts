@@ -2,6 +2,7 @@
 import { clamp, journey, layout, mix, ramp, skyAt, sunshine, townAt, wind, type Kind, type Layout } from './model'
 import { CELLS, CLOUDS, GLASS, NOISE, SHAPE, SIDE, SKY, SMOKE, SMOKE_VERTEX, VERTEX, WALL } from './shaders'
 import { CHIMNEYS, STRIP, VIEW } from './valley'
+import { strain } from '~/lib/frame-pace'
 
 export type Place = 'side' | 'window'
 export type Pose = { place: Place; kind: Kind; s: number; /** The first picture has the town further to the right, clear of the title. */ open?: boolean }
@@ -186,7 +187,7 @@ export class Picture {
   /** Fewer cloud pixels when frames come late. */
   private watch(dt: number) {
     if (this.settle-- > 0 || '__film' in globalThis) return
-    this.counted++; if (dt > .0205) this.late++
+    this.counted++; if (strain(dt) > .0205) this.late++
     if (this.counted < 40) return
     if (this.late > 11 && this.level < LEVELS.length - 1) { this.level++; this.settle = 20 }
     this.counted = this.late = 0

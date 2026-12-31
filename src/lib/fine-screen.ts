@@ -1,4 +1,5 @@
 import { Average } from '~/lib/fine-filter'
+import { strain } from '~/lib/frame-pace'
 import { safeLocalStorage, safeSessionStorage } from '~/lib/storage'
 
 /**
@@ -91,6 +92,7 @@ export class Fine {
     // One long stop: the page was away, or something was being made ready. More of them mean that every frame takes this long.
     if (seconds > 0.25 && !this.stopped) { this.rest(); this.stopped = true; return false }
     if (this.skip > 0) { this.skip -= Math.max(1, seconds * SETTLE); return false }
+    seconds = strain(seconds)
     if (seconds > MISSED) this.missed += seconds > 0.1 ? 2 : 1
     // A computer that is far too slow is not made to wait for the rest of the measurement.
     if (this.times.push(seconds) < FRAMES && this.missed < MANY) return false

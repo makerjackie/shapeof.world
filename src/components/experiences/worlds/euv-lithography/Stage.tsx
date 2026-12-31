@@ -5,6 +5,7 @@ import { Vector2, type PerspectiveCamera } from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { isWorldPaused } from '~/lib/world-playback'
+import { strain } from '~/lib/frame-pace'
 import { Finish } from './Finish'
 import { smooth } from './math'
 import type { Control, Place, PlaceId, Reading, Size } from './places'
@@ -99,7 +100,7 @@ function Room({ control, onRead, onSlow, simple, intro, arrive }: Props & { onSl
     }
     if (world.opening) world.opening.group.visible = false
     // Smooth motion matters more than the last bit of sharpness: a machine that cannot keep up draws fewer pixels.
-    if (raw < 0.2) { now.frames++; now.waited += raw }
+    if (raw < 0.2) { now.frames++; now.waited += strain(raw) }
     if (now.waited > 1.5) { const least = size.width <= 720 ? 1.1 : 0.85; if (now.frames / now.waited < 47 && viewport.dpr > least) onSlow(Math.max(least, viewport.dpr * 0.84)); now.frames = now.waited = 0 }
     const waiting = wanted === 'light' && now.place !== wanted && !world.machine.ready(now.place && now.out < veil.out ? 6 : 28)
     if (waiting && !now.place) { world.finish.veil = 1; return }

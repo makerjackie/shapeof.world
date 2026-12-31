@@ -11,6 +11,7 @@ import { Ground } from './Ground'
 import { Impact } from './Impact'
 import type { PlaceId } from './model'
 import type { LayerId } from './timeline'
+import { unhurried } from '~/lib/frame-pace'
 
 export type ModeId = 'fall' | 'hole' | 'globe' | 'stand' | 'after'
 /** What the scenes read every frame: the slider position and what it stands for (seconds, minutes or years). */
@@ -29,7 +30,7 @@ export function Scene({ mode, opening, layer, place, clear, now, onTick, tags, c
   return (
     <Canvas flat dpr={dpr} camera={{ fov: 38, near: .05, far: 6000 }} gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}>
       {watching}
-      <PerformanceMonitor bounds={() => [38, 58]} flipflops={3} onDecline={() => { if (!finer) setUsual(d => Math.max(.75, d * .8)) }} />
+      <PerformanceMonitor bounds={() => [38, 58]} flipflops={3} onDecline={() => { if (!finer && !unhurried()) setUsual(d => Math.max(.75, d * .8)) }} />
       <color attach="background" args={['#05070a']} />
       <Clock onTick={onTick} />
       <Suspense fallback={null}>

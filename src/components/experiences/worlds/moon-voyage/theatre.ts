@@ -13,6 +13,7 @@ import { clamp, mix, RAD } from './math'
 import { chapterAt, chapters, clockAt, LANDED, type ChapterId } from './mission'
 import { newBodies, PICTURES, Planets } from './planets'
 import { Stage } from './stage'
+import { strain } from '~/lib/frame-pace'
 
 export type ModeId = 'ride' | 'fly' | 'apart'
 export type Live = {
@@ -146,7 +147,7 @@ export class Theatre {
     }
     // Exclude downloads, tab switching and the first shader compilations.
     if (this.waiting === 0 && !idle && this.stage.fade >= 1) {
-      this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
+      this.slow = mix(this.slow || strain(delta), strain(delta), 0.05); this.counted++
       // Keep brief, hot close-ups (F-1 engines and the reentry plasma) at
       // full size above 32 fps. Reallocating the render targets mid-shot
       // costs more than a few marginally slower frames.

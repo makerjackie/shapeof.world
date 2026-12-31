@@ -5,6 +5,7 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { Fine } from '~/lib/fine-screen'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { cancelWorldFrame, requestWorldFrame, subscribeWorldPlayback } from '~/lib/world-playback'
+import { strain } from '~/lib/frame-pace'
 import { compound } from './compound'
 import { Director, type Guide, type Live } from './director'
 import { gestures } from './gestures'
@@ -83,7 +84,7 @@ export function Scene(props: SceneProps) {
       const density = (s: number) => {
         if (fine.tick(s)) later()
         if (fine.on || s <= 0 || s > .22) return
-        if (s > .027) late++
+        if (strain(s) > .027) late++
         if (++count < 48) return
         if (late > 15 && throttled > .6) { throttled = Math.max(.6, throttled * .84); later() }
         quick = late < 2 ? quick + 1 : 0

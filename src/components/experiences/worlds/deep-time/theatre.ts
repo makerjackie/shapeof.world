@@ -2,6 +2,7 @@
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { Fine } from '~/lib/fine-screen'
+import { strain } from '~/lib/frame-pace'
 import { Eras } from './eras'
 import { Globe, type Pictures, type Scene } from './globe'
 import { Marks } from './marks'
@@ -152,7 +153,7 @@ export class Theatre {
     if (!this.globe || !this.plates) return
     if (this.counted > 0 && this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
-    if (this.counted > 0) { this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted > 80 && this.slow > 0.0225 && this.level < 3) { this.level++; this.counted = -10; this.slow = 0; this.fit() } else if (this.counted > 1200 && this.slow < 0.0175 && this.level && this.raised < 2) { this.raised++; this.level--; this.counted = -10; this.slow = 0; this.fit() } }
+    if (this.counted > 0) { this.slow = mix(this.slow || strain(delta), strain(delta), 0.05); if (this.counted > 80 && this.slow > 0.0225 && this.level < 3) { this.level++; this.counted = -10; this.slow = 0; this.fit() } else if (this.counted > 1200 && this.slow < 0.0175 && this.level && this.raised < 2) { this.raised++; this.level--; this.counted = -10; this.slow = 0; this.fit() } }
     const l = this.live, n = this.now, s = this.stage, quick = l.calm, before = n.age; this.seconds += quick ? 0 : delta; this.more()
     if (l.opening) { // Back to the old sea and home again, slowly.
       if (this.eras.count > 3 || quick) this.drift += delta; const d = quick ? 999 : this.drift, there = ease(2.2, 17, d), again = quick ? 0 : ease(24, 46, d); if (d > 50 && !quick) this.drift = 0; n.age = quick ? FIRST : FIRST * (there - again); if (Math.abs(n.age - l.age) > 0.5) l.age = n.age

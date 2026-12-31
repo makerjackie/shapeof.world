@@ -1,5 +1,6 @@
 import { haptic } from '~/lib/app-bridge'
 import { observeWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
+import { strain } from '~/lib/frame-pace'
 import {
   bead, coast, crossing, DEEPEST, DESCENT, dive, fly, framing, ease, gesture, INLET, laps, period, pointAt,
   project, SPIRAL, STAR, trace, TRIANGLE, type Camera, type Chapter, type Frame, type Point,
@@ -529,7 +530,7 @@ export class Coast {
       // Change resolution only after a sustained change in cadence. Input
       // gaps and initial shader compilation say little about GPU throughput.
       if ((flight || this.state.moving) && dt > 0) {
-        this.frameTime += Math.min(.034, dt)
+        this.frameTime += Math.min(.034, strain(dt))
         if (++this.frameCount === 18) {
           const mean = this.frameTime / this.frameCount
           const budget = this.frame.w < 760 || this.frame.h < 520 ? .0197 : .0169

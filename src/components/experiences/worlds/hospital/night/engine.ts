@@ -7,6 +7,7 @@ import { hourAt } from './hours'
 import { bays, extraBay, FLOORS, LIFT, lightAt, wardOf } from './places'
 import { BEDS, type Night } from './model'
 import { cityMaterial, earthMaterial, peopleMaterial, propsMaterial, shadowMaterial, shared, shellMaterial, skyMaterial, trolleyMaterial } from './shaders'
+import { strain } from '~/lib/frame-pace'
 
 export type View = { yaw: number; pitch: number; zoom: number; x: number; y: number }
 export const still: View = { yaw: 0, pitch: 0, zoom: 1, x: 0, y: 0 }
@@ -104,7 +105,7 @@ export function createBuilding(canvas: HTMLCanvasElement, building: Building) {
     const { dt, night, minute } = frame
     fadeFloors(shared.floors.value, floorFocus(frame.stop, night, minute, frame.picked, frame.shot), dt, frame.still || frame.cut)
     if (dt > .001 && dt < .2 && !photo) {
-      frames++; spent += dt
+      frames++; spent += strain(dt)
       if (spent > 2) { const rate = frames / spent; slow = rate < 42 ? slow + 1 : 0; if (slow > 1 && quality > .6) { quality -= .15; slow = 0 } frames = spent = 0 }
     }
     clock += frame.still ? 0 : dt

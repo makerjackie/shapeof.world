@@ -2,6 +2,7 @@
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { Fine } from '~/lib/fine-screen'
+import { strain } from '~/lib/frame-pace'
 import { CELLS, Fault, LONG, METRES, TALL, YEARS, type Break } from './fault'
 import { heightAt, Land, loadMap, patches, type Map } from './land'
 import { HYPO, LARGER, TOWN_Y, TOWN_Z, world, X0, Z0, Z1 } from './shade'
@@ -119,7 +120,7 @@ void main() { vec2 p = (vUv - vec2(.6, .56)) * uShape; float d = length(p * vec2
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
     if (this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
-    this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted++ % 20 === 0) this.bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
+    this.slow = mix(this.slow || strain(delta), strain(delta), 0.05); if (this.counted++ % 20 === 0) this.bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
     if (this.counted > 90 && this.slow > 0.0235 && this.quality > 0.3) { this.quality *= 0.74; this.counted = 0; this.slow = 0; this.fit() }
     // A passing hiccup should not cost sharpness for good, so it is tried again, twice.
     else if (this.counted > 600 && this.quality < 1 && this.slow < 0.0178 && this.tries < 2) { this.tries++; this.quality = Math.min(1, this.quality / 0.74); this.counted = 0; this.fit() }

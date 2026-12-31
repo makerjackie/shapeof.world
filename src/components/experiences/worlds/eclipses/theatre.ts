@@ -11,6 +11,7 @@ import { Space, type Camera } from './space'
 import { Stage, WHOLE, type Pane, type Shot } from './stage'
 import { lunarStory, solarStory, type Story } from './story'
 import { film } from '~/components/experiences/world-kit/film'
+import { strain } from '~/lib/frame-pace'
 
 export type ModeId = 'under' | 'chase' | 'tilt' | 'moon' | 'play'
 type Hand = { yaw: number; pitch: number; zoom: number }
@@ -185,7 +186,7 @@ export class Theatre {
     // Only moving frames should affect the screen resolution budget.
     if (this.stage.fine.tick(delta)) { this.stage.cap = this.cap; this.counted = 0; this.slow = 0 }
     // A machine that cannot keep up gets a slightly softer picture instead of a jerky one.
-    this.slow = mix(this.slow || delta, delta, .06); this.counted++
+    this.slow = mix(this.slow || strain(delta), strain(delta), .06); this.counted++
     if (this.counted > 70 && this.slow > .027 && this.cap > .85) { this.cap = this.cap > 1.6 ? 1.5 : this.cap > 1.2 ? 1.15 : .85; this.stage.cap = this.cap; this.counted = 0; this.slow = 0 }
     this.paint(delta); this.stage.fine.show(this.stage.gl)
   }

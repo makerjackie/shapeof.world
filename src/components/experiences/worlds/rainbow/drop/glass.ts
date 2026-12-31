@@ -5,6 +5,7 @@
  */
 import { STRAND } from './light'
 import { lightWay, type Place } from './place'
+import { strain } from '~/lib/frame-pace'
 
 const FULL = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }`
@@ -290,7 +291,7 @@ export function openGlass(canvas: HTMLCanvasElement) {
       if (gl.isContextLost() || !programs.length) return false
       const { width, height } = frame, now = performance.now(), gap = now - last
       last = now
-      if (gap < 200) { slow += gap; seen++ }
+      if (gap < 200) { slow += strain(gap); seen++ }
       if (seen === 45) {
         if (slow / seen > 21 && budget > 420_000) budget *= .72
         slow = seen = 0

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { texture } from './geometry'
 import { clamp } from './model'
+import { strain } from '~/lib/frame-pace'
 
 /** Original studio and sky reflection map, locally rasterised. The large light cards
  * give the steel, terrazzo and curved scanner covers different specular footprints. */
@@ -167,7 +168,7 @@ export function createDisplay(canvas: HTMLCanvasElement) {
     if (!sw || !sh) return
     const limit = still ? 4200000 : 2340000
     if (dt > .001 && dt < .23 && !still) {
-      frames++; elapsed += dt
+      frames++; elapsed += strain(dt)
       if (elapsed > 2.5 && frames > 12) {
         const fps = frames / elapsed
         if (fps < 28) slow++

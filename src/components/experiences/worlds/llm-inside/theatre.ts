@@ -2,6 +2,7 @@
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { Fine } from '~/lib/fine-screen'
+import { strain } from '~/lib/frame-pace'
 import { Beams, type Beam } from './beams'
 import { Boat } from './boat'
 import { LONG } from './delta'
@@ -102,7 +103,7 @@ export class Theatre {
   private step(now: number) {
     const delta = Math.min(.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
     if (this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
-    this.slow = mix(this.slow || delta, delta, .05); this.counted++; if (this.counted > 90 && this.slow > .0225 && this.quality > .35) { this.quality *= .75; this.counted = 0; this.slow = 0; this.fit() }
+    this.slow = mix(this.slow || strain(delta), strain(delta), .05); this.counted++; if (this.counted > 90 && this.slow > .0225 && this.quality > .35) { this.quality *= .75; this.counted = 0; this.slow = 0; this.fit() }
     this.onTick(delta); this.paint(delta); this.fine.show(this.stage.gl)
   }
 

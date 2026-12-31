@@ -4,6 +4,7 @@ import { act, direct, type Actor, type Track } from '../cast'
 import { carAt, FLOORS, LEVELS, ZONES, type CarView, type Run } from '../model'
 import { Fine } from '~/lib/fine-screen'
 import { cancelWorldFrame, requestWorldFrame } from '~/lib/world-playback'
+import { strain } from '~/lib/frame-pace'
 import lightUrl from '../assets/light.webp?url'
 import { Building } from './building'
 import type { Views } from '../views'
@@ -143,7 +144,7 @@ export class Stage {
   // ---- the frame
   private run_ = (now: number) => {
     this.raf = requestWorldFrame(this.run_); const dt = this.last ? Math.min(.1, (now - this.last) / 1000) : 1 / 60; this.last = now; if (!this.ready || document.hidden) return
-    if (this.fine.tick(dt)) this.resize(); this.age += dt; this.slow += (dt - this.slow) * .04
+    if (this.fine.tick(dt)) this.resize(); this.age += dt; this.slow += (strain(dt) - this.slow) * .04
     // Fewer pixels when the frames come slowly.
     if (this.age > 3 && this.slow > 1 / 44 && this.scale > .55 && !this.fine.on) { this.scale *= .86; this.slow = 1 / 60; this.age = 1; this.resize() }
     this.step(dt)

@@ -5,6 +5,7 @@ import * as T from 'three'
 import { useShareCapture } from '~/components/experiences/useShareableState'
 import { film } from '~/components/experiences/world-kit/film'
 import { isWorldPaused } from '~/lib/world-playback'
+import { strain } from '~/lib/frame-pace'
 import { SCREEN, screen, type Place, type Size } from './load'
 
 /** Turns the picture dark while one place makes way for another. */
@@ -26,7 +27,7 @@ function Room<Id extends string>({ cast, shown, onSlow }: { cast: Cast<Id>; show
   useShareCapture(() => { if (!showing.current) return null; cast.get(showing.current).frame(gl, last.current, 0); return gl.domElement.toDataURL('image/jpeg', 0.9) })
   useFrame((_, raw) => {
     const dt = isWorldPaused() || document.hidden ? 0 : Math.min(raw, 0.05), want = shown.current.place, now = pace.current
-    now.frames++; now.waited += raw
+    now.frames++; now.waited += strain(raw)
     if (now.waited > 2) { if (now.frames / now.waited < 46 && viewport.dpr > 1.05) onSlow(Math.max(1, viewport.dpr * 0.85)); now.frames = now.waited = 0 }
     last.current = { width: size.width, height: size.height, dpr: viewport.dpr, tall: size.width <= 720 && size.height > size.width || size.width / size.height < 0.9 }
     const next = cast.get(want), same = showing.current === want

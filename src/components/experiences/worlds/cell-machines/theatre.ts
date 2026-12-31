@@ -10,6 +10,7 @@ import { Crowd } from './crowd'
 import { Factory } from './factory'
 import { Street } from './street'
 import { Whole } from './whole'
+import { strain } from '~/lib/frame-pace'
 
 export type Files = { road: string; crowd: string; ribosome: string; copier: string; body: string }
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -72,7 +73,7 @@ export class Theatre {
   private run = (now: number) => {
     this.raf = requestAnimationFrame(this.run); const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 1 / 60; this.last = now
     // Draw fewer pixels when the frames come slowly.
-    this.slow = mix(this.slow, dt, 0.04); if (this.slow > 1 / 32 && this.ratio > 1 && this.time > 4) { this.ratio = Math.max(1, this.ratio * 0.84); this.slow = 0; this.resize() }
+    this.slow = mix(this.slow, strain(dt), 0.04); if (this.slow > 1 / 32 && this.ratio > 1 && this.time > 4) { this.ratio = Math.max(1, this.ratio * 0.84); this.slow = 0; this.resize() }
     this.step(dt)
   }
   step(dt: number) {

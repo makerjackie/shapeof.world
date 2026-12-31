@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { Vector3, type PerspectiveCamera } from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { isWorldPaused } from '~/lib/world-playback'
+import { strain } from '~/lib/frame-pace'
 import { createBlind } from './blind'
 import { createInside } from './inside'
 import { createIris } from './iris'
@@ -39,7 +40,7 @@ function Lab({ control, book, onRead, onSlow }: Props & { onSlow: (dpr: number) 
   useFrame((_, raw) => {
     const delta = isWorldPaused() ? 0 : Math.min(raw, 0.05), now = state.current, c = control.current, { rig } = world
     // Smooth motion matters more than the last bit of sharpness: a machine that cannot keep up draws fewer pixels.
-    if (raw < 0.2) { now.frames++; now.waited += raw }
+    if (raw < 0.2) { now.frames++; now.waited += strain(raw) }
     if (now.waited > 1.5) { const least = size.width <= 720 ? 1.2 : 0.9; if (now.frames / now.waited < 46 && viewport.dpr > least) onSlow(Math.max(least, viewport.dpr * 0.84)); now.frames = now.waited = 0 }
     if (c.flight > 0) { c.flight -= delta; if (c.flight <= 0) { c.flight = 0; c.set.place = 'retina'; now.flown = true } }
     if (now.place !== c.set.place) {

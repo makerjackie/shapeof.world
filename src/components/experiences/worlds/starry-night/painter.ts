@@ -1,4 +1,5 @@
 import { worldPrefersReducedMotion } from '~/lib/world-motion'
+import { strain } from '~/lib/frame-pace'
 import { film } from '~/components/experiences/world-kit/film'
 import cypressUrl from './art/cypress.webp?url'
 import flowUrl from './art/flow.webp?url'
@@ -281,7 +282,7 @@ export class Painter {
     const dt = this.before ? Math.min(0.05, (now - this.before) / 1000) : 1 / 60
     // Fewer pixels on a machine that cannot keep up.
     if (this.before && this.shown === 1) {
-      this.slow = Math.max(0, this.slow + (now - this.before > 23 ? 1 : -1.5))
+      this.slow = Math.max(0, this.slow + (strain(now - this.before) > 23 ? 1 : -1.5))
       if (this.slow > 45 && this.scale > 0.55) { this.scale *= 0.8; this.grow = Math.max(0.72, this.grow - 0.1); this.slow = 0; this.measure() }
     }
     this.before = now

@@ -26,6 +26,7 @@ import arrival from './art/arrival.webp'
 import portrait from './art/arrival-tall.webp'
 import landscape from './art/arrival-wide.webp'
 import { film } from '~/components/experiences/world-kit/film'
+import { unhurried } from '~/lib/frame-pace'
 
 const line = -LINE * Math.PI / 180, X = new T.Vector3(1, 0, 0), UP = new T.Vector3(0, 1, 0), FORWARD = new T.Vector3(0, 0, 1)
 /** Along the line from escape wheel to balance, and to its left; the close-up squares up to it. */
@@ -594,7 +595,7 @@ export function Scene({ state, view, bearing, stage, animated, open, quiet, focu
   return (<>
     <Canvas frameloop="demand" shadows={{ type: T.PCFShadowMap }} dpr={adaptive ? Math.min(dpr, motionDpr) : dpr} camera={{ fov: 26, near: 1, far: 900 }} gl={{ antialias: false, powerPreference: 'high-performance' }}>
       {watching}
-      {!dense && <PerformanceMonitor flipflops={2} onDecline={() => setSharp(d => Math.max(1, d - .35))} />}
+      {!dense && <PerformanceMonitor flipflops={2} onDecline={() => { if (!unhurried()) setSharp(d => Math.max(1, d - .35)) }} />}
       {glow ? <primitive attach="background" object={glow} /> : <color attach="background" args={['#424e60']} />}
       <primitive object={light} castShadow={!lean} />
       <Table stage={stage} />

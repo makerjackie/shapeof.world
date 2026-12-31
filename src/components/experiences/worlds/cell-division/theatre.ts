@@ -2,6 +2,7 @@
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { Fine } from '~/lib/fine-screen'
+import { strain } from '~/lib/frame-pace'
 import { barrels, Flesh, Tissue } from './flesh'
 import { Glass, lens, Outline } from './glass'
 import { HALF, poles, readLife, smooth, type Life, type Moment } from './life'
@@ -89,7 +90,7 @@ export class Theatre {
     this.raf = requestAnimationFrame(this.run); const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 1 / 60; this.last = now
     if (this.ready && this.fine.tick(dt)) { this.slow = 0; this.resize() }
     // Draw fewer pixels when the frames come slowly.
-    this.slow = mix(this.slow, dt, 0.04); if (this.slow > 1 / 32 && !this.fine.on && this.ratio > 1 && this.time > 4 && this.ready) { this.ratio = Math.max(1, this.ratio * 0.84); this.slow = 0; this.resize() }
+    this.slow = mix(this.slow, strain(dt), 0.04); if (this.slow > 1 / 32 && !this.fine.on && this.ratio > 1 && this.time > 4 && this.ready) { this.ratio = Math.max(1, this.ratio * 0.84); this.slow = 0; this.resize() }
     this.step(dt)
   }
   /** Where the eye would like to be. */

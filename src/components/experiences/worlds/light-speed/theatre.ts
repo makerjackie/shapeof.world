@@ -10,6 +10,7 @@ import { aim, eyeUniforms, View } from './view'
 import type { SidePictures } from './outside'
 import { Body, starsAt } from './there'
 import { Yard } from './yard'
+import { strain } from '~/lib/frame-pace'
 
 export type ModeId = 'fly' | 'lamp' | 'clock' | 'far'
 export type Hand = { yaw: number; pitch: number; zoom: number }
@@ -119,7 +120,7 @@ export class Theatre {
   }
   private step(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
-    this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
+    this.slow = mix(this.slow || strain(delta), strain(delta), 0.05); this.counted++
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
     if (this.counted > 80 && this.stage.fade > 0.99 && this.slow > 0.0215 && this.quality > 0.3) { this.quality *= 0.72; this.counted = 0; this.slow = 0; this.fit() }
     this.onTick(delta); this.paint(delta)

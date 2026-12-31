@@ -7,6 +7,7 @@ import { LANES, clamp, mix, smooth } from './model'
 import { FLOOR, createShelf, laneX } from './shelf'
 import type { MarketSound } from './sound'
 import type { Shop, StepId } from './story'
+import { strain } from '~/lib/frame-pace'
 
 type Lens = { eye: THREE.Vector3; look: THREE.Vector3; fov: number; sx: number; sy: number }
 /** Look at `look` from this direction, near enough that w × h metres fill the free part of the screen. */
@@ -200,7 +201,7 @@ export function createScene(canvas: HTMLCanvasElement, shop: Shop, en: boolean, 
     audio.mix(shop.step === 'behind' ? 0.9 : 0.3, inStore ? 0.6 : 0.2)
     if (force) return
     if (dt > 0 && dt < 0.12 && idle < 3) {
-      span += dt
+      span += strain(dt)
       frames++
       if (span > 2.5) {
         const fps = frames / span

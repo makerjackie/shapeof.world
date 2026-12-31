@@ -2,6 +2,7 @@
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { Fine } from '~/lib/fine-screen'
+import { strain } from '~/lib/frame-pace'
 import { skyGlsl } from './dusk'
 import { Land, loadLand, VENT } from './land'
 import { AIRLINER, cubeSide, DEEP, eruption, LID, pipeAt, stepUnder, TEAR_DEPTH, under, underAt, type EruptionId, type Under } from './model'
@@ -160,7 +161,7 @@ export class Theatre {
     if (this.counted++ % 20 === 0) this.bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
     if (this.counted > 0 && !this.making && this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
-    if (this.counted > 0 && !this.making) { this.slow = mix(this.slow || delta, delta, 0.05); if (this.counted > 80 && this.slow > 0.0225 && this.level < 3) { this.levels[this.shown ?? this.live.view]++; this.counted = -10; this.slow = 0; this.fit() } }
+    if (this.counted > 0 && !this.making) { this.slow = mix(this.slow || strain(delta), strain(delta), 0.05); if (this.counted > 80 && this.slow > 0.0225 && this.level < 3) { this.levels[this.shown ?? this.live.view]++; this.counted = -10; this.slow = 0; this.fit() } }
     const l = this.live, s = this.stage, quick = l.calm; this.seconds += quick ? 0 : delta
     if (l.view !== this.shown && this.shown && !this.making) { s.veil = Math.min(1, s.veil + delta / (quick ? 0.12 : 0.32)); if (s.veil >= 1) void this.enter(l.view) }
     else if (this.making) { if (this.making !== l.view) void this.enter(l.view) }

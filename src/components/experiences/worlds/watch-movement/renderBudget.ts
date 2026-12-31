@@ -1,3 +1,5 @@
+import { strain } from '~/lib/frame-pace'
+
 /** Keep a reflective surface on a small GPU. Only suspend expensive passes
  * when the renderer repeatedly misses even 24 fps. Do not inspect a GPU
  * fingerprint, and do not switch quality back and forth in mid-repair. */
@@ -12,7 +14,7 @@ export class RenderBudget {
   over(seconds: number): boolean {
     if (!(seconds > 0 && seconds < 2)) { this.reset(); return false }
     if (this.warm) { this.warm--; return false }
-    if (seconds > 1 / 24) {
+    if (strain(seconds) > 1 / 24) {
       this.late++
       this.spent += Math.min(.18, seconds)
     } else {
@@ -49,6 +51,7 @@ export class MotionResolution {
       this.last = now
     }
     if (!(seconds > 0 && seconds < .25)) { this.reset(); return }
+    seconds = strain(seconds)
     if (++this.frames <= 0) return
     this.peak = Math.max(this.peak, seconds)
     this.elapsed += Math.min(seconds, 1 / 30)

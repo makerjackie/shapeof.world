@@ -10,6 +10,7 @@ import { Painter, type Mood, type View } from './painter'
 import { Paths } from './paths'
 import { add, cross, dot, frameAt, openAt, stand, unit, viewFrom, type Stand } from './stand'
 import { bandAt, dustAt, greatNight, LAST_NIGHT, meltAt, slideAt, timeAt, torn, wholeAt, youngAt } from './story'
+import { strain } from '~/lib/frame-pace'
 
 export type ModeId = 'sky' | 'space' | 'odds' | 'stars' | 'photos'
 export type Hand = { yaw: number; pitch: number; zoom: number }
@@ -104,7 +105,7 @@ export class Theatre {
   private step(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
-    this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
+    this.slow = mix(this.slow || strain(delta), strain(delta), 0.05); this.counted++
     if (this.counted > 60 && this.slow > 0.0225) {
       const p = this.painter, l = this.live, crowded = (l.mode === 'sky' || l.mode === 'space') && wholeAt(this.dance, l.time) < 1
       if (crowded && p.share > 0.3) p.share *= 0.72; else if (this.quality > 0.3) { this.quality *= 0.75; this.fit() }

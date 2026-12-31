@@ -2,6 +2,7 @@
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { Fine } from '~/lib/fine-screen'
+import { strain } from '~/lib/frame-pace'
 import { DEEP, GAP, Grains, HALF, LAYERS, STACK } from './grains'
 import { depthOf, still, viewOf, type Live, type View } from './lab'
 import type { Spot } from './labels'
@@ -156,7 +157,7 @@ export class Theatre {
     const delta = this.last ? Math.min(.1, (now - this.last) / 1000) : 1 / 60; if (delta <= 0) return
     if (this.last) {
       if (this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
-      this.slow = mix(this.slow || delta, delta, .05)
+      this.slow = mix(this.slow || strain(delta), strain(delta), .05)
       if (++this.counted > 90 && this.slow > .0225 && this.quality > .3) { if (this.studio.soft && this.quality < .8) this.studio.soft = false; else this.quality *= .72; this.counted = 0; this.slow = 0; this.fit() }
     }
     this.last = now; this.onTick(delta); this.paint(delta); this.fine.show(this.studio.gl); this.onFrame(delta)

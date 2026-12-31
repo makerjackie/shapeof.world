@@ -6,6 +6,7 @@ import {
 import { Ocean } from './ocean'
 import { vortexPhase } from './vortex'
 import { airFragment, cloudFragment, historyFragment, insideFragment, noiseFragment, pictureFragment, vertex, weatherFragment } from './shaders'
+import { strain } from '~/lib/frame-pace'
 
 export type StormLook = {
   /** Strongest wind, m/s. */
@@ -455,7 +456,7 @@ export class StormRenderer {
   private keepSurveyPace(delta: number) {
     const pace = this.overhead
     if (delta > 0.2) return
-    pace.time += delta; pace.frames++
+    pace.time += strain(delta); pace.frames++
     if (pace.frames < 20 && pace.time < 0.36) return
     const rate = pace.frames / pace.time
     pace.time = 0; pace.frames = 0
@@ -468,7 +469,7 @@ export class StormRenderer {
   private keepPace(delta: number) {
     const pace = this.pace
     if (delta > 0.4) return
-    pace.time += delta; pace.frames++
+    pace.time += strain(delta); pace.frames++
     if (pace.frames < 30 && pace.time < 1.15) return
     const mean = pace.time / pace.frames
     pace.time = 0; pace.frames = 0

@@ -2,6 +2,7 @@
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { Fine } from '~/lib/fine-screen'
+import { strain } from '~/lib/frame-pace'
 import { battlements, height, penAt, putTogether, wave, type Chain, type Point, type Turner } from './circles'
 import { CRANE, CRANE_AT, CRANE_EYE, CRANE_PAINT } from './crane'
 import { CAT, doodle, type Doodle } from './doodle'
@@ -120,7 +121,7 @@ export class Theatre {
   private beat(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
     if (this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
-    this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
+    this.slow = mix(this.slow || strain(delta), strain(delta), 0.05); this.counted++
     const step = (by: number) => { this.quality = clamp(this.quality * by, 0.3, 1); this.counted = 0; this.slow = 0; this.fit() }
     if (this.counted > 90 && this.stage.fade > 0.99 && this.slow > 0.0225 && this.quality > 0.31) step(0.75); else if (this.counted > 400 && this.slow < 0.0178 && this.quality < 1 && this.climbs < 2) { this.climbs++; step(1 / 0.75) }
     this.onTick(delta); this.paint(delta); this.fine.show(this.stage.gl)

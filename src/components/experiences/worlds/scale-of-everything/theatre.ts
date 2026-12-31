@@ -8,6 +8,7 @@ import { AU, CENTRE_OF_GALAXY, GALAXIES, PARSEC, STARS, type Vec } from './sky'
 import { Stage } from './stage'
 import { Far, surface, swell } from './far'
 import { film } from '~/components/experiences/world-kit/film'
+import { strain } from '~/lib/frame-pace'
 
 export type Mark = { id: string; text: string; at: Vec; from: number; to: number; side?: 'middle' }
 const R = 6.371e6, HOME = [30.24065, 120.13987].map(v => (v * Math.PI) / 180)
@@ -80,7 +81,7 @@ export class Theatre {
     if (this.gone) return; this.frame = requestAnimationFrame(this.loop)
     const real = (at - this.last) / 1000; this.last = at; const dt = Math.min(Math.max(real, 0.001), 0.06); this.time += dt
     // Fewer pixels if the machine cannot keep up, more again when it can.
-    this.slow += (real - this.slow) * 0.04; if (++this.count > 90 && this.open) { if (this.slow > 0.0235 && this.ratio > 0.8) { this.ratio = Math.max(0.8, this.ratio * 0.85); this.resize(); this.count = 0 } else if (this.slow < 0.0125 && this.ratio < this.best) { this.ratio = Math.min(this.best, this.ratio * 1.12); this.resize(); this.count = 0 } }
+    this.slow += (strain(real) - this.slow) * 0.04; if (++this.count > 90 && this.open) { if (this.slow > 0.0235 && this.ratio > 0.8) { this.ratio = Math.max(0.8, this.ratio * 0.85); this.resize(); this.count = 0 } else if (this.slow < 0.0125 && this.ratio < this.best) { this.ratio = Math.min(this.best, this.ratio * 1.12); this.resize(); this.count = 0 } }
     this.step(dt); this.draw(dt)
   }
   private step(dt: number) {

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { motion, projectedPull, pullPart, releaseCase, releasePlug, spinGear, type Linkage } from './drag'
 import { Fine } from '~/lib/fine-screen'
 import { cancelWorldFrame, requestWorldFrame, subscribeWorldPlayback } from '~/lib/world-playback'
+import { strain } from '~/lib/frame-pace'
 import { chargePercent } from './model'
 import { lateFrames } from './hill'
 import { recoveryLevel } from './edrive-kinematics'
@@ -335,7 +336,7 @@ export class Showroom {
         this.warm-=dt
         if(this.fine.tick(dt)) this.size()
         if(this.warm<=0 && !this.fine.on) {
-          this.cost+=dt;this.frames++
+          this.cost+=strain(dt);this.frames++
           if(this.frames===45) {
             if(this.cost>1.76 && this.quality>.68){this.quality*=.84;this.size()}
             this.cost=this.frames=0

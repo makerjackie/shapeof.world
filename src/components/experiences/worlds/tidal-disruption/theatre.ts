@@ -1,6 +1,7 @@
 /** Runs the picture: the star in the visitor's hand, the hole behind it, the eye, and how much the machine can take. */
 import { film } from '~/components/experiences/world-kit/film'
 import { Fine } from '~/lib/fine-screen'
+import { strain } from '~/lib/frame-pace'
 import sunFace from './assets/sun.webp?url&no-inline'
 import { isBuilt, openGl } from './gl'
 import { AU, BEFORE, bright, holeRadius, PEAK, SUN_KM, tearRadius } from './orbit'
@@ -347,7 +348,7 @@ export class Theatre {
         this.fit()
       }
       this.counted++
-      this.slow = mix(this.slow || delta, delta, .05)
+      this.slow = mix(this.slow || strain(delta), strain(delta), .05)
       // Three consecutive stalls below 12 fps need relief before the
       // normal 90-frame window. Ignore a single decode or tab switch.
       this.stalls = this.counted > 2 && delta > .085 ? this.stalls + 1 : 0
