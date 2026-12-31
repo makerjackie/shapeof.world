@@ -34,7 +34,7 @@ function PrivacyPage() {
     <article className="site-form-page privacy-copy">
       <h1 className="page-title">{t('privacy.title')}</h1>
       <p>{t('privacy.updated')}</p>
-      {['operator', 'local', 'analytics', 'feedback'].map((section) => <section key={section}>
+      {['operator', 'app', 'local', 'analytics', 'feedback'].map((section) => <section key={section}>
         <h2 className="section-title">{t(`privacy.${section}Title`)}</h2><p>{t(`privacy.${section}Body`)}</p>
         {section === 'analytics' && <label className="privacy-toggle"><input type="checkbox" checked={disabled} onChange={(event) => { setDisabled(event.target.checked); setSessionOnly(!analyticsPreference.setDisabled(event.target.checked)) }} />{t('privacy.optOut')}</label>}
       </section>)}
