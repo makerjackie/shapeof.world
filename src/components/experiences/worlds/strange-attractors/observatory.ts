@@ -1,4 +1,5 @@
 import { film } from '~/components/experiences/world-kit/film'
+import { strain } from '~/lib/frame-pace'
 import { observeWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { CLASSIC, Grain, integrationStep, STEP, type Rules, type Side } from './model'
@@ -163,7 +164,7 @@ export function observatory(canvas: HTMLCanvasElement, initial: Visit, events: E
     const dt = Math.min(dark ? .12 : .05, raw)
     last = time
     if (!dark) {
-      pressure = Math.max(0, pressure + (raw > .023 ? dt : -dt * .8))
+      pressure = Math.max(0, pressure + (strain(raw, false) > .023 ? dt : -dt * .8))
       if (pressure > 1.2 && dpr > 1) { dpr = Math.max(1, dpr * .84); pressure = 0 }
     }
     if (!quiet) now += dt

@@ -24,8 +24,8 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
-    id: '2027-01-01-strange-attractors',
-    date: '2027-01-01',
+    id: '2026-12-31-strange-attractors',
+    date: '2026-12-31',
     title: '一屋子灰，为什么总聚成一只蝴蝶？',
     titleEn: 'Why does the dust keep forming a butterfly?',
     body: '捏起一粒灰，猜它下一圈往哪边绕。搅散整只蝴蝶，看它自己长回来。推进一片玻璃，放大上面的细线，一条里还藏着两条。拉开抽屉换一套规矩，再拧出自己的那一只。',
@@ -34,8 +34,8 @@ export const changelogReleases: readonly ChangelogRelease[] = [
     majorUpdateWorldIds: ['strange-attractors'],
   },
   {
-    id: '2027-01-01-roller-coaster',
-    date: '2027-01-01',
+    id: '2026-12-31-roller-coaster',
+    date: '2026-12-31',
     title: '过山车的圈，为什么要捏成水滴？',
     titleEn: 'Why is a roller coaster loop shaped like a teardrop?',
     body: '两列车一样快地冲进圈，哪边的弹簧会被压扁？揪住坡顶往上一提，看木偶离开座位。再到海边造一条自己的轨道，坐上头排，等全园的灯亮起来。',
