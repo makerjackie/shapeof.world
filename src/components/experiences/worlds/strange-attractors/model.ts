@@ -17,8 +17,8 @@ export const DIALS: Record<Knob, readonly number[]> = {
 }
 export const KNOBS = ['sigma', 'rho', 'beta'] as const
 
-export function turn(rules: Rules, key: Knob, index: number): Rules {
-  const stops = DIALS[key]
+export function turn(rules: Rules, key: Knob, index: number, scale = DIALS): Rules {
+  const stops = scale[key]
   return { ...rules, [key]: stops[Math.max(0, Math.min(stops.length - 1, Math.round(index)))] }
 }
 

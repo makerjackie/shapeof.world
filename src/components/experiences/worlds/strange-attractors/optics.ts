@@ -1,4 +1,6 @@
 import type { Point, Rules } from './model'
+import type { Shape } from './collection'
+import type { View } from './story'
 
 // The lens shift and the light direction agree with scripts/strange-attractors/observatory.cpp.
 // All screen coordinates here are CSS pixels from the top left. +Y goes into the room.
@@ -55,6 +57,72 @@ export function compose(l: Lens, { rho, sigma, beta }: Rules, dial: boolean, t: 
     aspect: (tall ? 1.047 : .807) * (high ? .96 : 1),
     z0: high ? rho : rho < 1 ? 0 : rho === 12 ? 11 : 25,
   }
+}
+
+// The eye and room never move. A plane at constant z rotates into the
+// light with the cloud. Each specimen has its own view and rate of precession.
+export function arrange(l: Lens, rules: Rules, view: View, shape: Shape, t: number, layout: number): Pose {
+  const p = compose(l, rules, view === 'dial', t, layout)
+  const { width: w, height: h, tall, camera: [, cy, f, eye] } = l
+  const center = (v: number) => { p.lift = eye + (cy - h * v) * 6.2 / f }
+  if (view === 'opening' || view === 'one') {
+    if (tall && h / w < 2.06) {
+      center(Math.min(.609, .54 + Math.max(0, 1.99 - h / w) * .185))
+      p.scale *= Math.min(1, h / w * .522)
+    } else if (!tall && h < 455 && w < 755) {
+      p.scale *= .93
+    }
+  }
+  if (view === 'slice') {
+    p.angle = .883; p.roll = 0; p.pitch = .508
+    p.aspect = .93
+    p.scale *= tall ? .805 : .843
+    center(tall ? .546 : h < 510 ? .475 : .453)
+  }
+  if (view === 'own' || view === 'night' || view === 'drawers') {
+    const small = tall && h / w < 1.95
+    if (tall) {
+      center(view === 'drawers' ? (small ? .447 : .451) : small ? .491 : .47)
+      if (view === 'drawers') p.scale *= small ? .78 : .94
+      else if (small) p.scale *= .868
+    }
+    const base = p.scale * (!tall && h < 510 ? .935 : 1)
+    const animate = (rate: number, angle: number, pitch: number, roll: number, excursion = .105) => {
+      p.angle = angle + excursion * Math.sin(t * rate)
+      p.pitch = pitch + excursion * .6 * Math.sin(t * rate * .84)
+      p.roll = roll + .044 * Math.sin(t * rate * .65)
+      p.z0 = 0
+    }
+    if (shape === 'lorenz') {
+      p.scale *= Math.min(1.06, 1 / Math.pow(rules.rho / 28, .77)) / Math.max(1, Math.sqrt(rules.sigma / 10))
+      p.z0 = rules.rho * .9
+    } else if (shape === 'rossler') {
+      animate(.148, -.147, .931, -.025, .152)
+      p.z0 = 5.86 * rules.rho / 5.7
+      p.scale = base * 1.85 * Math.pow(5.7 / rules.rho, .78)
+      p.aspect = .73 * Math.min(1, Math.pow(.2 / rules.sigma, 2.6))
+    } else if (shape === 'chua') {
+      animate(.174, .402, .363, .31, .115)
+      p.scale = base * 9.28
+      p.aspect = .66
+    } else if (shape === 'thomas') {
+      animate(.112, 2.356, .616, .053, .051)
+      p.scale = base * 4.68
+      p.aspect = 1
+    } else {
+      animate(.129, -.64, 1.677, .021, .103)
+      p.scale = base * 7.99 / Math.max(1, Math.sqrt(rules.sigma / .2))
+      p.aspect = 1
+    }
+  }
+  return p
+}
+
+export function interpolate(a: Pose, b: Pose, t: number): Pose {
+  if (t >= 1) return b
+  const result = { ...a }
+  for (const k of Object.keys(a) as (keyof Pose)[]) result[k] += (b[k] - a[k]) * t
+  return result
 }
 
 /** Columns of the linear part of state → room. Rotate, then tilt the wings slightly. */

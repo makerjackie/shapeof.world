@@ -1,6 +1,12 @@
-import { program, randomGLSL, type GL } from './gl'
+import { program, type GL } from './gl'
 import { axes, lensGLSL, type Lens, type Pose } from './optics'
 import { integrationStep, type Rules } from './model'
+import { examples, SHAPES, type Shape } from './collection'
+import { fieldsGLSL, transportGLSL } from './transport'
+
+// Seeds are hashed independently of their array order. Use the same
+// uniformly scattered sample for the lifetime of a plate.
+export const INK_GRAINS = 3620
 
 // A grain is eight floats. xyz is the actual state, w selects its release time.
 // The second vector carries the remaining kick from the visitor's hand.
@@ -10,30 +16,36 @@ layout(location=0) in vec4 state;
 layout(location=1) in vec4 momentum;
 out vec4 nextState;
 out vec4 nextMomentum;
-uniform vec3 rule;
+uniform mat3 previousAxes;
+uniform vec2 previousOrigin;
+uniform float plane;
+uniform bool clearVelocity;
 uniform vec4 changeOfUnits;
 uniform float h, dt, since, pulse;
 uniform int count, release;
 uniform vec4 sweep;
 uniform vec2 touch;
-${randomGLSL}
 ${lensGLSL}
+${transportGLSL}
+${fieldsGLSL}
 
-vec3 field(vec3 p) {
-  return vec3(rule.x*(p.y-p.x), p.x*(rule.y-p.z)-p.y, p.x*p.y-rule.z*p.z);
-}
-
-vec3 rk4(vec3 p) {
-  vec3 a = field(p);
+vec3 rk4(vec3 p, vec3 a) {
   vec3 b = field(p + (.5*h)*a);
   vec3 c = field(p + (.5*h)*b);
   vec3 d = field(p + h*c);
   return p + (h/6.) * (a + 2.*(b+c) + d);
 }
 
+// The four wings wind around the origin in the xy projection. Track
+// extrema of half the squared radius there, and z for the other flows.
+float ascent(vec3 p, vec3 d) {
+  return family==4 ? dot(p.xy,d.xy) : d.z;
+}
+
 void main() {
   uint id = uint(gl_VertexID)*11u;
   vec3 p = state.xyz, v = momentum.xyz;
+  if (clearVelocity) v = vec3(0.);
   float delay = state.w;
   float crest = momentum.w;
   if (release > 0) crest = 0.;
@@ -55,12 +67,48 @@ void main() {
     v = vec3(0.);
     delay = .24*random(id+4u);
   }
+  // Starting conditions for the five drawers and personal copies. Using
+  // the same distribution for a URL as for the knobs makes a shared basin
+  // reproducible even in systems with multiple attracting sets.
+  if (release >= 3) {
+    vec3 before = previousAxes * (p - vec3(0.,0.,previousOrigin.x)) + vec3(0.,0.,previousOrigin.y);
+    v = release == 3 ? drifting(before,v,flight,hatch) : vec3(0.);
+    vec3 seed = random3(id)-.5;
+    if (family == 0) p = seed * vec3(26.,23.,24.) + vec3(0.,0.,rule.y-3.);
+    if (family == 1) p = seed * vec3(8.,5.,.08) + vec3(0.,-6.1,.09);
+    if (family == 2) p = seed * vec3(.42,.093,.21) + vec3(.1,0.,0.);
+    if (family == 3) p = seed * 6.4;
+    if (family == 4) p = seed * vec3(2.1,1.9,1.4);
+    delay = .34 * random(id+4u);
+  }
+  if (plane > 0.) v = vec3(0.);
   if (since >= delay) {
-    float slope = field(p).z;
+    // The derivative at a step's endpoint is also the first RK4 stage
+    // of the next step. Reuse it for peaks and the crossing interpolant.
+    vec3 velocity = field(p);
+    float slope = ascent(p,velocity);
+    bool record = plane > 0. && gl_VertexID < ${INK_GRAINS};
     for (int i=0;i<count;++i) {
-      p = rk4(p);
-      float next = field(p).z;
-      if(slope > 0. && next <= 0.) crest = p.z + .5*h*next*next/(slope-next);
+      vec3 before = p, startVelocity = velocity;
+      p = rk4(p,startVelocity);
+      velocity = field(p);
+      if (record && before.z < plane && p.z >= plane) {
+        // One upward hit per particle per display frame. Refine the time
+        // with the cubic Hermite interpolant of the two RK4 endpoints.
+        vec3 a = h*startVelocity, b = h*velocity;
+        vec3 c = 3.*(p-before)-2.*a-b, d = 2.*(before-p)+a+b;
+        float u = (plane-before.z)/(p.z-before.z);
+        for (int j=0;j<2;j++) {
+          float w = before.z + u*(a.z+u*(c.z+u*d.z));
+          u = clamp(u+(plane-w)/max(1.e-8,a.z+u*(2.*c.z+3.*u*d.z)),0.,1.);
+        }
+        v = vec3((before+u*(a+u*(c+u*d))).xy,1.);
+      }
+      float next = ascent(p,velocity);
+      if (slope > 0. && next <= 0.) {
+        float peak = h*next*next/(slope-next);
+        crest = family==4 ? sqrt(dot(p.xy,p.xy)+peak) : p.z+.5*peak;
+      }
       slope = next;
     }
   }
@@ -82,11 +130,13 @@ void main() {
     v *= min(1., 16./max(length(v),.0001));
     if(influence+pulse>.001) delay = 0.;
   }
-  if (dot(v,v) > 1.e-5) {
-    float drag = exp(-6.*dt);
-    p += inverse(axes) * (v*((1.-drag)/6.));
-    v *= drag;
-  } else v = vec3(0.);
+  if (plane <= 0. && flight >= 1. && release < 3) {
+    if (dot(v,v) > 1.e-5) {
+      float drag = exp(-6.*dt);
+      p += inverse(axes) * (v*((1.-drag)/6.));
+      v *= drag;
+    } else v = vec3(0.);
+  }
   nextState = vec4(p,delay);
   nextMomentum = vec4(v,crest);
   gl_Position = vec4(0.,0.,0.,1.);
@@ -95,7 +145,8 @@ void main() {
 export type Stroke = { from: [number, number]; to: [number, number]; force: number; radius: number }
 export type Update = {
   lens: Lens; pose: Pose; rules: Rules; steps: number; seconds: number; elapsed: number
-  release: 0 | 1 | 2; stroke?: Stroke; previous?: Pose; gust: number
+  shape?: Shape; plane?: number; flight?: number; hatch?: [number, number]; clearVelocity?: boolean
+  release: 0 | 1 | 2 | 3 | 4; stroke?: Stroke; previous?: Pose; gust: number
 }
 
 export function setLens(gl: GL, u: Record<string, WebGLUniformLocation>, lens: Lens, pose: Pose) {
@@ -124,16 +175,26 @@ export function particles(gl: GL, capacity: number, initial?: Float32Array) {
   let source = 0
   const tf = gl.createTransformFeedback()
   return {
-    step(n: number, { rules, seconds, elapsed, steps, release, stroke, gust, lens, pose, previous = pose }: Update) {
+    step(n: number, { rules, seconds, elapsed, steps, release, stroke, gust, lens, pose, previous = pose,
+      shape = 'lorenz', plane = 0, flight = 1, hatch = [-2, 0], clearVelocity = false }: Update) {
       const u = integrate.use()
       setLens(gl, u, lens, pose)
       gl.uniform1i(u.release, release)
+      gl.uniform1i(u.family, SHAPES.indexOf(shape))
+      gl.uniform1f(u.plane, plane)
+      gl.uniform1f(u.flight, flight)
+      gl.uniform2fv(u.hatch, hatch)
+      gl.uniform1i(u.clearVelocity, +clearVelocity)
+      if (release >= 3) {
+        gl.uniformMatrix3fv(u.previousAxes, false, axes(previous))
+        gl.uniform2f(u.previousOrigin, previous.z0, previous.lift)
+      }
       const ratio = previous.scale / pose.scale
       const spread = rules.rho === 28 && previous.z0 < 25 ? 13 : rules.rho > 50 ? .6 : .34
       gl.uniform4f(u.changeOfUnits, ratio, ratio * previous.aspect / pose.aspect, previous.z0, spread)
       gl.uniform3f(u.rule, rules.sigma, rules.rho, rules.beta)
       gl.uniform1i(u.count, steps)
-      gl.uniform1f(u.h, integrationStep(rules))
+      gl.uniform1f(u.h, shape === 'lorenz' ? integrationStep(rules) : examples[shape].h)
       gl.uniform1f(u.dt, seconds)
       gl.uniform1f(u.since, elapsed)
       gl.uniform2f(u.touch, stroke?.radius ?? 1, stroke?.force ?? 0)

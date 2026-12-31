@@ -80,7 +80,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [Solar System Family Portrait / 太阳系全家福](https://shapeof.world/solar-system): Over eight years, which planet stays closest to Earth?
 - [Where does your weight come from? / 你的体重，从哪儿来？](https://shapeof.world/standard-model): Step on the scale, then go all the way into a proton.
 - [The paint dried long ago. Why does the sky still turn? / 《星月夜》的颜料早就干了，天为什么还在转？](https://shapeof.world/starry-night): Sweep a hand across the sky and the strokes flow your way. Let go, and they drift back to Van Gogh’s whirl.
-- [A butterfly found in the weather / 天气里算出来的一只蝴蝶](https://shapeof.world/strange-attractors): A meteorologist asked why weather is hard to forecast. Three equations drew this.
+- [A speck of dust that never retraces its path / 永远不走老路的一粒灰](https://shapeof.world/strange-attractors): Pick up a speck and let go. Which way will it loop next?
 - [There’s milk in the back. Why is the shelf empty? / 冷库里有奶，货架为什么空了？](https://shapeof.world/supermarket): Watch one gap on the shelf and hear what it is saying.
 - [Inside a Tooth / 拆开一口牙](https://shapeof.world/teeth): Follow a groove into the pulp, then pull back to see how 28 teeth fit together.
 - [Under three suns / 头顶有三个太阳](https://shapeof.world/three-body): Sunrise keeps no hours here, and neither do heat and cold. Move one sun by 1 metre, and three years later the planet’s fate has changed.

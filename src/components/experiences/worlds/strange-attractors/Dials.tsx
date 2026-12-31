@@ -2,17 +2,18 @@ import { useRef, type PointerEvent } from 'react'
 import { Slider } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { DIALS, KNOBS, type Knob, type Rules } from './model'
+import { letters, scales, type Shape } from './collection'
 
-export const symbols: Record<Knob, string> = { sigma: 'σ', rho: 'ρ', beta: 'β' }
-export const digit = (v: number) => v === 8 / 3 ? '8/3' : String(v)
+export const digit = (v: number) => v === 8 / 3 ? '8/3' : v === -8 / 7 ? '−8/7' : String(v)
 const ARC = 2.3
 type Contact = { id: number; x: number; y: number; start: number; at: number; handle: boolean; axis?: 'x' | 'y' }
 
-function Wheel({ name, value, change }: { name: Knob; value: number; change: (i: number) => void }) {
+function Wheel({ name, value, change, shape }: { name: Knob; shape?: Shape; value: number; change: (i: number) => void }) {
   const tx = useExperienceI18n()
   const label = { sigma: tx('左侧旋钮'), rho: tx('中间旋钮'), beta: tx('右侧旋钮') }[name]
   const touch = useRef<Contact | null>(null)
-  const stops = DIALS[name], index = stops.indexOf(value), last = stops.length - 1
+  const symbols = letters[shape ?? 'lorenz']
+  const stops = (shape ? scales[shape] : DIALS)[name], index = stops.indexOf(value), last = stops.length - 1
   function place(e: PointerEvent<HTMLDivElement>) {
     const box = e.currentTarget.getBoundingClientRect()
     const x = (e.clientX - box.left) / box.width - .5, y = (e.clientY - box.top) / box.height - .5
@@ -22,6 +23,7 @@ function Wheel({ name, value, change }: { name: Knob; value: number; change: (i:
   function down(e: PointerEvent<HTMLDivElement>) {
     if (e.button !== 0 || touch.current) return
     e.preventDefault()
+    e.currentTarget.querySelector('input')?.focus({ preventScroll: true })
     const { onRim, index: to } = place(e)
     e.currentTarget.setPointerCapture(e.pointerId)
     touch.current = { id: e.pointerId, x: e.clientX, y: e.clientY, start: index, at: onRim ? to : index, handle: !onRim }
@@ -62,10 +64,10 @@ function Wheel({ name, value, change }: { name: Knob; value: number; change: (i:
   )
 }
 
-export function Dials({ rules, adjust }: { rules: Rules; adjust: (key: Knob, index: number) => void }) {
+export function Dials({ rules, adjust, shape }: { rules: Rules; shape?: Shape; adjust: (key: Knob, index: number) => void }) {
   return (
     <div className="sa-instrument" data-experience-overlay="true">
-      {KNOBS.map(name => <Wheel key={name} name={name} value={rules[name]} change={i => adjust(name, i)} />)}
+      {KNOBS.map(name => <Wheel shape={shape} key={name} name={name} value={rules[name]} change={i => adjust(name, i)} />)}
     </div>
   )
 }

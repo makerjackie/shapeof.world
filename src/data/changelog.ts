@@ -24,6 +24,16 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2027-01-01-strange-attractors',
+    date: '2027-01-01',
+    title: '一屋子灰，为什么总聚成一只蝴蝶？',
+    titleEn: 'Why does the dust keep forming a butterfly?',
+    body: '捏起一粒灰，猜它下一圈往哪边绕。搅散整只蝴蝶，看它自己长回来。推进一片玻璃，放大上面的细线，一条里还藏着两条。拉开抽屉换一套规矩，再拧出自己的那一只。',
+    bodyEn: 'Pick up a speck and guess which way it will turn. Stir the butterfly apart and watch it come back. Slide glass through the dust and zoom in until one line becomes two. Open a drawer for a different set of rules, then turn the dials to make a shape of your own.',
+    worldIds: ['strange-attractors'],
+    majorUpdateWorldIds: ['strange-attractors'],
+  },
+  {
     id: '2026-12-31-sound',
     date: '2026-12-31',
     title: '闭上眼，能听出锁开了吗？',

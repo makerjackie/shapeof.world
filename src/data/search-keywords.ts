@@ -80,7 +80,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   'solar-system': '太阳系 行星 太阳 地球 月亮 月球 水星 金星 火星 木星 土星 土星环 天王星 海王星 冥王星 小行星 旅行者号 宇宙 天文 | solar system planets sun earth moon Mercury Venus Mars Jupiter Saturn rings Uranus Neptune Pluto asteroid Voyager space astronomy',
   'standard-model': '质量 体重 夸克 质子 原子 粒子 希格斯 胶子 电子 量子 粒子物理 物理 | mass weight quark proton atom particle Higgs gluon electron quantum particle physics',
   'starry-night': '梵高 凡高 星空 星月夜 油画 名画 绘画 艺术 美术 | van Gogh starry night painting art',
-  'strange-attractors': '混沌 吸引子 洛伦兹 方程 数学 数学之美 | chaos attractor Lorenz equations math',
+  'strange-attractors': '混沌 奇异吸引子 洛伦兹 洛伦茨 方程 蝴蝶 灰尘 分形 庞加莱截面 勒斯勒 双涡卷 蔡氏电路 托马斯 四翼 动力系统 数学 数学之美 | chaos strange attractor Lorenz equations dust butterfly fractal Poincare Poincaré section Rossler Rössler double scroll Chua circuit Thomas Wang four wings dynamical systems math',
   supermarket: '超市 商店 零售 生鲜 牛奶 鲜奶 冷链 冷库 配送 物流 供应链 货架 库存 补货 缺货 购物 收银台 排队 | supermarket grocery store retail milk cold chain logistics supply chain shelves stock inventory restocking checkout queue',
   teeth: '牙齿 牙医 口腔 磨牙 咬合 牙釉质 牙本质 牙髓 蛀牙 龋齿 龋坏 补牙 牙冠 种植牙 | teeth tooth dental dentist molar bite enamel dentin pulp cavities decay caries filling crown implant',
   'three-body': '三体 三体问题 三个太阳 三合星 比邻星 半人马座 引力 万有引力 轨道 恒星 混沌 牛顿 刘慈欣 | three body problem three suns triple star Proxima Alpha Centauri gravity orbit chaos Newton',

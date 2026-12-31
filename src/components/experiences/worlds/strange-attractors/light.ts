@@ -1,20 +1,35 @@
 import { randomGLSL } from './gl'
 import { lensGLSL } from './optics'
+import { fieldsGLSL, transportGLSL } from './transport'
 
-// The two moments are column density and height-weighted density seen from the sun.
-// They give the dust below a fold a warmer, darker colour. The same texture casts
-// the moving shadow, in the direction of the light, onto the actual floor plane.
+// A deliberately legible oblique projection onto the boards. The slit sets
+// the direction. Compensate foreshortening in the shallow view of the floor
+// without changing the positions or trajectories of the grains.
+const footprint = `vec2 footprint(vec3 p) {
+  vec3 q = p - vec3(0.,0.,origin.y);
+  vec2 a = vec2(.813*q.x-.38*q.z, .288*q.y-.754*q.z);
+  return vec2(-1.04,-.282) + vec2((a.x-.32*a.y)/1.12, (a.y+.32*a.x)/.792);
+}`
+
+// Column density and its height moment also shade grains below a fold.
 export const shadowVertex = `
 layout(location=0) in vec4 state;
+layout(location=1) in vec4 momentum;
 uniform float amount;
 out vec2 weight;
+${fieldsGLSL}
 ${lensGLSL}
+${transportGLSL}
+${footprint}
 void main() {
-  vec3 p = room(state.xyz);
-  vec2 floorPoint = onFloor(p);
-  gl_Position = vec4(floorUV(floorPoint)*2.-1.,0.,1.);
+  vec3 p = drifting(room(state.xyz),momentum.xyz,flight,hatch);
+  gl_Position = vec4(floorUV(footprint(p))*2.-1.,0.,1.);
   gl_PointSize = 3.5;
-  weight = vec2(1., clamp(p.z/4.,.0,1.)) * amount * smoothstep(-.02,.2,p.z);
+  float opacity = 1.;
+  if (family==0 && rule.y>12. && rule.y<50.) {
+    opacity = .38+1.27*smoothstep(26.,224.,length(field(state.xyz)));
+  }
+  weight = vec2(1.,clamp(p.z/4.,.0,1.)) * amount * opacity * smoothstep(-.02,.2,p.z);
 }`
 
 export const shadowFragment = `
@@ -57,19 +72,21 @@ layout(location=0) in vec4 state;
 layout(location=1) in vec4 momentum;
 uniform sampler2D shadow;
 uniform float time, dpr, gain, grainSize;
-uniform vec3 rule;
+uniform float slicing;
+${fieldsGLSL}
 out vec3 energy;
 out float softness, extinction;
 ${lensGLSL}
-${randomGLSL}
+${transportGLSL}
+${footprint}
 void main() {
   softness = 0.;
   extinction = 0.;
   uint id = uint(gl_VertexID)*7u;
   vec3 rnd = random3(id);
-  vec3 p = room(state.xyz);
+  vec3 p = drifting(room(state.xyz),momentum.xyz,flight,hatch);
   vec2 floorPoint = onFloor(p);
-  vec2 shade = texture(shadow, floorUV(floorPoint)).rg;
+  vec2 shade = texture(shadow, floorUV(footprint(p))).rg;
   float above = shade.g - .25*p.z*shade.r;
   float occlusion = smoothstep(-.012,.156,above+.042*shade.r);
   vec2 slot = slit(floorPoint);
@@ -81,7 +98,7 @@ void main() {
   // Grains with a similar last crest catch a similar glint. No two trajectories
   // are joined. Suppress excess exposure at a slow pass near an equilibrium.
   vec3 s = state.xyz;
-  vec3 slope = vec3(rule.x*(s.y-s.x),s.x*(rule.y-s.z)-s.y,s.x*s.y-rule.z*s.z);
+  vec3 slope = field(s);
   float speed = length(slope);
   float scale = rule.y>50.? .14 : 1.;
   float phase = momentum.w*scale;
@@ -89,11 +106,30 @@ void main() {
   float fine = pow(.5+.5*sin(phase*19.67),8.);
   float bright = (.25+3.65*ribbon+.68*fine);
   if(momentum.w<1.)bright=1.;
-  float wind = smoothstep(0.,1.3,length(momentum.xyz));
+  float wind = flight >= 1. && slicing == 0. ? smoothstep(0.,1.3,length(momentum.xyz)) : 0.;
   float edge = smoothstep(20.,197.,speed*scale);
   float shine = (.004+1.24*edge)*bright;
   if(rule.y>50.)shine = (.36+.63*edge)*(.62+.6*ribbon+.23*fine);
-  key *= rule.y < 13. ? 1. : mix(shine,.74,wind);
+  if (family == 0) {
+    key *= rule.y < 13. ? 1. : mix(shine,.74,wind);
+  } else {
+    float pace = family == 1 ? speed*.102 : family == 2 ? speed*.211 :
+                 family == 3 ? speed*1.06 : speed*2.38;
+    float lightFold = family == 1 ? smoothstep(.8,4.,s.z) : smoothstep(.1,.8,pace);
+    key = mix(.42,1.,key) * (.037 + .99*min(pace,1.8)) * (.57+.56*lightFold);
+    if(family == 1) key *= .48 + 1.27*lightFold;
+    if(family == 2) key *= .37;
+    if(family == 3) key *= .434;
+    if(family == 4) {
+      float fold = pow(.5+.5*cos(21.*phase+.17),22.);
+      key *= .086+6.52*fold;
+    }
+  }
+  if(flight < 1.) {
+    float jet = hatch.x >= 0. ? 1. : .2;
+    key = mix(key,.21+.12*jet,jet*(1.-smoothstep(.4,1.,flight)));
+  }
+  if(slicing>0.) key *= mix(.324,.063,smoothstep(0.,3.,slicing-s.z));
   float blur = 1.43*pow(min(abs(p.y+.11),1.8),2.);
   float nearScale = 6.2/max(4.,6.2+p.y);
   float coarse = pow(rnd.y,10.);
@@ -108,7 +144,7 @@ void main() {
   energy = vec3(.186*flux, flux*(.028+.075*coarse+.87*glint),.0);
   // A pile of grains smaller than a pixel still scatters a little light in
   // the lens. Only sample a few of them for the wide part of this blur.
-  if (rule.y < 13. && gl_VertexID%512==0) {
+  if (family == 0 && rule.y < 13. && gl_VertexID%512==0) {
     float still = 1.-smoothstep(.4,5.,speed);
     bool halo = gl_VertexID%4096==0;
     float near = clamp(size.x / 960.,.6,1.);
@@ -117,11 +153,14 @@ void main() {
     softness = 6.*still;
   }
   // Follow one of the actual samples as it laps a periodic orbit.
-  if (rule.y > 50. && gl_VertexID == 0) {
+  if (family == 0 && rule.y > 50. && gl_VertexID == 0) {
     softness = 12.;
     gl_PointSize = dpr * clamp(size.x*.055,38.,71.);
     energy = vec3(.63,.36,.24)*gain;
   }
+  // The falloff never exceeds one. Below half an RGBA8 level even the
+  // centre contributes nothing. Skip the sprite, keep integrating the grain.
+  if (max(max(energy.x,energy.y),max(energy.z,extinction)) < .49/255.) gl_Position.xy=vec2(5.);
 }`
 
 // A single strand is rebuilt from the circular buffer of *past* RK4 samples.
@@ -259,24 +298,36 @@ export const finishFragment = `
 in vec2 uv;
 out vec4 result;
 uniform sampler2D backdrop, grains, shadow, glow;
-uniform float hasShadow;
+uniform float hasShadow, shutter;
 ${lensGLSL}
 void main(){
-  vec3 base=texture(backdrop,uv).rgb;
+  vec3 unlit=texture(backdrop,uv).rgb;
+  vec3 base=unlit;
   vec2 css=vec2(uv.x,1.-uv.y)*size;
   float down=css.y-camera.y;
   if(down>0. && hasShadow>0.){
     float d=camera.w*camera.z/down;
     vec2 p=vec2((css.x-camera.x)*d/camera.z, d-6.2);
-    vec2 here=floorUV(p);
-    float v=texture(shadow,here).r*10.;
-    float weight=(1.-exp(-v*.234))*incident(slit(p))*(1.-smoothstep(3.89,4.25,length(p)));
-    base*=1.-.51*weight*hasShadow;
+    float v=texture(shadow,floorUV(p)).r*10.;
+    float weight=(1.-exp(-v*.55))*incident(slit(p))*(1.-smoothstep(3.89,4.25,length(p)));
+    base*=1.-.742*weight*hasShadow;
   }
   vec4 core=texture(grains,uv), blur=texture(glow,uv);
   base *= exp(-(.38*core.a+1.31*blur.a));
   vec3 sparkle = core.rgb+.563*blur.rgb;
   vec3 light = sparkle.x*vec3(2.8,1.18,.34)+sparkle.y*vec3(4.5,3.32,1.6)+sparkle.z*vec3(6.,4.5,3.);
+  // A shutter travels across the slit. The last strip of sunlight crosses
+  // the floor after the wings. The room keeps a little skylight.
+  if (shutter > 0.) {
+    float sweep = uv.x + .42*uv.y;
+    float edge = mix(-.36,1.97,shutter);
+    float hit = smoothstep(edge-.31,edge+.26,sweep);
+    float roof = smoothstep(edge-.24,edge+.37,sweep+.09);
+    vec3 night = unlit * vec3(.333,.369,.424);
+    night *= 1.-.785*smoothstep(.084,.384,unlit.r);
+    base = mix(night,base,roof);
+    light *= hit;
+  }
   vec3 color = 1.-(1.-base)*exp(-light);
   float grain = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5;
   result = vec4(color + grain*.007,1.);

@@ -1,0 +1,154 @@
+/* The little bank of drawers shares the mounts and the dark oak of the console. */
+.sa-room { touch-action: none; }
+.sa-room:is([data-view="own"],[data-view="drawers"]) { cursor: default; }
+.sa-room[data-view="slice"] { cursor: ns-resize; }
+.sa-room[data-view="night"] { cursor: pointer; }
+.sa-room:focus-visible { outline: 2px solid #ebbb71; outline-offset: -5px; }
+.wk:has(> .sa-room) .wk-steps:has(.wk-steps-tab:nth-child(6)) { width: min(838px, 100cqw - 218px); }
+.wk:has(> .sa-room) .wk-steps-tabs:has(> :nth-child(6)) .wk-steps-tab > button { padding-inline: 9px; gap: 6px; }
+.wk:has(> .sa-room) .wk-explain-card code { display: block; overflow-wrap: anywhere; }
+.sa-cabinet {
+  position: absolute; left: var(--wk-start); top: 41%; width: min(30cqw,432px); aspect-ratio: 1.88;
+  border-radius: 5px; background: url('../art/cabinet.webp') center / 100% 100% no-repeat;
+  box-shadow: 0 2px 0 #492816, 0 9px 0 #231008, 0 11px 0 #100a06, -6px 25px 48px #080402cf;
+  user-select: none; animation: sa-archive .92s cubic-bezier(.22,.62,.29,1);
+}
+/* Bring the drawer bank forward from the gallery without moving the camera. */
+@keyframes sa-archive {
+  from { transform: translate(4%, -65%) scale(.38); filter: brightness(.32) blur(2px); opacity: 0; }
+  to { transform: none; filter: none; opacity: 1; }
+}
+.sa-cabinet::before,.sa-cabinet::after {
+  content: ''; position: absolute; top: calc(100% + 10px); width: 8.95%; aspect-ratio: 1 / 18;
+  background: url('../art/post.webp') center / contain no-repeat; pointer-events: none;
+}
+.sa-cabinet::before { left: 10%; }
+.sa-cabinet::after { right: 10%; }
+.sa-tablet {
+  position: absolute; inset: 11.6% 10.35% 54.4%; text-align: center; color: #281505;
+  pointer-events: none; z-index: 2; font: 550 14px/1.33 var(--sans), sans-serif;
+  text-shadow: 0 1px 1px #fff1bd96;
+}
+.sa-tablet > div {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  justify-content: center; align-items: center; isolation: isolate;
+}
+.sa-tablet::before {
+  content: ''; position: absolute; inset: -6% -7%;
+  background: radial-gradient(ellipse, #45271a, #2c150e 65%, #1c0c06);
+  box-shadow: inset 0 5px 9px #110806cc, inset 0 0 0 2px #29130c, inset 0 -4px 0 #673619;
+}
+.sa-tablet > div:where([data-from]) {
+  animation: sa-read .86s cubic-bezier(.22,.61,.28,1) both;
+}
+/* Crop the same ray-traced brass plate down to the tray. At full size
+   its screws and grain coincide with the surface of the cabinet. */
+.sa-tablet > div::before {
+  content: ''; position: absolute; z-index: -1; inset: -6% -7.1%;
+  background: url('../art/cabinet.webp') 50% 15.45% / 110.4% 262.6%;
+  box-shadow: 0 1px 0 #80532c, 0 2px 5px #140c069c;
+  border-radius: 2px;
+}
+@keyframes sa-read {
+  0%, 11% { transform: translate(var(--sa-from),94%) scale(.127,.09); opacity: 0; }
+  19% { transform: translate(var(--sa-from),92%) scale(.147,.16); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+.sa-tablet strong { display: block; font: bold clamp(15px,1.39cqw,21px)/1.2 var(--serif), 'Songti SC', serif; }
+.sa-tablet span { display: block; margin-top: 4px; text-wrap: balance; }
+.sa-tablet time { margin-left: .32em; font-size: .88em; font-variant-numeric: tabular-nums; }
+.sa-trays { position: absolute; inset: 55.3% 4.6% 9.7%; display: flex; align-items: stretch; }
+.sa-slot { --open: 0; flex: 1; min-width: 0; position: relative; touch-action: none; }
+.sa-slot::before {
+  content: ''; position: absolute; inset: 0 4% 15%; pointer-events: none;
+  transform: scaleY(calc(var(--open) * .72)); transform-origin: 50% 0;
+  transition: transform .42s var(--wk-ease);
+  border-inline: 3px solid #5e391c; box-shadow: inset 2px 0 1px #a17648, inset -2px 0 1px #9d6f40;
+  background: radial-gradient(ellipse at 48% 49%,#a36527b0,transparent 68%), linear-gradient(#130904,#57331f);
+}
+.sa-slot[data-open] { --open: 1; z-index: 1; }
+.wk .sa-slot .wk-action {
+  display: block; position: relative; height: 100%; width: 100%; min-height: 0; padding: 0;
+  border: 0; border-radius: 2px; background: url('../art/drawers.webp') var(--offset) 50% / 500% 100%;
+  color: #dfb877; cursor: grab; touch-action: none; outline-offset: 3px;
+  transform: translateY(calc(var(--open) * 39%)) scale(calc(1 + var(--open) * .069));
+  transition: transform .45s var(--wk-ease), filter .24s, box-shadow .34s;
+  box-shadow: -2px 4px 4px #0905028c;
+}
+.wk .sa-slot .wk-action svg {
+  position: absolute; width: 57%; height: 34%; left: 21.5%; top: 16%; pointer-events: none;
+}
+.wk .sa-slot[data-open] .wk-action {
+  box-shadow: -3px 6px 7px #120b05c4, 0 0 14px #f7c17057; color: #ffe1a3; filter: brightness(1.16);
+}
+.wk .sa-slot .wk-action:active { transition: none; cursor: grabbing; }
+.wk .sa-slot .wk-action:hover { filter: brightness(1.23); }
+.wk .sa-slot .wk-action:focus-visible { outline: 2px solid #fff0ae; }
+@container (max-width: 1160px) {
+  .sa-tablet { font-size: 12px; }
+  .sa-cabinet { aspect-ratio: 1.7; }
+}
+@container (max-aspect-ratio: .92) or ((max-width: 720px) and (orientation: portrait)) {
+  .wk:has(> .sa-room) .wk-steps:has(.wk-steps-tab:nth-child(6)) { width: min(94cqw, 535px); }
+  .wk:has(> .sa-room) .wk-steps-tabs:has(> :nth-child(6)) .wk-steps-tab > button { padding-inline: 3px; }
+  .wk:has(> .sa-room:is([data-view="own"],[data-view="drawers"])) .wk-tools {
+    right: 2.8cqw; flex-direction: column; bottom: calc(var(--wk-rail) + 80px);
+  }
+  .sa-cabinet {
+    top: auto; left: 5cqw; bottom: calc(var(--wk-rail) + 96px);
+    width: min(77cqw, 44cqh); height: clamp(149px,21cqh,204px);
+  }
+  .sa-tablet { font-size: 12px; line-height: 1.24; }
+  .sa-tablet span { margin-top: 2px; }
+  .sa-tablet strong { font-size: 16px; }
+  .wk:has(> .sa-room) .sa-own .wk-actions { margin-top: 8px; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(> .sa-room) .wk-steps:has(.wk-steps-tab:nth-child(6)) { width: min(590px,100cqw - 178px); }
+  .wk:has(> .sa-room) .wk-steps-tabs:has(> :nth-child(6)) .wk-steps-tab > button { padding-inline: 6px; }
+  .wk:has(> .sa-room) .wk-steps-tab > button svg { display: none; }
+  .sa-cabinet { top: auto; left: 4.4cqw; bottom: 20cqh; width: min(34cqw,72cqh); height: 42cqh; }
+  .sa-tablet {font-size:12px; line-height:1.19;}
+  .sa-tablet span { margin-top: 1px; }
+  .sa-tablet strong { font-size: 15px; }
+  .wk:has(> .sa-room) .wk-title.sa-own { max-width: 36cqw; }
+  .wk:has(> .sa-room) .sa-own .wk-actions { margin-top: 5px; }
+  .wk:has(> .sa-room[data-view="own"]) .sa-instrument { width: min(31cqw,55cqh); bottom: 18.5cqh; }
+}
+/* Keep the previous chapter within reach when the last button expands
+   to show the next world's cover and title. */
+@container (max-width: 460px) and (orientation: portrait) {
+  .wk:has(> .sa-room) .wk-next[data-leave] {
+    width: clamp(136px, 94cqw - 187px, 188px); gap: 4px; padding-inline: 6px 9px;
+  }
+  .wk:has(> .sa-room) .wk-next[data-leave] img { width: 31px; height: 31px; }
+  .wk:has(> .sa-room) .wk-next[data-leave] span {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+    white-space: normal; font-size: 12px; line-height: 1.14; text-wrap: balance;
+  }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(> .sa-room) .wk-next[data-leave] { width: min(180px, 32cqw); }
+  .wk:has(> .sa-room) .wk-next[data-leave] span {
+    white-space: normal; font-size: 12px; line-height: 1.18; text-wrap: balance;
+  }
+}
+@container (max-aspect-ratio: .92) and (max-height: 740px) {
+  .wk:has(> .sa-room) .wk-title:is(.sa-own,.sa-slice) {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; width: 87cqw; max-width: 87cqw;
+    top: calc(var(--wk-top) + 7px);
+  }
+  .wk:has(> .sa-room) .wk-title:is(.sa-own,.sa-slice) > :is(h2, p:not(.sa-scale)) {
+    flex-basis: 100%; max-width: 100%; margin: 0;
+  }
+  .wk:has(> .sa-room) .wk-title:is(.sa-own,.sa-slice) :is(.wk-actions,.sa-scale) { margin: 0; }
+  .wk:has(> .sa-room) .wk-title:is(.sa-own,.sa-slice) .wk-action { padding-inline: 13px; min-height: 40px; }
+  .sa-scale span { margin-left: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sa-cabinet, .sa-tablet > div, .sa-instrument { animation: none; }
+  .wk .sa-slot .wk-action,.wk .sa-slot::before,.sa-wheel i { transition: none; }
+}
+:root[data-app-reduced-motion="true"] :is(.sa-cabinet, .sa-tablet > div, .sa-instrument) { animation: none; }
+:root[data-app-reduced-motion="true"] :is(.wk .sa-slot .wk-action, .sa-wheel i),
+:root[data-app-reduced-motion="true"] .wk .sa-slot::before { transition: none; }

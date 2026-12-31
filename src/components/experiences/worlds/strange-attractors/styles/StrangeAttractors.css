@@ -128,7 +128,7 @@
 }
 @container (max-width: 370px) {
   .wk:has(> .sa-room) .wk-steps-tab > button { padding-inline: 3px; }
-  .wk:has(> .sa-room) .wk-steps-back { width: 34px; }
+  .wk:has(> .sa-room) .wk-steps-tabs { --wk-tab-gap: 1px; }
+  .wk:has(> .sa-room) .wk-next:not([data-leave]) { width: 27.5cqw; }
   .wk:has(> .sa-room) .wk-title p { max-width: 79cqw; }
 }
-@media (prefers-reduced-motion: reduce) { .sa-instrument { animation: none; } }

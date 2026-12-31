@@ -23,3 +23,4 @@ encode tall.ppm dome 82
 encode knobs.ppm brass 80
 "$tmp/brass" post "$tmp/stand.pam"
 encode stand.pam post 80
+bash "$source_dir/cabinet.sh" "$dest"

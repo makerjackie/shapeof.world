@@ -35,17 +35,38 @@ ${source}`)
   const vs = attach(gl.VERTEX_SHADER, vertex), fs = attach(gl.FRAGMENT_SHADER, fragment)
   if (feedback) gl.transformFeedbackVaryings(p, feedback, gl.INTERLEAVED_ATTRIBS)
   gl.linkProgram(p)
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-    throw new Error([gl.getProgramInfoLog(p), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs)].join('\n'))
-  }
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
   const uniforms: Record<string, WebGLUniformLocation> = {}
-  for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
-    const name = gl.getActiveUniform(p, i)!.name
-    uniforms[name] = gl.getUniformLocation(p, name)!
+  let linked = false
+  // Queue programs together. A link-status read immediately after each
+  // compile serializes the driver and used to block the first glass gesture.
+  function inspect() {
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      throw new Error([gl.getProgramInfoLog(p), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs)].join('\n'))
+    }
+    const count = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS)
+    for (let i = 0; i < count; i++) {
+      const name = gl.getActiveUniform(p, i)!.name
+      uniforms[name] = gl.getUniformLocation(p, name)!
+    }
+    linked = true
   }
   return {
-    use() { gl.useProgram(p); return uniforms },
-    dispose() { gl.deleteProgram(p) },
+    ready() {
+      if (!linked && parallel && !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)) return false
+      if (!linked) inspect()
+      return true
+    },
+    use() {
+      if (!linked) inspect()
+      gl.useProgram(p)
+      return uniforms
+    },
+    dispose() {
+      // A link can still be pending if we left before this pass was needed.
+      if (!linked && parallel && !gl.isContextLost()) gl.getProgramParameter(p, gl.LINK_STATUS)
+      gl.deleteProgram(p)
+    },
   }
 }
 
@@ -70,7 +91,7 @@ export function layer(gl: GL) {
   let w = 0, h = 0
   return {
     tex,
-    clear(width: number, height: number) {
+    clear(width: number, height: number, erase = true) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb)
       if (width !== w || height !== h) {
         w = width; h = height
@@ -80,7 +101,7 @@ export function layer(gl: GL) {
       }
       gl.viewport(0, 0, w, h)
       gl.clearColor(0, 0, 0, 0)
-      gl.clear(gl.COLOR_BUFFER_BIT)
+      if (erase) gl.clear(gl.COLOR_BUFFER_BIT)
     },
     dispose() { gl.deleteTexture(tex); gl.deleteFramebuffer(fb) },
   }
