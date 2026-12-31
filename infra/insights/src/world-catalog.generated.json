@@ -540,6 +540,12 @@
     "poster": "/assets/posters/thumb/tunnel-shield.webp"
   },
   {
+    "id": "lightning",
+    "title": "闪电怎么找到地面",
+    "titleEn": "How lightning finds the ground",
+    "poster": "/assets/posters/thumb/lightning.webp"
+  },
+  {
     "id": "wormhole",
     "title": "院子里这个圆的，通向哪儿？",
     "titleEn": "Where does this lead?",
