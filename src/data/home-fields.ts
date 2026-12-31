@@ -93,7 +93,7 @@ export function arrivalStrip(ids: readonly string[]) {
 // Across each band the light goes from dark to bright. Down the wall, night
 // blues give way to greens, ochres and reds. New entries follow automatically.
 const wallOrder = [
-  ['solar-system', 'eclipses', 'global-flight-network', 'tiangong', 'earth-spin-orbit', 'moon-voyage', 'rocket-landing', 'electric-car', 'typhoon-eye', 'frontscope', 'tshirt-world'],
+  ['solar-system', 'eclipses', 'global-flight-network', 'tiangong', 'earth-spin-orbit', 'moon-voyage', 'rocket-landing', 'electric-car', 'typhoon-eye', 'roller-coaster', 'frontscope', 'tshirt-world'],
   ['strange-attractors', 'night-sky', 'lightning', 'photon', 'light-speed', 'radio-spectrum', 'power-grid', 'euv-lithography', 'snowflake', 'cell-division', 'human-atlas', 'kakeya-needle'],
   ['complex-mapping', 'formula-bloom', 'flybody', 'mandelbrot-zoom', 'deep-dive', 'cnn-vision', 'starry-night', 'hospital', 'teeth', 'airport', 'ev-battery'],
   ['equation-wormhole', 'deep-time', 'scale-of-everything', 'pond-drop', 'aurora', 'no-tibet', 'last-day', 'bee-swarm', 'earth-and-nature', 'vegetation-atlas', 'trade-chokepoints', 'ink-landscape'],
