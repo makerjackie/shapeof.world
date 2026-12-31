@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, ArrowsClockwise, CircleHalf, Drop, Heart as HeartIcon, Heartbeat as Pulse, Lightning, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowsClockwise, CircleHalf, Drop, Heart as HeartIcon, Heartbeat as Pulse, Lightning } from '@phosphor-icons/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
@@ -43,7 +43,7 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
   })
   const [tried, setTried] = useState(checking ? marks !== 'none' : (mode === 'rate' && rate !== REST) || (mode === 'open' && (cut < 1 || !!picked)))
   const [reset, setReset] = useState(0)
-  const { player, audible, toggle: toggleSound } = useHeartSound()
+  const player = useHeartSound()
 
   const free = mode === 'open' && step === 'rooms'
   const told = mode === 'open' ? BEAT[step] : mode === 'signal' ? WAVE[wave] : null
@@ -399,7 +399,6 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
               : <Tool icon={Lightning} label={tx(rate < 145 ? '试试冲刺' : '慢下来')} onClick={sprint} />}
           </span>
         )}
-        <Tool icon={audible ? SpeakerHigh : SpeakerSlash} pressed={audible} label={tx('心跳声')} onClick={toggleSound} />
         <Tool icon={ArrowCounterClockwise} label={tx('复位')} onClick={() => { setReset(n => n + 1); spin.current = true; setPicked(null) }} />
       </Tools>
     </WorldStage>

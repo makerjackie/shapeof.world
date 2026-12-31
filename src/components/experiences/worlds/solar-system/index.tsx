@@ -19,7 +19,7 @@ import { Compare, DestinationList, kilometres, Real, Visit } from './panels'
 import { ORBIT_SECONDS } from './satellites'
 import { Scene } from './Scene'
 import { advancePulse, freshSignal, guessSeconds } from './signal'
-import { useSolarAudio, useSoundTool } from './sound'
+import { useSolarAudio } from './sound'
 import { retryPictures, usePictureState } from './textures'
 import { CENTRES_LIST, freshPose, GUESSES, guided, headline, onRoute, publish, readTour, SCALES, SEGMENTS, startIndex, stepId, visit, visitChapter, visits, voyage, voyageId, type Chapter, type Page } from './tour'
 import './styles/solar-system.css'
@@ -42,7 +42,7 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
   const live = useRef(first.live), flight = useRef(first.flight), names = useRef<Names>(new Map())
   const running = useRef(false), review = useRef(0), rowTime = useRef(0), report = useRef(0), changed = useRef(false)
   const [, refresh] = useReducer((n: number) => n + 1, 0)
-  const sound = useSolarAudio(), speaker = useSoundTool()
+  const sound = useSolarAudio()
   useRegisterExperienceCapabilities('solar-system-sound', { hasWorldAudio: true })
   const { mode } = page, now = stepId(page, segment), l = live.current, f = flight.current
   const gap = page.mode === 'visit' && page.orbit && page.body === 'earth'
@@ -332,7 +332,6 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
         <Tools>
           <Tool icon={ListMagnifyingGlass} label={tx(mode === 'time' ? '换一颗行星测量' : fly ? '选择目的地' : '选择星球')} onClick={() => { suspendTour(); setList(true) }} />
           <Tool icon={ArrowCounterClockwise} label={tx(fly ? '回到地球' : '复位')} onClick={resetCamera} />
-          <Tool {...speaker} />
         </Tools>
       </>}
       {list && <DestinationList fly={fly} comparing={mode === 'time'} onPick={id => {

@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, DoorOpen, Hospital as HospitalIcon, Info, PersonSimpleWalk, SlidersHorizontal, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, DoorOpen, Hospital as HospitalIcon, Info, PersonSimpleWalk, SlidersHorizontal } from '@phosphor-icons/react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
@@ -25,7 +25,7 @@ type Open = { person: number } | { door: Door } | 'facts' | null
 
 function Hospital({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(), span = useSpan(), incoming = useIncomingShareState(), reduced = useWorldReducedMotion()
-  const { sound, toggle, audio } = useHospitalSound()
+  const audio = useHospitalSound()
   const [asked] = useState(() => readPattern(incoming, 'step', /^[\w-]{1,24}$/, '')), [first] = useState(() => arriveAt(asked))
   const [stop, setStop] = useState<HospitalStop>(first)
   const night = useRef<NightState>(null!), [shown, setShown] = useState<NightState>(() => {
@@ -115,7 +115,7 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
       <div className="hospital-stage" data-stop={stop} data-room={room || undefined}>
         {room ? (
           <Suspense fallback={null}>
-            <RoomView story={story} setStory={setStory} audio={audio} sound={sound} toggle={toggle} bindShow={show => { roomShow.current = show }} back={() => go('rooms')} reset={() => go(stop)} />
+            <RoomView story={story} setStory={setStory} audio={audio} bindShow={show => { roomShow.current = show }} back={() => go('rooms')} reset={() => go(stop)} />
           </Suspense>
         ) : <>
           <Building snapshot={at} tick={tick} label={tx('一座剖开的医院，从地下的 CT 室到楼顶')} failed={tx('这座医院没能加载出来。请刷新页面再试。')} picked={open && typeof open === 'object' && 'person' in open ? open.person : null}
@@ -135,7 +135,6 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
           {!card && <Tools>
             <Tool icon={Info} label={tx('真实医院也这样？')} onClick={() => setOpen('facts')} />
             <Tool icon={ArrowCounterClockwise} label={tx('复原这一步')} onClick={() => go(at.stop)} />
-            <Tool icon={sound ? SpeakerHigh : SpeakerSlash} pressed={sound} label={tx(sound ? '关闭音效' : '打开音效')} onClick={toggle} />
           </Tools>}
           {(opening || at.stop === 'rooms') && <Hint>{tx('老周和这家医院都是虚构的')}</Hint>}
         </>}

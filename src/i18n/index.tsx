@@ -298,8 +298,8 @@ export const messages: Record<Locale, Record<string, string>> = {
     'experience.cinema.pause': 'Pause story',
 
     'experience.essential.label': 'World controls',
-    'bgm.mute': 'Mute background music',
-    'bgm.unmute': 'Unmute background music',
+    'bgm.mute': 'Turn sound off',
+    'bgm.unmute': 'Turn sound on',
     'experience.guide.nextScene': 'Next scene',
     'steps.start': 'Start',
     'steps.next': 'Next',
@@ -620,8 +620,8 @@ export const messages: Record<Locale, Record<string, string>> = {
     'experience.cinema.pause': '暂停故事',
 
     'experience.essential.label': '世界必要操作',
-    'bgm.mute': '静音背景音乐',
-    'bgm.unmute': '开启背景音乐',
+    'bgm.mute': '关掉声音',
+    'bgm.unmute': '打开声音',
     'experience.guide.nextScene': '下一幕',
     'steps.start': '开始',
     'steps.next': '下一步',

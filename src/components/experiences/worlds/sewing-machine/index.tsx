@@ -10,8 +10,6 @@ import {
 	Play,
 	Scissors,
 	SlidersHorizontal,
-	SpeakerHigh,
-	SpeakerSlash,
 	Spiral,
 	Trash,
 } from '@phosphor-icons/react'
@@ -20,7 +18,7 @@ import { Hint, StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
 import { useExperienceI18n } from '~/i18n/experience'
 import { worldPrefersReducedMotion } from '~/lib/world-motion'
-import { useSiteBgm } from '~/lib/site-bgm'
+import { useSiteBgm, useSoundTurnedOn } from '~/lib/site-bgm'
 import { Workbench } from './workbench'
 import { CHAPTERS, type Chapter } from './shot'
 import { CAUGHT_AT, publish, restore, shown } from './moment'
@@ -33,7 +31,7 @@ export function SewingMachine({ controls }: { controls: ExperienceControls }) {
 	const incoming = useIncomingShareState()
 	const [initial] = useState(() => restore(incoming, worldPrefersReducedMotion()))
 	const [m, setMoment] = useState(initial)
-	const { muted, toggleMuted } = useSiteBgm()
+	const { muted } = useSiteBgm()
 	const prompt = useRef<HTMLSpanElement>(null)
 	const canvas = useRef<HTMLCanvasElement>(null),
 		scene = useRef<Workbench | null>(null)
@@ -67,11 +65,10 @@ export function SewingMachine({ controls }: { controls: ExperienceControls }) {
 		muteOnLoad.current = muted
 		scene.current?.sound.setMuted(muted)
 	}, [muted])
-	const sound = () => {
-		const next = toggleMuted()
-		scene.current?.sound.setMuted(next)
-		if (!next) scene.current?.sound.unlock()
-	}
+	useSoundTurnedOn(() => {
+		scene.current?.sound.setMuted(false)
+		scene.current?.sound.unlock()
+	})
 	const { step, t, other, playing } = m
 	const finished = shown(m)
 	const caught = t >= CAUGHT_AT
@@ -197,7 +194,6 @@ export function SewingMachine({ controls }: { controls: ExperienceControls }) {
 						onClick={() => (playing ? scene.current?.pause() : scene.current?.show(reset))}
 					/>
 				)}
-				<Tool icon={muted ? SpeakerSlash : SpeakerHigh} label={tx('缝纫机声')} pressed={!muted} onClick={sound} />
 			</Tools>
 			{failed && <p className="sew-unavailable">{tx('暂时无法显示缝纫机，请刷新页面。')}</p>}
 			<StepBar

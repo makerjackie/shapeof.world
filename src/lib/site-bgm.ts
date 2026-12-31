@@ -7,7 +7,7 @@
  * Unmuting continues mid-track without a restart.
  */
 
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 
 import { createSafeStorage, type SafeStorage } from './storage'
 
@@ -316,6 +316,24 @@ export function getSiteBgmController(): SiteBgmController {
 export function resetSiteBgmControllerForTests() {
   sharedController?.dispose()
   sharedController = null
+}
+
+/**
+ * Every world shares one speaker button, in the shell's bar or in the app's. `begin` runs while the visitor's finger
+ * is still on it, the only moment a browser lets a world start its own clock.
+ */
+export function useSoundTurnedOn(begin: () => void) {
+  const latest = useRef(begin)
+  latest.current = begin
+  useEffect(() => {
+    const controller = getSiteBgmController()
+    let was = controller.isMuted()
+    return controller.subscribe(() => {
+      const muted = controller.isMuted(), turnedOn = was && !muted
+      was = muted
+      if (turnedOn) latest.current()
+    })
+  }, [])
 }
 
 export function useSiteBgm() {

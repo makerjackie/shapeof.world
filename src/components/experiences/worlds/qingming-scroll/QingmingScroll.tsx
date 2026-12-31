@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, ArrowUUpLeft, Bird, Bridge, FrameCorners, Moon, PersonSimpleWalk, Play, Scroll, SpeakerHigh, SpeakerSlash, Sun, SunHorizon } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowUUpLeft, Bird, Bridge, FrameCorners, Moon, PersonSimpleWalk, Play, Scroll, Sun, SunHorizon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
@@ -72,7 +72,7 @@ export function QingmingScroll({ controls }: { controls: ExperienceControls }) {
   const engine = useRef<World | null>(null), air = useRef<Ambience | null>(null), still = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches, []), stick = useRef<HTMLDivElement>(null)
   useShareableState({ state: mode === 'scroll' ? { mode, at: stop, hour } : mode === 'bridge' ? { mode, step: lesson } : mode === 'walk' ? { mode, place: place ?? 'top', hour } : { mode, hour } })
   // Sound starts with the first tap or key and follows the visitor's choice in the other worlds: off there is off here.
-  const { muted, toggleMuted } = useSiteBgm()
+  const { muted } = useSiteBgm()
   useEffect(() => {
     const a = air.current = new Ambience(), look = () => a.rest(document.hidden)
     document.addEventListener('pointerup', a.wake); document.addEventListener('keydown', a.wake); document.addEventListener('visibilitychange', look)
@@ -210,7 +210,6 @@ export function QingmingScroll({ controls }: { controls: ExperienceControls }) {
       <Tools>
         {mode === 'walk' && <Tool icon={seen.view === 'air' ? PersonSimpleWalk : Bird} label={tx(seen.view === 'air' ? '落到街上' : '升到空中')} onClick={() => { const e = engine.current?.eye; if (seen.view === 'air') e?.descend(); else e?.rise() }} />}
         {mode !== 'day' && mode !== 'bridge' && <Tool icon={dark ? Sun : Moon} label={tx(dark ? '回到白天' : '看看夜里')} pressed={dark} onClick={() => time(dark ? MORNING : NIGHT)} />}
-        <Tool icon={muted ? SpeakerSlash : SpeakerHigh} pressed={!muted} label={tx('水声和人声')} onClick={() => { toggleMuted() }} />
       </Tools>
     </WorldStage>
   )

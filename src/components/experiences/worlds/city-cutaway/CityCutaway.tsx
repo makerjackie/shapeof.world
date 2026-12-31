@@ -42,7 +42,7 @@ export function CityCutaway({ controls }: { controls: ExperienceControls }) {
   const [live,sample]=useState(()=>p.initial??waterAtStart(p.step))
   const {replay,step,acted,detail}=p
   const water=replay?measurement(replay,p.acted):live
-  const {audio}=useCitySound()
+  const audio=useCitySound()
   const site=story[step]
   const storm=experiment(step)
   const reached=actionReached(p)

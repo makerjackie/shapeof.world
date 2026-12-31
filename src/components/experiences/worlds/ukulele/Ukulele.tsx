@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { ArrowCounterClockwise, FileArrowUp, HandPointing, MusicNotes, MusicNotesSimple, Palette, Playlist, Rows, SpeakerHigh, SpeakerSlash, Waveform, X } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, FileArrowUp, HandPointing, MusicNotes, MusicNotesSimple, Palette, Playlist, Rows, Waveform, X } from '@phosphor-icons/react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { ownsExperienceStageInput } from '~/components/experiences/experience-input'
@@ -370,7 +370,6 @@ export function Ukulele({ controls }: { controls: ExperienceControls }) {
 
           <Tools>
             <Tool icon={Playlist} label={tx('整首曲子')} pressed={menu} onClick={() => setMenu(!menu)} />
-            <Tool icon={ui.muted ? SpeakerSlash : SpeakerHigh} label={ui.muted ? tx('打开声音') : tx('关闭声音')} onClick={() => ctlRef.current?.toggleMute()} />
           </Tools>
           <StepBar world={WORLD_ID} label={tx('选择看哪里')} chapters={chapters} steps={steps} now={step} shown={!!done[step] || step === 'song'} />
 

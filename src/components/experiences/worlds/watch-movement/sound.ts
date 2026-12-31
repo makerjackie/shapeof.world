@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { haptic } from '~/lib/app-bridge'
-import { useSiteBgm } from '~/lib/site-bgm'
+import { useSiteBgm, useSoundTurnedOn } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { SoundBank } from '~/lib/sound-bank'
 import { recordings } from './recordings'
@@ -11,27 +11,19 @@ import type { Act } from './share'
 export class Ticker {
   private context: AudioContext | null = null
   private bank = new SoundBank(recordings)
-  private revision = 0
   private last = -1
 
-  unlock(confirm = false) {
+  unlock() {
     if (typeof AudioContext === 'undefined' || document.hidden || isWorldAudioMuted() || isWorldPaused()) return
     try {
       this.context ??= new AudioContext({ latencyHint: 'interactive' })
     } catch { return } // An unavailable output must not block the mechanism.
-    const c = this.context, revision = this.revision
-    this.bank.open(c)
-    if (!confirm && c.state === 'running') return
-    void c.resume().then(() => {
-      if (confirm && this.context === c && this.revision === revision) this.hit('seat', true)
-    }).catch(() => {})
+    this.bank.open(this.context)
+    if (this.context.state !== 'running') void this.context.resume().catch(() => {})
   }
   /** Suspending Web Audio freezes its queue. Drop even future contacts before
    * changing the watch, so a resumed tab never plays a leftover tick. */
-  quiet() {
-    this.revision++
-    this.bank.stop()
-  }
+  quiet() { this.bank.stop() }
   close() {
     this.quiet()
     void this.context?.close().catch(() => {})
@@ -94,17 +86,15 @@ export class Ticker {
   }
 }
 
-/** The sound button and the rest of the site have one mute preference.
+/** Follows the visitor's one speaker button.
  * A visit from a shared link cannot unlock audio on the recipient's behalf. */
 export function useTicker() {
-  const { muted, toggleMuted } = useSiteBgm()
+  const { muted } = useSiteBgm()
   const [ticker] = useState(() => new Ticker())
   useEffect(() => {
     if (muted) { ticker.close(); return }
     const unlock = (event: Event) => {
-      if (!event.isTrusted) return
-      if (event.target instanceof Element && event.target.closest('.wk-tools [aria-pressed]')) return
-      ticker.unlock()
+      if (event.isTrusted) ticker.unlock()
     }
     const visible = () => ticker.visible()
     const suspend = () => ticker.suspend()
@@ -126,6 +116,6 @@ export function useTicker() {
       ticker.close()
     }
   }, [muted, ticker])
-  const toggle = () => { if (toggleMuted()) ticker.close(); else ticker.unlock(true) }
-  return { ticker, sound: !muted, toggle }
+  useSoundTurnedOn(() => ticker.unlock())
+  return ticker
 }

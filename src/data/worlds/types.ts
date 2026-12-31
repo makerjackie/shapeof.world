@@ -18,9 +18,9 @@ export type WorldLane = 'live' | 'structure' | 'flow' | 'time'
 export type WorldPublication = 'public' | 'making'
 
 /**
- * Both values give the stage exclusive audio. A world with its own mute
- * control needs no second button. Otherwise the shell supplies the switch
- * and the stage follows useSiteBgm().muted, including on first entry.
+ * Both values give the stage exclusive audio. The one speaker button is the
+ * shell's, or the app's, in every world: no world draws its own. The stage
+ * follows useSiteBgm().muted, including on first entry.
  */
 export type WorldAudioPolicy = 'world-owned' | 'world-owned-with-site-mute'
 

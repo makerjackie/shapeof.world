@@ -2,7 +2,7 @@ import { haptic } from '~/lib/app-bridge'
 import { SoundBank } from '~/lib/sound-bank'
 import { recordings } from './recordings'
 import { useEffect, useState } from 'react'
-import { useSiteBgm } from '~/lib/site-bgm'
+import { useSiteBgm, useSoundTurnedOn } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { beatNumber } from './monitor'
 import { LAB } from './lab/path'
@@ -57,10 +57,7 @@ export class HospitalSound {
   private progress = 0
   private lastTime = -1
 
-  unlock(confirm = false) {
-    this.bank.open()
-    if (confirm) this.cue('switch')
-  }
+  unlock() { this.bank.open() }
 
   interrupt() {
     this.previous = null
@@ -121,9 +118,9 @@ export class HospitalSound {
   }
 }
 
-/** The kit speaker button shares the global mute preference. No sound starts on mount. */
+/** Follows the visitor's one speaker button. No sound starts on mount. */
 export function useHospitalSound() {
-  const { muted, toggleMuted } = useSiteBgm()
+  const { muted } = useSiteBgm()
   const [audio] = useState(() => new HospitalSound())
   useEffect(() => {
     if (muted) {
@@ -131,9 +128,7 @@ export function useHospitalSound() {
       return
     }
     const start = (event: Event) => {
-      if (!event.isTrusted) return
-      if (event.target instanceof Element && event.target.closest('.wk-tools [aria-pressed]')) return
-      audio.unlock()
+      if (event.isTrusted) audio.unlock()
     }
     const visible = () => audio.visibility()
     const unsubscribe = subscribeWorldPlayback({ onPause: visible, onResume: visible })
@@ -150,9 +145,6 @@ export function useHospitalSound() {
       audio.close()
     }
   }, [audio, muted])
-  const toggle = () => {
-    if (toggleMuted()) audio.close()
-    else audio.unlock(true)
-  }
-  return { audio, sound: !muted, toggle }
+  useSoundTurnedOn(() => audio.unlock())
+  return audio
 }

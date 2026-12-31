@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSiteBgm } from '~/lib/site-bgm'
+import { useSiteBgm, useSoundTurnedOn } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 
 export type Cue = 'pick' | 'gather' | 'draw' | 'edit' | 'back'
@@ -72,7 +72,7 @@ class Sonifier {
 }
 
 export function useSonifier() {
-  const { muted, toggleMuted } = useSiteBgm()
+  const { muted } = useSiteBgm()
   const [cues] = useState(() => new Sonifier())
   useEffect(() => {
     if (muted) { cues.close(); return }
@@ -99,9 +99,6 @@ export function useSonifier() {
       close()
     }
   }, [cues, muted])
-  const toggle = () => {
-    if (toggleMuted()) cues.close()
-    else { cues.unlock(); cues.play('pick') }
-  }
-  return { muted, cues, toggle }
+  useSoundTurnedOn(() => cues.unlock())
+  return cues
 }

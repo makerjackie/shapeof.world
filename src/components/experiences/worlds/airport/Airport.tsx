@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   AirplaneTakeoff, ArrowCounterClockwise, Barcode, Crosshair, Hand, Info, Moon, Package, Pause, Play, Scissors,
-  SpeakerHigh, SpeakerSlash, SuitcaseRolling, Sun,
+  SuitcaseRolling, Sun,
 } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { GUIDE_AUTOPLAY_EVENT } from '~/components/experiences/guide-events'
@@ -11,7 +11,7 @@ import {
 } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
-import { useSiteBgm } from '~/lib/site-bgm'
+import { useSiteBgm, useSoundTurnedOn } from '~/lib/site-bgm'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { listenToCard, returnToTrigger } from './card'
 import { createDirector, sectionName, shared, type Director } from './director'
@@ -23,7 +23,7 @@ import { createAirportSound } from './sound'
 import './styles/airport.css'
 
 function useAirportSound(director: Director) {
-  const { muted, toggleMuted } = useSiteBgm()
+  const { muted } = useSiteBgm()
   const mixer = useRef<ReturnType<typeof createAirportSound> | null>(null)
   useEffect(() => {
     const sound = createAirportSound()
@@ -41,11 +41,8 @@ function useAirportSound(director: Director) {
       window.removeEventListener('keydown', unlock, true)
     }
   }, [muted])
-  function toggle() {
-    if (toggleMuted()) mixer.current?.mute()
-    else void mixer.current?.enable().then(ok => { if (ok) mixer.current?.cue('click') })
-  }
-  return { mixer, muted, toggle }
+  useSoundTurnedOn(() => void mixer.current?.enable())
+  return mixer
 }
 
 export function Airport({ controls }: { controls: ExperienceControls }) {
@@ -55,7 +52,7 @@ export function Airport({ controls }: { controls: ExperienceControls }) {
   const reduced = useWorldReducedMotion()
   const [director] = useState(() => createDirector(incoming, reduced))
   const [failed, setFailed] = useState(false)
-  const audio = useAirportSound(director)
+  const mixer = useAirportSound(director)
   const v = useSyncExternalStore(director.subscribe, director.snapshot, director.snapshot)
   const p = director.schedule()
   const { step, paused, note, cut, night } = v
@@ -109,7 +106,7 @@ export function Airport({ controls }: { controls: ExperienceControls }) {
   const again = !failed && lab && !director.movable()
   return (
     <WorldStage id="airport" label={tx(SCRIPT.counter.title)} controls={controls}>
-      <Scene director={director} mixer={audio.mixer} failed={failed} setFailed={setFailed} />
+      <Scene director={director} mixer={mixer} failed={failed} setFailed={setFailed} />
       <WorldTitle key={step} className={'airport-copy airport-' + step} opening={opening}
         kicker={stamp}
         title={split > 0 ? <>{title.slice(0, split)}<br />{title.slice(split)}</> : title}
@@ -143,7 +140,6 @@ export function Airport({ controls }: { controls: ExperienceControls }) {
         <Tool icon={Info} label={infoLabel} onClick={director.inspect} />
         {!failed && <Tool icon={night ? Sun : Moon} label={tx(night ? '恢复日光' : '切换夜景')} pressed={night} onClick={director.toggleNight} />}
         <Tool icon={ArrowCounterClockwise} label={tx('复原视角和条件')} onClick={director.reset} />
-        <Tool icon={audio.muted ? SpeakerSlash : SpeakerHigh} label={tx('机场现场声')} pressed={!audio.muted} onClick={audio.toggle} />
       </Tools>}
     </WorldStage>
   )

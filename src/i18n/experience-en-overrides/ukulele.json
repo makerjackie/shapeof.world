@@ -49,8 +49,6 @@
   "导入 MIDI": "Import MIDI",
   "暂停": "Pause",
   "播放": "Play",
-  "打开声音": "Turn sound on",
-  "关闭声音": "Turn sound off",
   "松开，导入这个 MIDI": "Drop to import this MIDI file",
   "文件太大": "That file is too large",
   "已导入": "Imported",

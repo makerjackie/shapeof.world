@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, ArrowLeft, Info, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowLeft, Info } from '@phosphor-icons/react'
 import { useEffect, useRef } from 'react'
 import { Action, Card, Tool, Tools, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
@@ -16,8 +16,6 @@ type Props = {
   story: Story
   setStory: (s: Story) => void
   audio: HospitalSound
-  sound: boolean
-  toggle: () => void
   /** Hands the "show me" button of this room to the bar below. */
   bindShow: (show: () => void) => void
   back: () => void
@@ -25,7 +23,7 @@ type Props = {
 }
 
 /** Behind a door: one machine, close up, with its own control. */
-export default function RoomView({ story: state, setStory, audio, sound, toggle, bindShow, back, reset }: Props) {
+export default function RoomView({ story: state, setStory, audio, bindShow, back, reset }: Props) {
   const tx = useExperienceI18n(), reduced = useWorldReducedMotion(), { step, exhibit } = state
   const live = useRef(state), elapsed = useRef(0), demo = useRef<{ at: number; from: number; seconds: number } | null>(null)
   const resume = useRef(false), before = useRef({ ...home }), stamp = useRef(state.revision)
@@ -96,7 +94,6 @@ export default function RoomView({ story: state, setStory, audio, sound, toggle,
         <Tools>
           <Tool icon={Info} label={tx('查看设备')} onClick={() => choose(list[0])} />
           <Tool icon={ArrowCounterClockwise} label={tx('复原这一步')} onClick={reset} />
-          <Tool icon={sound ? SpeakerHigh : SpeakerSlash} pressed={sound} label={tx(sound ? '关闭音效' : '打开音效')} onClick={toggle} />
         </Tools>
       )}
     </>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
-import { ArrowCounterClockwise, ArrowsClockwise, Butterfly, CloudSun, Info, PencilLine, Printer, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowsClockwise, Butterfly, CloudSun, Info, PencilLine, Printer } from '@phosphor-icons/react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
@@ -46,7 +46,7 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
   /** The second run has come to its end, so what became of it can be told. */
   const [printed, setPrinted] = useState(false)
   const [failed, setFailed] = useState(false)
-  const { typewriter, sound, toggle } = useTypewriter()
+  const typewriter = useTypewriter()
   const canvas = useRef<HTMLCanvasElement>(null), marks = useRef<HTMLDivElement>(null), days = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null)
   const ink = useRef<Ink | null>(null), playing = useRef(0), sounds = useRef(typewriter)
   sounds.current = typewriter
@@ -245,7 +245,6 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
       <Tools>
         <Tool icon={Info} label={tx('出处')} pressed={about} onClick={() => { controls.registerInteraction(); setAbout(!about) }} />
         <Tool icon={ArrowCounterClockwise} label={tx('重来')} onClick={() => { sounds.current.play('notch'); ink.current?.upright(); go(at) }} />
-        <Tool icon={sound ? SpeakerHigh : SpeakerSlash} label={tx('打印声')} pressed={sound} onClick={toggle} />
       </Tools>
       <StepBar world={WORLD} label={tx('选择看哪里')} chapters={chapters} steps={steps} now={at} shown={shown} />
     </WorldStage>

@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, ArrowUp, ArrowUUpLeft, Eye, Info, Path, SpeakerHigh, SpeakerSlash, Stack, TextAa } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowUp, ArrowUUpLeft, Eye, Info, Path, Stack, TextAa } from '@phosphor-icons/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useI18n } from '~/i18n'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -46,10 +46,10 @@ function Sheets({ lang, controls, turned, page, words: ended, onBack }: Props & 
   const incoming = useIncomingShareState(), reduced = useWorldReducedMotion()
   const [p, assign] = useState<State>(() => turned ? { ...top, verb: Math.max(0, page.verb) } : restore(incoming))
   const [before, remember] = useState<number | null>(null)
-  const [facts, inspect] = useState(false), [sound, hear] = useState(false)
+  const [facts, inspect] = useState(false)
   const [leaf, turn] = useState<'over' | 'back' | null>(turned && !reduced ? 'over' : null)
   const past = useRef<State[]>([])
-  const { muted, toggle, cues } = useSonifier()
+  const cues = useSonifier()
   const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), ghost = useRef<HTMLCanvasElement>(null), space = useRef<HTMLDivElement>(null)
   const label = useRef<HTMLParagraphElement>(null), long = useRef<HTMLElement>(null), seen = useRef<HTMLElement>(null), slider = useRef<HTMLDivElement>(null)
   const scene = useRef<Scene | null>(null), wake = useRef(() => {}), latest = useRef(p)
@@ -59,7 +59,7 @@ function Sheets({ lang, controls, turned, page, words: ended, onBack }: Props & 
 
   useAddress(publish(p), p.at, data => { if (!isUnder(data)) return; past.current = []; inspect(false); remember(null); assign(restore(data)) })
   useWordsEnd(root, p.at)
-  const play = (cue: Cue, value = .5) => { if (sound && !muted) cues.play(cue, value) }
+  const play = (cue: Cue, value = .5) => cues.play(cue, value)
   function change(next: State, cue: Cue = 'pick') {
     past.current.push(p)
     if (past.current.length > 60) past.current.shift()
@@ -212,8 +212,6 @@ function Sheets({ lang, controls, turned, page, words: ended, onBack }: Props & 
       <Tool icon={Info} label={line('真模型有多大，哪些是示意', 'Size of the real model, and what is a sketch')} pressed={facts} onClick={() => inspect(on => !on)} />
       {past.current.length > 0 && <Tool icon={ArrowUUpLeft} label={line('撤销', 'Undo')} onClick={undo} />}
       <Tool icon={ArrowCounterClockwise} label={line('重来', 'Start over')} onClick={restart} />
-      <Tool icon={sound && !muted ? SpeakerHigh : SpeakerSlash} label={sound && !muted ? line('关闭提示音', 'Turn sounds off') : line('打开提示音', 'Turn sounds on')} pressed={sound && !muted}
-        onClick={() => { if (sound && !muted) hear(false); else { hear(true); if (muted) toggle(); else { cues.unlock(); cues.play('pick') } } }} />
     </Tools>
     <StepBar world={WORLD} label={line('一层一层往下看', 'Look underneath')} steps={steps} now={p.at} shown={shown}
       chapters={depths.map(id => ({ id, icon: icons[id], label: line(chapterNames[id][0], chapterNames[id][1]) }))} />

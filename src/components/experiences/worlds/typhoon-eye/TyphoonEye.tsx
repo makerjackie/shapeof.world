@@ -1,13 +1,13 @@
 import { markWorldContact } from '~/lib/app-bridge'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AirplaneTilt, ArrowCounterClockwise, ArrowDown, ArrowUp, GlobeHemisphereEast, Knife, Pause, Planet, Play, SpeakerHigh, SpeakerSlash, ThermometerHot, Wind } from '@phosphor-icons/react'
+import { AirplaneTilt, ArrowCounterClockwise, ArrowDown, ArrowUp, GlobeHemisphereEast, Knife, Pause, Planet, Play, ThermometerHot, Wind } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useShareableState } from '~/components/experiences/useShareableState'
 import { Action, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
 import { useIncomingShareState, useStormJourney } from '~/lib/storm-to-garage/journey'
-import { useSiteBgm } from '~/lib/site-bgm'
+import { useSiteBgm, useSoundTurnedOn } from '~/lib/site-bgm'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { flight, flightEntries, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, megi, pressureFor, probeReach, probeStart, readProbe, settledWind, waveHeight, windAt, type FlightStage, type LoopStage, type Probe } from './model'
 import { Scene, type Live, type ModeId } from './Scene'
@@ -79,11 +79,13 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
   const told = useRef({ clock: 0, traced: 0 })
   // Unlock only on a real gesture. The site preference is shared, but the
   // sound here is entirely the storm, including at a selected, still view.
-  const { muted, toggleMuted } = useSiteBgm()
+  const { muted } = useSiteBgm()
   const sound = useRef<StormSound | null>(null)
   const unlocked = useRef(false)
+  // Clouds that stand still make no wind.
   const [pausedAudio, setPausedAudio] = useState(false)
   const silence = muted || pausedAudio
+  useSoundTurnedOn(() => { unlocked.current = true; setPausedAudio(false) })
   useEffect(() => {
     const player = sound.current = new StormSound()
     return () => { player.dispose(); sound.current = null }
@@ -365,11 +367,6 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
       <Hint>{mode === 'globe' ? dive > 0.25 ? tx('上推靠近 · 下拉返回') : tx('上推靠近 · 左右转动地球') : mode === 'wind' ? tx('拖动测点 · 听风声变化') : mode === 'fly' ? tx('拖动，朝四周看') : tx('拖动旋转 · 滚轮或双指缩放')}</Hint>
       <Tools>
         {(mode === 'look' || mode === 'globe') && <Tool icon={playing ? Pause : Play} label={playing ? tx('暂停云层运动') : tx('继续云层运动')} onClick={play} />}
-        <Tool icon={silence ? SpeakerSlash : SpeakerHigh} label={silence ? tx('打开风雨声') : tx('关闭风雨声')} onClick={() => {
-          unlocked.current = true
-          if (silence) setPausedAudio(false)
-          if (muted || !pausedAudio) toggleMuted()
-        }} />
         <Tool icon={ArrowCounterClockwise} label={mode === 'wind' ? tx('测点复位') : tx('视角复位')}
           onClick={() => {
             if (mode === 'wind') resetProbe()

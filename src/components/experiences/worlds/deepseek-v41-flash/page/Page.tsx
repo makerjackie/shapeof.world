@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, ArrowUUpLeft, Eye, Info, MagnifyingGlassPlus, PenNib, SpeakerHigh, SpeakerSlash, TextT, UsersThree } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowUUpLeft, Eye, Info, MagnifyingGlassPlus, PenNib, TextT, UsersThree } from '@phosphor-icons/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { useI18n } from '~/i18n'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -66,11 +66,10 @@ function Sheet({ lang, controls, onDeep, onNear }: Props & { lang: Lang }) {
   const [p, assign] = useState(() => restore(incoming, lang))
   const [last, remember] = useState<{ before: Page | null; deed: Deed }>({ before: null, deed: null })
   const [facts, inspect] = useState(false)
-  const [sound, hear] = useState(false)
   const [typed, type] = useState(0)
   const past = useRef<Page[]>([])
   const reduced = useWorldReducedMotion()
-  const { muted, toggle, cues } = useSonifier()
+  const cues = useSonifier()
   const root = useRef<HTMLDivElement>(null), web = useRef<SVGSVGElement>(null)
   const threads = useRef<ReturnType<typeof weave> | null>(null)
   const flight = useRef<{ from: DOMRect; key: string }[]>([])
@@ -91,7 +90,7 @@ function Sheet({ lang, controls, onDeep, onNear }: Props & { lang: Lang }) {
 
   function stop() { window.clearTimeout(writing.current); writing.current = 0 }
   useEffect(() => stop, [])
-  const play = (cue: Cue, value = .5) => { if (sound && !muted) cues.play(cue, value) }
+  const play = (cue: Cue, value = .5) => cues.play(cue, value)
   function change(next: Page, deed: Deed = null, cue: Cue = 'pick') {
     past.current.push(p)
     if (past.current.length > 60) past.current.shift()
@@ -290,8 +289,6 @@ function Sheet({ lang, controls, onDeep, onNear }: Props & { lang: Lang }) {
       <Tool icon={Info} label={line('哪些是真的，哪些是小模型算的', 'What is real and what is the tiny model')} pressed={facts} onClick={() => inspect(open => !open)} />
       {past.current.length > 0 && <Tool icon={ArrowUUpLeft} label={line('撤销', 'Undo')} onClick={undo} />}
       <Tool icon={ArrowCounterClockwise} label={line('重来', 'Start over')} onClick={restart} />
-      <Tool icon={sound && !muted ? SpeakerHigh : SpeakerSlash} label={sound && !muted ? line('关闭提示音', 'Turn sounds off') : line('打开提示音', 'Turn sounds on')} pressed={sound && !muted}
-        onClick={() => { if (sound && !muted) hear(false); else { hear(true); if (muted) toggle(); else { cues.unlock(); cues.play('pick') } } }} />
     </Tools>
     <StepBar world={WORLD} label={line('跟着一个词走完', 'Follow one word')} steps={steps} now={p.at} shown={p.shown}
       chapters={(['read', 'look', 'ask', 'write'] as const).map(id => ({ id, icon: icons[id], label: line(chapterNames[id][0], chapterNames[id][1]) }))} />

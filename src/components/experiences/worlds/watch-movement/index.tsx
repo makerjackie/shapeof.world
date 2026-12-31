@@ -1,5 +1,5 @@
 import { markWorldSound } from '~/lib/app-bridge'
-import { ArrowCounterClockwise, ArrowsClockwise, CaretLeft, CaretRight, GearSix, Play, Wrench, Eye, SpeakerHigh, SpeakerSlash, Stack, Watch as WatchIcon, X } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowsClockwise, CaretLeft, CaretRight, GearSix, Play, Wrench, Eye, Stack, Watch as WatchIcon, X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
@@ -39,7 +39,7 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
   const [piece, setPiece] = useState(initial.piece), [hover, setHover] = useState<PieceId | null>(null)
   const [back, setBack] = useState(initial.back), [reset, setReset] = useState(0), [focus, setFocus] = useState<Focus>(initial.focus)
   const [rate, setRate] = useState(initial.rate)
-  const { ticker, sound, toggle: toggleSound } = useTicker()
+  const ticker = useTicker()
   const [running, setRunning] = useState(initial.running), [loose, setLoose] = useState(initial.loose), [busy, setBusy] = useState(!!initial.act)
   const [done, setDone] = useState<string[]>(initial.shown ? [stepOf(initial)] : [])
   const place = { mode, worn, step, piece }
@@ -353,7 +353,6 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
           onClick={() => work.look(trial.view === 'face' ? 'proof' : 'face')} />}
         {trial?.outcome && !state.current.jammed && trial.view !== 'train' && trial.view !== 'contact' &&
           <Tool icon={GearSix} label={tx('看秒针的轮子')} onClick={() => work.look('train')} />}
-        <Tool icon={sound ? SpeakerHigh : SpeakerSlash} pressed={sound} label={tx('滴答声')} onClick={toggleSound} />
         <Tool icon={ArrowCounterClockwise} label={tx('复位')} onClick={() => { setFocus(null); setBack(false); bearing.current = null; setReset(n => n + 1) }} />
       </Tools>
     </WorldStage>

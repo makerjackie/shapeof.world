@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { useSiteBgm } from '~/lib/site-bgm'
 import { haptic } from '~/lib/app-bridge'
 import { SoundBank } from '~/lib/sound-bank'
 import { recordings } from './recordings'
@@ -23,8 +22,7 @@ export class Typewriter {
 }
 
 export function useTypewriter() {
-  const { muted, toggleMuted } = useSiteBgm()
   const [typewriter] = useState(() => new Typewriter())
   useEffect(() => typewriter.listen(), [typewriter])
-  return { typewriter, sound: !muted, toggle: toggleMuted }
+  return typewriter
 }

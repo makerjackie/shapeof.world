@@ -134,8 +134,8 @@ try {
   await rms('peak'); await shot('observed-peak')
   await probe(54); await rms('outer')
   await probe(0); await rms('centre')
-  await tap('关闭风雨声'); await rms('muted')
-  await tap('打开风雨声'); await probe(14); await rms('resumed')
+  await tap('关掉声音'); await rms('muted')
+  await tap('打开声音'); await probe(14); await rms('resumed')
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { value: true, configurable: true })
     document.dispatchEvent(new Event('visibilitychange'))
@@ -163,7 +163,7 @@ try {
   await shot('sky')
   const bytes = await page.evaluate(() => { window.recorder.stop(); return window.recording })
   await writeFile(resolve(out, 'storm.webm'), Buffer.from(bytes, 'base64'))
-  await tap('关闭风雨声')
+  await tap('关掉声音')
   await wait(() => {
     const saved = new URL(location.href).searchParams.get('s')?.split(',')
     return saved?.includes('up:1') && saved.includes('at:1')

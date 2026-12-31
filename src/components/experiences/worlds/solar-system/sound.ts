@@ -1,8 +1,6 @@
 /** Synthetic listening cues for the model, not recordings from space. */
-import { SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react'
 import { useEffect, useRef } from 'react'
-import { useExperienceI18n } from '~/i18n/experience'
-import { useSiteBgm } from '~/lib/site-bgm'
+import { useSiteBgm, useSoundTurnedOn } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { BODIES, PLANET_IDS, type PlanetId } from './bodies'
 import { settled } from './gap'
@@ -118,11 +116,7 @@ export function useSolarAudio() {
     }
   }, [muted])
   useEffect(() => () => { ref.current?.close(); ref.current = null }, [])
+  useSoundTurnedOn(() => { touched.current = true })
   return ref
 }
 
-/** Solar System owns its soundtrack, so the shell hides its default speaker. */
-export function useSoundTool() {
-  const tx = useExperienceI18n(), { muted, toggleMuted } = useSiteBgm()
-  return { icon: muted ? SpeakerSlash : SpeakerHigh, label: tx(muted ? '开启声音' : '关闭声音'), pressed: !muted, onClick: toggleMuted }
-}

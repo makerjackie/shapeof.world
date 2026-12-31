@@ -4,8 +4,8 @@ import { useI18n } from '~/i18n'
 import { useSiteBgm } from '~/lib/site-bgm'
 
 /**
- * Mute control for the default world-music bed.
- * Only mounted when the current world does not own its own music.
+ * The one speaker button: the same place in every world, and remembered from one to the next.
+ * It holds the default music bed as well as the sounds of a world.
  * Muting keeps the track running so unmuting continues mid-loop.
  */
 export function SiteBgmToggle({

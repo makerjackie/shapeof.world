@@ -1,5 +1,4 @@
 import { useCallback, useRef } from 'react'
-import { useSiteBgm } from '~/lib/site-bgm'
 import { haptic } from '~/lib/app-bridge'
 import { useWorldSounds } from '~/lib/use-world-sounds'
 import { recordings } from './recordings'
@@ -16,7 +15,6 @@ export type FoleyCue = keyof typeof cues
 export type PlayFoley = (cue: FoleyCue, strength?: number) => void
 
 export function useFoley() {
-  const { muted, toggleMuted } = useSiteBgm()
   const player = useWorldSounds(recordings)
   const last = useRef(new Map<FoleyCue, number>())
   const silence = useCallback(() => player.stop(), [player])
@@ -33,5 +31,5 @@ export function useFoley() {
     else if (cue !== 'slice') haptic(take === 'press' ? 'tap' : 'tick', .56 * Math.min(1, strength))
     player.play(take, .44 + .48 * Math.min(1, strength), speed)
   }, [player])
-  return { play, silence, sound: !muted, toggle: toggleMuted }
+  return { play, silence }
 }

@@ -9,7 +9,7 @@ import { BODIES, type BodyId } from '../bodies'
 import { Render } from '../Render'
 import { AU_KM } from '../scale-model'
 import { SIGNAL_TIME } from '../signal'
-import { useSoundTool, type useSolarAudio } from '../sound'
+import type { useSolarAudio } from '../sound'
 import { guided, headline, voyageId, type Trip } from '../tour'
 import { bodyPosition, craftPosition, fromEarth, validateEphemeris, YEAR, type Ephemeris } from './ephemeris'
 import { makeJourney, sampleJourney, type Chapter } from './journey'
@@ -53,7 +53,7 @@ function Photo({ photo, chapter, onClose }: { photo: VoyagerPhoto | null; chapte
 }
 
 function Timeline({ trip, data, still, automatic, sound, onExplore, onSegment, onMission, onInteract }: Props & { data: Ephemeris }) {
-  const tx = useExperienceI18n(), speaker = useSoundTool(), journey = useMemo(() => makeJourney(data, trip.date), [data, trip.date])
+  const tx = useExperienceI18n(), journey = useMemo(() => makeJourney(data, trip.date), [data, trip.date])
   const elapsed = useRef(trip.position), [position, setPosition] = useState(trip.position)
   const [playing, setPlaying] = useState(trip.play), [camera, setCamera] = useState<CameraMode>(trip.camera)
   const [detail, setDetail] = useState(trip.detail ?? 0), [pose, setPose] = useState(trip.pose)
@@ -173,7 +173,6 @@ function Timeline({ trip, data, still, automatic, sound, onExplore, onSegment, o
       <Tools>
         <Tool icon={Broadcast} label={tx(other === 1 ? '旅行者 1 号' : '旅行者 2 号')} onClick={() => { onInteract(); onMission(other) }} />
         {CAMERAS.map(({ id, icon, label }) => <Tool key={id} icon={icon} label={tx(id === 'observer' && chapter.at && isLocal(chapter) ? '从飞船看飞掠最近点' : label)} pressed={camera === id} onClick={() => turn(id)} />)}
-        <Tool {...speaker} />
       </Tools>
       {open && <Photo photo={photo} chapter={chapter} onClose={() => { setOpen(false); setPlaying(resume.current && !still) }} />}
     </>

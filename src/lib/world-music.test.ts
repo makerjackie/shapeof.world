@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
@@ -63,6 +63,16 @@ describe('default world-music policy', () => {
     expect(shouldPlayDefaultWorldMusic('/rainbow')).toBe(true)
     expect(shouldPlayDefaultWorldMusic('/zh/rainbow')).toBe(true)
     expect(shouldPlayDefaultWorldMusic('/solar-system')).toBe(false)
+  })
+
+  it('has one speaker button for every world, and none inside a world', () => {
+    const shell = readFileSync(resolve(import.meta.dirname, '../components/ExperienceShell.tsx'), 'utf8')
+    expect(shell.match(/<SiteBgmToggle/g)).toHaveLength(2)
+    expect(shell).not.toMatch(/&& <SiteBgmToggle/)
+    const root = resolve(import.meta.dirname, '../components/experiences/worlds')
+    for (const file of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
+      if (/\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file)) expect(readFileSync(resolve(root, file), 'utf8'), file).not.toMatch(/toggleMuted[^}]*\} = useSiteBgm/)
+    }
   })
 
   it('leaves the header mute switch in charge of locally generated sound', () => {

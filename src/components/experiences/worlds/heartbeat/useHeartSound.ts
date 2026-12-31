@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSiteBgm } from '~/lib/site-bgm'
+import { useSiteBgm, useSoundTurnedOn } from '~/lib/site-bgm'
 import { isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { Thump } from './sound'
 
-/** One gesture unlocks Web Audio. The shell and the local speaker share a mute preference. */
+/** One gesture unlocks Web Audio; the visitor's one speaker button counts as such. */
 export function useHeartSound() {
-  const { muted, toggleMuted } = useSiteBgm()
+  const { muted } = useSiteBgm()
   const [player] = useState(() => new Thump())
-  const [unlocked, setUnlocked] = useState(false)
   const ready = useRef(false)
   useEffect(() => () => player.close(), [player])
   useEffect(() => {
@@ -15,12 +14,7 @@ export function useHeartSound() {
       if (document.hidden || muted) player.close()
       else if (ready.current && !isWorldPaused()) player.start()
     }
-    const wake = (event: Event) => {
-      // Let the speaker handle its very first gesture itself.
-      if (event.target instanceof Element && event.target.closest('.wk-tools [aria-pressed]')) return
-      if (!ready.current) { ready.current = true; setUnlocked(true) }
-      sync()
-    }
+    const wake = () => { ready.current = true; sync() }
     sync()
     const unsubscribe = subscribeWorldPlayback({ onPause: () => player.hush(), onResume: sync })
     const hide = () => player.close()
@@ -40,12 +34,6 @@ export function useHeartSound() {
       window.removeEventListener('keydown', wake, true)
     }
   }, [muted, player])
-  const toggle = () => {
-    if (!ready.current && !muted) player.start()
-    else if (toggleMuted()) player.close()
-    else player.start()
-    ready.current = true
-    setUnlocked(true)
-  }
-  return { player, audible: unlocked && !muted, toggle }
+  useSoundTurnedOn(() => { ready.current = true; if (!document.hidden && !isWorldPaused()) player.start() })
+  return player
 }

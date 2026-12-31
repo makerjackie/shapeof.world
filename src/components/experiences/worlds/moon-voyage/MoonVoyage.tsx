@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { ArrowClockwise, ArrowCounterClockwise, CameraRotate, Crosshair, Eye, Moon, Parachute, Pause, Play, RocketLaunch, SpeakerHigh, SpeakerSlash, Stack, VideoCamera } from '@phosphor-icons/react'
+import { ArrowClockwise, ArrowCounterClockwise, CameraRotate, Crosshair, Eye, Moon, Parachute, Pause, Play, RocketLaunch, Stack, VideoCamera } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
 import { Action, Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
-import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
+import { getSiteBgmController } from '~/lib/site-bgm'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { pieces, stopAt, STOPS, type PieceId } from './acts-parts'
 import ascent from './art/ascent.mp3?url&no-inline'
@@ -87,7 +87,6 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
   useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
 
   // This world owns its audio channel, but shares the site's saved mute choice.
-  const { muted, toggleMuted } = useSiteBgm()
   useEffect(() => {
     const player = sound.current = new VoyageSound({ launch, landing, ascent, cabin, engine, hardware })
     const site = getSiteBgmController()
@@ -102,7 +101,14 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
       if (document.hidden || site.isMuted()) hide()
       else if (unlocked) wake()
     }
-    const unsubscribe = site.subscribe(sync)
+    let was = site.isMuted()
+    const unsubscribe = site.subscribe(() => {
+      const muted = site.isMuted()
+      // The visitor's finger is on the speaker button.
+      if (was && !muted) unlocked = true
+      was = muted
+      sync()
+    })
     window.addEventListener('pointerdown', wake)
     window.addEventListener('pointerup', wake)
     window.addEventListener('keydown', wake)
@@ -407,9 +413,6 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
           </Action>
         )}
         {ui.mode !== 'fly' && <Tool icon={ArrowClockwise} label={tx('视角复位')} onClick={() => change({ hand: still(), tracking: false, tower: false })} />}
-        <Tool icon={muted ? SpeakerSlash : SpeakerHigh} label={tx(muted ? '打开声音' : '静音')} onClick={() => {
-          if (!toggleMuted()) sound.current?.start()
-        }} />
       </Tools>
     </WorldStage>
   )

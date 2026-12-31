@@ -111,21 +111,12 @@ describe('watch sound lifetime', () => {
     expect(c.nodes).toHaveLength(8)
   })
 
-  it('invalidates a pending confirmation on retry, rapid mute and disposal', async () => {
-    ticker.unlock(true); ticker.quiet()
-    await Promise.resolve()
-    expect(contexts[0].nodes).toHaveLength(0)
-    ticker.unlock(true); ticker.close(); ticker.unlock(true)
-    await Promise.resolve()
-    expect(contexts[0].state).toBe('closed')
-    expect(contexts[0].nodes).toHaveLength(0)
-    // A new clock cannot replay a confirmation while the pack is decoding.
+  it('makes no sound of its own when the speaker is turned on, off and on again', async () => {
+    ticker.unlock(); ticker.close(); ticker.unlock()
     await new Promise(resolve => setTimeout(resolve, 0))
-    expect(contexts[1].nodes).toHaveLength(0)
-    ticker.unlock(true)
-    await Promise.resolve()
-    expect(contexts[1].nodes).toHaveLength(1)
+    expect(contexts[0].state).toBe('closed')
+    expect(contexts[1].state).toBe('running')
+    for (const c of contexts) expect(c.nodes).toHaveLength(0)
     ticker.close(); ticker.close()
-    expect(contexts[1].nodes[0].disconnect).toHaveBeenCalledTimes(1)
   })
 })

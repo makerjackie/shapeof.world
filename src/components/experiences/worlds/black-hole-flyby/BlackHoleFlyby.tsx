@@ -8,7 +8,7 @@ import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { haptic } from '~/lib/app-bridge'
 import { readBoolean } from '~/lib/share-state'
-import { useSiteBgm } from '~/lib/site-bgm'
+import { useSiteBgm, useSoundTurnedOn } from '~/lib/site-bgm'
 import { observeWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import cabinStill from './assets/still-cabin.webp?url'
 import driftStill from './assets/still-drift.webp?url'
@@ -65,7 +65,7 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
   const [size, setSize] = useState({ width: 0, height: 0 })
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null)
   const director = useRef<Director | null>(null)
-  const { sound, muted, toggle } = useFlightSound(failed)
+  const sound = useFlightSound(failed)
   const { mode, leg, spot } = wish, now = stopFor(wish), aboard = mode === 'ship' && !wish.opening && now !== 'free'
 
   const shared = shareJourney(wish, dials, news?.position ?? start.position)
@@ -302,7 +302,6 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
           {aboard && <button type="button" className="bh-camera wk-glass" aria-label={tx('换视角')} onClick={change}>
             <CameraRotate aria-hidden="true" /><span>{tx('换视角')}</span>
           </button>}
-          <Tool icon={muted ? SpeakerSlash : SpeakerHigh} label={muted ? tx('打开声音') : tx('静音')} pressed={muted} onClick={toggle} />
           <Tool icon={mode === 'ship' ? SlidersHorizontal : Info} label={mode === 'ship' ? tx('飞行设置') : tx('哪些是真的')} pressed={panel} onClick={() => setPanel(!panel)} />
         </Tools>
       )}
@@ -312,7 +311,7 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
 
 /** This world owns the sound. Only user gestures start a context. */
 function useFlightSound(failed: boolean) {
-  const { muted, toggleMuted } = useSiteBgm()
+  const { muted } = useSiteBgm()
   // The observer needs no audio context. Only toggle playback after a gesture.
   const [sound] = useState(createFlybyAudio)
   const unlocked = useRef(false)
@@ -335,7 +334,8 @@ function useFlightSound(failed: boolean) {
     }
   }, [muted, failed, turn])
   useEffect(() => () => sound.dispose(), [sound])
-  return { sound, muted, toggle: () => { toggleMuted(); turn(muted) } }
+  useSoundTurnedOn(() => { if (!failed) turn(true) })
+  return sound
 }
 
 const far = (r: number) => r < 10 ? r.toFixed(r < 2 ? 2 : 1) : String(Math.round(r))

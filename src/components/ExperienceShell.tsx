@@ -227,7 +227,6 @@ function ExperienceShellView({
     ? String(navigation.displayPosition).padStart(2, '0')
     : (world.index ?? '')
   const displayTotal = navigation.displayTotal
-  const showSoundToggle = world.audioPolicy !== 'world-owned'
   // While the world is still being fetched: a phone that saves power shows half as many frames.
   useEffect(() => learnRhythm(), [])
   useEffect(() => {
@@ -793,7 +792,7 @@ function ExperienceShellView({
               sharing. Neither belongs behind the More menu. */}
           {renderSourcesButton(sourcesButtonRef)}
           {renderShareButton()}
-          {showSoundToggle && <SiteBgmToggle />}
+          <SiteBgmToggle />
           <button
             type="button"
             className="experience-header-icon experience-overlay-toggle"
@@ -836,7 +835,7 @@ function ExperienceShellView({
         <div className="experience-mobile-toolbar">
           {renderSourcesButton(compactSourcesButtonRef)}
           {renderShareButton(' experience-mobile-share')}
-          {showSoundToggle && <SiteBgmToggle className="experience-header-icon experience-mobile-sound" />}
+          <SiteBgmToggle className="experience-header-icon experience-mobile-sound" />
           {renderMoreButton(compactMoreButtonRef, 'experience-mobile-more-button')}
           {explorationActive && renderExplorationNext(true)}
           {!explorationActive && renderNextLink('toolbar')}

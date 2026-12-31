@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { useSiteBgm } from '~/lib/site-bgm'
 import { haptic } from '~/lib/app-bridge'
 import { SoundBank } from '~/lib/sound-bank'
 import { recordings } from './recordings'
@@ -95,8 +94,7 @@ export class CitySound {
 }
 
 export function useCitySound() {
-  const { muted, toggleMuted } = useSiteBgm()
   const [audio] = useState(() => new CitySound())
   useEffect(() => audio.listen(), [audio])
-  return { audio, sound: !muted, toggleSound: toggleMuted }
+  return audio
 }
