@@ -261,17 +261,15 @@ void main(){
   { vec3 L=cross(uCam,n); float m2 = uMass*uMass, b2 = dot(L,L)/(1.-uMass/length(uCam));   // impact parameter squared; the photon ring sits at 27/4
     if(m2>.002 && b2>6.65*m2 && b2<8.6*m2 && dot(n,uCam)<0.) { bool e2; vec3 v2,X2; float T2,q1,D2; vec2 W2;
       for(int k=0;k<3;k++){ vec2 o = k==0?vec2(.5,.17):(k==1?vec2(-.17,.5):vec2(-.4,-.35)); vec3 n2 = dirAt(ndc+o*2./uRes,D2); C += trace(n2,D2,bn,e2,v2,T2,X2,W2,q1); Tr+=T2; } C*=.25; Tr*=.25; } }
-  // motion of the first visible gas (straight-line position; good enough near the camera)
+  // Motion of the first visible gas, where its light comes straight. Light that went round the hole shows the gas moving
+  // along its own strands, so frames laid over each other there only draw the strands out; a guessed motion frays the ring.
   float Dh = length(uCam); vec3 ap, dX = vec3(0.);
-  vec3 X = Xs/max(Ws,1e-3); vec2 jx = dFdx(X.xy), jy = dFdy(X.xy), drift = vec2(0.);
-  if(Ws>.05){ float Dm = Ds/Ws; float direct = (1.-smoothstep(.1,.35, length(X-(uCam+n*Dm))/max(Dm,.1)));
-    float rr = max(length(X.xy),3.); vec3 back = -omega(rr)*vec3(-X.y,X.x,0.)*uDt*smoothstep(.05,.4,Ws); dX = back*direct; ap = uCam+n*mix(Dh,Dm,direct)+dX;
-    // Light that came round the hole: how the disc lies on the screen there is read off the rays beside this one.
-    float det = jx.x*jy.y-jx.y*jy.x; if(abs(det)>1e-7){ vec2 s = vec2(back.x*jy.y-back.y*jy.x, jx.x*back.y-jx.y*back.x)/det; drift = s*(1.-direct)*(1.-smoothstep(2.,4.,length(s))); } }
+  if(Ws>.05){ float Dm = Ds/Ws; vec3 X = Xs/Ws; float direct = (1.-smoothstep(.02,.08, length(X-(uCam+n*Dm))/max(Dm,.1)));
+    float rr = max(length(X.xy),3.); dX = -omega(rr)*vec3(-X.y,X.x,0.)*uDt*direct*smoothstep(.05,.4,Ws); ap = uCam+n*mix(Dh,Dm,direct)+dX; }
   else ap = uCam+n*mix(400.,Dh,smoothstep(.03,.12,bend));
   vec3 rel = normalize(ap-uPCam); float kb = dot(uPBeta,rel); rel += (uPGam*uPGam/(uPGam+1.)*kb+uPGam)*uPBeta;
   float zf = max(dot(rel,uPF),1e-3); vec2 pn = vec2(dot(rel,uPR)/uPTan.x, dot(rel,uPU)/uPTan.y)/zf + uPShift;
-  oM = vec4((ndc-pn)*.5-drift/uRes, Ws, 0.);
+  oM = vec4((ndc-pn)*.5, Ws, 0.);
   C *= uKey;                                           // more than 1 for the ship: the disc is what lights it
   oC = vec4(min(C,vec3(200.)),Tr);                     // alpha: how much of the sky behind comes through the gas
 }`
@@ -303,7 +301,8 @@ void main(){
   vec4 h;
   if(uReset>.5 || any(lessThan(pu,vec2(0.))) || any(greaterThan(pu,vec2(1.)))){ h=c; a=1.; }
   else { h = ty(hist(pu)); float st=(1.-smoothstep(.4,2.5,px)), gk=mix(2.1,mix(3.,4.5,smoothstep(1.02,1.3,dense)),st);
-    h=clamp(h,m1-gk*sg,m1+gk*sg); a = mix(a, min(a*1.8,1.), smoothstep(2.,24.,px)); }
+    // The ring of light is thinner than the rays are apart. In a frame where all of them miss it, it is still there.
+    h=mix(clamp(h,m1-gk*sg,m1+gk*sg), h, still*smoothstep(1.02,1.3,dense)); a = mix(a, min(a*1.8,1.), smoothstep(2.,24.,px)); }
   h = mix(h,c,a); o = vec4(fy(h),clamp(h.a,0.,1.));
 }`
 
