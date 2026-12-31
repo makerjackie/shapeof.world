@@ -43,6 +43,15 @@ export const changelogReleases: readonly ChangelogRelease[] = [
     worldIds: ['roller-coaster'],
   },
   {
+    id: '2026-12-31-clear-view',
+    date: '2026-12-31',
+    title: '按一下清屏，只看画面',
+    titleEn: 'One tap, and only the picture is left',
+    body: '每个世界右上角都有清屏和声音两个按钮，位置统一了。清屏后字和按钮全收走，点一下再回来。手机上画面更清楚，黑洞也按屏幕的真实清晰度来画。',
+    bodyEn: 'Every world now has a clear-view button and a sound button in the same corner. Clear the view and the words and buttons go away; tap once to bring them back. Pictures are sharper on phones, and the black hole is drawn at the full resolution of your screen.',
+    worldIds: ['black-hole-flyby'],
+  },
+  {
     id: '2026-12-31-lightning',
     date: '2026-12-31',
     title: '闪电落地前，树梢为什么先亮了？',
