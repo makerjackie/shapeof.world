@@ -125,6 +125,8 @@ class Probe {
 }
 
 const dispose: (() => void)[] = []
+/** The sound is turned down before its clock stops. */
+const quiet = () => new Promise((done) => setTimeout(done, 170))
 beforeEach(() => {
   vi.stubGlobal('AudioContext', Probe)
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -876,11 +878,13 @@ describe('impact levels and mute', () => {
     const render = mount(() => { usePausedAudio(scene); usePausedAudio(specimen) })
     scene = true
     render()
+    await quiet()
     expect(bed.state).toBe('suspended')
     specimen = true
     render()
     scene = false
     render()
+    await quiet()
     expect(bed.state).toBe('suspended')
     specimen = false
     render()
@@ -905,11 +909,13 @@ describe('impact levels and mute', () => {
     const toggle = () => act(() => box.querySelector('button')!.click())
     toggle()
     expect(playing).toBe(false)
+    await quiet()
     expect(context.state).toBe('suspended')
     toggle()
     expect(playing).toBe(true)
     expect(context.state).toBe('running')
     toggle()
+    await quiet()
     expect(context.state).toBe('suspended')
     act(() => root.unmount())
     expect(context.state).toBe('running')
@@ -927,9 +933,9 @@ describe('impact levels and mute', () => {
     render()()
     playing = false
     render()
+    await quiet()
     expect(instrument.state).toBe('suspended')
     expect(isWorldPaused()).toBe(false)
-    await Promise.resolve()
     scene = 'two'
     render()
     expect(instrument.state).toBe('running')

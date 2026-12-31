@@ -29,9 +29,32 @@ function release(v: Voice) {
   v.balance?.first.disconnect()
   v.balance?.second.disconnect()
 }
+/** A voice that is cut short is turned down first, or its wave breaks off with a click. */
+const TAIL = .07
 function end(v: Voice) {
-  v.node.stop()
-  release(v)
+  v.forget()
+  live.delete(v)
+  const { context } = v.node, { gain } = v.amp
+  if (!context || context.state !== 'running') {
+    v.node.stop()
+    release(v)
+    return
+  }
+  const now = context.currentTime, from = gain.value
+  gain.cancelScheduledValues(now)
+  gain.setValueAtTime(from, now)
+  gain.linearRampToValueAtTime(0, now + TAIL)
+  v.node.stop(now + TAIL + .005)
+}
+
+/** Where a take is cut out of a longer recording, the wave may be anywhere at that moment. It gets to rest there. */
+const ROUND = .012
+function roundOff(buffer: AudioBuffer, to: number) {
+  const end = Math.min(buffer.length, Math.round(to * buffer.sampleRate)), long = Math.min(end, Math.round(ROUND * buffer.sampleRate))
+  for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+    const wave = buffer.getChannelData(channel)
+    for (let i = 0; i < long; i++) wave[end - long + i] *= 1 - (i + 1) / long
+  }
 }
 
 /** Owned by the scene. No factory, fetch, or decode runs on import or mount. */
@@ -43,6 +66,7 @@ export class SoundBank<K extends string> {
   private abort?: AbortController
   private buffers = new Map<string | Signal, AudioBuffer>()
   private last = new Map<K, number>()
+  private rounded = new Set<Take>()
   private shots = new Set<Voice>()
   private loop?: Voice
   private requested?: { name: K; level: number; second?: number; rate: number; hz: number; pan: number }
@@ -148,7 +172,10 @@ export class SoundBank<K extends string> {
     live.add(v)
     node.onended = () => release(v)
     if (bed) node.start(c.currentTime, from)
-    else node.start(c.currentTime + Math.max(0, delay), from, length)
+    else {
+      if (typeof take === 'object' && !this.rounded.has(take)) { this.rounded.add(take); roundOff(buffer, from + length) }
+      node.start(c.currentTime + Math.max(0, delay), from, length)
+    }
     return v
   }
 

@@ -915,7 +915,7 @@ function ExperienceShellView({
       <section className="experience-layout is-started" inert={moreOpen ? true : undefined}>
         <div ref={stageRef} className="experience-stage" tabIndex={-1}>
           <ShareStateContext.Provider value={shareStore}>
-            <WorldFeedback world={world.id} stage={stageRef}>
+            <WorldFeedback key={world.id} world={world.id} stage={stageRef}>
               <NextWorldContext.Provider value={upNext}>
                 {children({ interacted, complete, registerInteraction, completeOnboarding, finish })}
               </NextWorldContext.Provider>

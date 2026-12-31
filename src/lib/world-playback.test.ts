@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   bindWorldAudio,
@@ -7,6 +7,7 @@ import {
   cancelWorldFrame,
   installWorldPlaybackGuards,
   isWorldPaused,
+  leaveWorldAudio,
   requestWorldFrame,
   resetWorldPlaybackForTests,
   setWorldAudioMuted,
@@ -372,6 +373,83 @@ describe('AudioContext playback intent', () => {
     setWorldAudioMuted(false)
     expect(context.calls).toEqual(['resume'])
     expect(context.state).toBe('suspended')
+  })
+})
+
+describe('the door in front of the loudspeaker', () => {
+  class Param {
+    value = 1
+    ramps: [number, number][] = []
+    cancelScheduledValues() { return this }
+    setValueAtTime(to: number) { this.value = to; return this }
+    linearRampToValueAtTime(to: number, at: number) { this.ramps.push([to, at]); this.value = to; return this }
+  }
+  class Node {
+    gain = new Param()
+    cut = false
+    constructor(readonly context: unknown) {}
+    connect(to: unknown) { return to }
+    disconnect() { this.cut = true }
+  }
+  class Source extends Node { stopped = false; stop() { this.stopped = true } }
+  class Context {
+    state: AudioContextState = 'running'
+    currentTime = 2
+    destination = new Node(this)
+    createGain() { return new Node(this) }
+    createBufferSource() { return new Source(this) }
+    async suspend() { this.state = 'suspended' }
+    async resume() { this.state = 'running' }
+    async close() { this.state = 'closed' }
+  }
+  const make = () => {
+    vi.stubGlobal('AudioNode', Node)
+    vi.stubGlobal('AudioParam', Param)
+    vi.stubGlobal('AudioScheduledSourceNode', Source)
+    const host = { ...createFrameHost(), AudioContext: Context as unknown as typeof AudioContext }
+    installWorldPlaybackGuards(host)
+    const context = new host.AudioContext() as unknown as Context
+    return { context, door: context.destination, voice: context.createBufferSource(), level: context.createGain() }
+  }
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+
+  it('is shut before anything that is taken apart on the way out can be heard', async () => {
+    const { context, door, voice, level } = make()
+    leaveWorldAudio()
+    voice.stop()
+    level.gain.setValueAtTime(0)
+    level.disconnect()
+    void context.close()
+    expect(door.gain.ramps.at(-1)).toEqual([0, 2.12])
+    expect([voice.stopped, level.cut, level.gain.value, context.state]).toEqual([false, false, 1, 'running'])
+    await vi.advanceTimersByTimeAsync(200)
+    expect([voice.stopped, level.cut, level.gain.value, context.state]).toEqual([true, true, 0, 'closed'])
+  })
+
+  it('turns the sound down for a pause and up again afterwards, also when that comes at once', async () => {
+    const { context, door } = make()
+    setWorldPaused(true)
+    expect(context.state).toBe('running')
+    await vi.advanceTimersByTimeAsync(200)
+    expect(context.state).toBe('suspended')
+    setWorldPaused(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(context.state).toBe('running')
+    expect(door.gain.ramps.at(-1)![0]).toBe(1)
+    setWorldPaused(true)
+    setWorldPaused(false)
+    await vi.advanceTimersByTimeAsync(200)
+    expect(context.state).toBe('running')
+    expect(door.gain.ramps.at(-1)![0]).toBe(1)
+  })
+
+  it('opens again for a clock that is kept', async () => {
+    const { context, door } = make()
+    leaveWorldAudio()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(context.state).toBe('running')
+    expect(door.gain.ramps.map(([to]) => to)).toEqual([0, 1])
   })
 })
 

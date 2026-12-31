@@ -25,12 +25,58 @@ type AudioTransition = {
 const pauseListeners = new Set<() => void>()
 const resumeListeners = new Set<() => void>()
 const pendingFrames = new Map<number, PendingFrame>()
-const trackedAudioContexts = new Set<{ synchronizePlayback: () => Promise<void> }>()
+const trackedAudioContexts = new Set<{ synchronizePlayback: () => Promise<void>; shutDoor: () => void }>()
 const trackedMedia = new Set<WeakRef<HTMLMediaElement>>()
 const collectedMedia = new FinalizationRegistry<WeakRef<HTMLMediaElement>>((reference) => {
   trackedMedia.delete(reference)
 })
 let mediaPlayback = new WeakMap<HTMLMediaElement, { suspend: () => void; resume: () => void }>()
+
+/** Every world's sound leaves through one door, a gain in front of the loudspeaker (GuardedAudioContext). A wave that
+ * breaks off ends with a knock, so before a world is paused, muted or left its door is shut, in this many seconds.
+ * What the world itself stops, turns down or takes apart meanwhile waits until nobody can hear it any more. */
+const SHUTTING = .12, OPENING = .03
+/** A little later than that: the audio thread is ahead of the page's clock, never behind it by more than this. */
+const SHUT_MS = 1000 * SHUTTING + 20
+const waiting = new WeakMap<BaseAudioContext, (() => void)[]>()
+const gainOf = new WeakMap<AudioParam, BaseAudioContext>()
+
+/** A world is being left: shut every door first, then let it clear up as it always did. */
+export function leaveWorldAudio() {
+  for (const context of trackedAudioContexts) context.shutDoor()
+}
+
+/** While its door is shutting, a context keeps what is done to its nodes for afterwards. */
+function installPatience() {
+  if (typeof AudioNode === 'undefined' || typeof AudioParam === 'undefined' || typeof AudioScheduledSourceNode === 'undefined') return () => {}
+  const undo: (() => void)[] = []
+  const later = <T extends object>(on: T, name: keyof T & string, contextOf: (one: never) => BaseAudioContext | undefined) => {
+    const own = Object.getOwnPropertyDescriptor(on, name)
+    if (typeof own?.value !== 'function') return
+    const run = own.value as (...all: unknown[]) => unknown
+    Object.defineProperty(on, name, { ...own, value: function patient(this: unknown, ...all: unknown[]) {
+      const context = contextOf(this as never), list = context && waiting.get(context)
+      if (!list) return run.apply(this, all)
+      list.push(() => { try { run.apply(this, all) } catch { /* It has ended by itself meanwhile. */ } })
+      return name === 'stop' || name === 'disconnect' ? undefined : this
+    } })
+    undo.push(() => Object.defineProperty(on, name, own))
+  }
+  const node = (one: AudioNode) => one.context, param = (one: AudioParam) => gainOf.get(one)
+  later(AudioScheduledSourceNode.prototype, 'stop', node)
+  later(AudioNode.prototype, 'disconnect', node)
+  for (const name of ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'setTargetAtTime', 'cancelScheduledValues'] as const) later(AudioParam.prototype, name, param)
+  const value = Object.getOwnPropertyDescriptor(AudioParam.prototype, 'value')
+  if (value?.set && value.configurable) {
+    Object.defineProperty(AudioParam.prototype, 'value', { ...value, set(this: AudioParam, next: number) {
+      const context = gainOf.get(this), list = context && waiting.get(context)
+      if (list) list.push(() => value.set!.call(this, next))
+      else value.set!.call(this, next)
+    } })
+    undo.push(() => Object.defineProperty(AudioParam.prototype, 'value', value))
+  }
+  return () => undo.forEach((one) => one())
+}
 
 let paused = false
 let muted = false
@@ -114,10 +160,11 @@ export function subscribeWorldAudio(listener: (blocked: boolean) => void) {
 }
 
 function synchronizeAudio() {
-  for (const listener of audioListeners) listener(isWorldAudioBlocked())
+  // The doors first: listeners stop their voices, and nobody may hear them break off.
   for (const context of trackedAudioContexts) {
     void context.synchronizePlayback().catch(() => {})
   }
+  for (const listener of audioListeners) listener(isWorldAudioBlocked())
   for (const reference of trackedMedia) {
     const media = reference.deref()
     if (!media) {
@@ -239,14 +286,25 @@ export function setWorldPaused(next: boolean): void {
 function installAudioContextGuard(host: WorldPlaybackHost) {
   const NativeAudioContext = host.AudioContext
   if (!NativeAudioContext) return () => {}
+  const restorePatience = installPatience()
   class GuardedAudioContext extends NativeAudioContext {
     #wantsPlayback: boolean
     #blocked = false
     #closing = false
     #transition: AudioTransition | null = null
+    #door: GainNode | undefined
+    #shutting: Promise<void> | undefined
+    /** Known to be silent. `state` says "suspended" for a while after the first sound has left the loudspeaker. */
+    #asleep = false
 
     constructor(options?: AudioContextOptions) {
       super(options)
+      if (typeof super.createGain === 'function') {
+        const door = this.#door = super.createGain()
+        door.connect(super.destination)
+        // The type says a loudspeaker; worlds only ever connect to it.
+        Object.defineProperty(this, 'destination', { configurable: true, enumerable: true, get: () => door })
+      }
       this.#wantsPlayback = this.state === 'running'
       trackedAudioContexts.add(this)
       // Some engines unlock a newly created context on the next gesture even
@@ -257,10 +315,48 @@ function installAudioContextGuard(host: WorldPlaybackHost) {
       void this.synchronizePlayback().catch(() => {})
     }
 
+    override createGain(): GainNode {
+      const node = super.createGain()
+      gainOf.set(node.gain, this)
+      return node
+    }
+
+    #swing(open: boolean) {
+      if (!this.#door) return
+      const { gain } = this.#door, now = this.currentTime, from = gain.value
+      gain.cancelScheduledValues(now)
+      gain.setValueAtTime(from, now)
+      gain.linearRampToValueAtTime(open ? 1 : 0, now + (open ? OPENING : SHUTTING))
+    }
+
+    /** Resolves when nothing can be heard. Without a sound, or without a door, that is at once. */
+    #shut(): Promise<void> | undefined {
+      if (this.#shutting) return this.#shutting
+      if (!this.#door || this.#asleep || (this.state !== 'running' && !(this.currentTime > 0) && !this.#wantsPlayback)) return undefined
+      this.#swing(false)
+      const list: (() => void)[] = []
+      waiting.set(this, list)
+      return this.#shutting = new Promise((over) => {
+        setTimeout(() => {
+          waiting.delete(this)
+          this.#shutting = undefined
+          for (const one of list) one()
+          over()
+        }, SHUT_MS)
+      })
+    }
+
+    /** Whoever leaves a world may keep its clock for the next one. Then the door opens again. */
+    shutDoor() {
+      void this.#shut()?.then(() => { if (!this.#closing && !this.#blocked && !this.#transition) this.#swing(true) })
+    }
+
     synchronizePlayback(): Promise<void> {
       const gate = localGates.get(this)
       if (gate && gate.muted !== muted) {
         gate.muted = muted
+        // Its clock goes on, so the door only covers the moment in which the world itself goes quiet.
+        if (muted) this.shutDoor()
         gate.set(muted)
       }
       const nextBlocked = gate ? paused || audioHolds.size > 0 : isWorldAudioBlocked()
@@ -281,10 +377,18 @@ function installAudioContextGuard(host: WorldPlaybackHost) {
       if (!this.#transition && this.state === target) return Promise.resolve()
       // An autoplay-blocked resume can remain pending until another user gesture.
       // Forward explicit resumes and changed targets without waiting for that promise.
-      const operation = target === 'running' ? super.resume() : super.suspend()
-      const transition: AudioTransition = { target, promise: operation }
+      const shut = target === 'suspended' ? this.#shut() : undefined
+      const transition: AudioTransition = { target, promise: Promise.resolve() }
+      // Somebody may have changed their mind while the door was shutting.
+      if (target === 'running') this.#asleep = false
+      const operation = shut ? shut.then(() => this.#transition === transition ? super.suspend() : undefined)
+        : target === 'running' ? super.resume() : super.suspend()
       transition.promise = operation.then(() => {
-        if (this.#transition === transition) this.#transition = null
+        if (target === 'suspended' && this.#transition === transition) this.#asleep = true
+        if (this.#transition === transition) {
+          this.#transition = null
+          if (target === 'running') void (this.#shutting ?? Promise.resolve()).then(() => { if (!this.#blocked && !this.#transition) this.#swing(true) })
+        }
         const desired = this.#wantsPlayback && !this.#blocked ? 'running' : 'suspended'
         if (target !== desired) void this.#reconcile().catch(() => {})
       }, (error: unknown) => {
@@ -313,12 +417,14 @@ function installAudioContextGuard(host: WorldPlaybackHost) {
       this.#closing = true
       this.#wantsPlayback = false
       trackedAudioContexts.delete(this)
-      return super.close()
+      const shut = this.#shut()
+      return shut ? shut.then(() => super.close()) : super.close()
     }
   }
   host.AudioContext = GuardedAudioContext as typeof AudioContext
   return () => {
     host.AudioContext = NativeAudioContext
+    restorePatience()
   }
 }
 
@@ -333,23 +439,43 @@ function installMediaGuard(host: WorldPlaybackHost) {
     const nativePlay = element.play.bind(element)
     const nativePause = element.pause.bind(element)
     let resumeAfterBlock = false
+    // A recording has no door, so it is turned down by hand. (An iPhone ignores this and stops as it always did.)
+    let fading: { timer: ReturnType<typeof setInterval>; volume: number } | undefined
+    const settle = () => {
+      if (!fading) return
+      clearInterval(fading.timer)
+      element.volume = fading.volume
+      fading = undefined
+    }
+    const softPause = () => {
+      if (fading) return
+      if (element.paused || element.muted || !(element.volume > 0)) return nativePause()
+      const { volume } = element, began = performance.now()
+      fading = { volume, timer: setInterval(() => {
+        const left = 1 - (performance.now() - began) / (1000 * SHUTTING)
+        if (left > 0) { element.volume = volume * left; return }
+        nativePause()
+        settle()
+      }, 12) }
+    }
     element.play = () => {
       if (isWorldAudioBlocked()) {
         resumeAfterBlock = true
         return Promise.resolve()
       }
       resumeAfterBlock = false
+      settle()
       return nativePlay()
     }
     element.pause = () => {
       resumeAfterBlock = false
-      nativePause()
+      softPause()
     }
     mediaPlayback.set(element, {
       suspend() {
         if (element.paused) return
         resumeAfterBlock = true
-        nativePause()
+        softPause()
       },
       resume() {
         if (!resumeAfterBlock) return

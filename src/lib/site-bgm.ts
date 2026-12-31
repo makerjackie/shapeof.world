@@ -16,6 +16,8 @@ export const SITE_BGM_MUTE_KEY = 'oneworld.site-bgm.muted.v1'
 /** Quiet enough to sit under narration and world SFX without competing. */
 export const SITE_BGM_VOLUME = 0.28
 const SOUNDTRACK_START_TIMEOUT_MS = 8_000
+/** One piece gives way to the next this quickly. A wave that breaks off is heard as a knock. */
+const GIVE_WAY_MS = 120
 
 export type SiteBgmController = {
   isMuted: () => boolean
@@ -60,6 +62,7 @@ export function createSiteBgmController(options: SiteBgmOptions = {}): SiteBgmCo
   let gestureBound = false
   let visibilityDocument: Document | null = null
   let startupTimer: ReturnType<typeof setTimeout> | null = null
+  let givingWay: ReturnType<typeof setInterval> | null = null
   const listeners = new Set<() => void>()
 
   function notify() {
@@ -70,6 +73,27 @@ export function createSiteBgmController(options: SiteBgmOptions = {}): SiteBgmCo
     if (startupTimer === null) return
     clearTimeout(startupTimer)
     startupTimer = null
+  }
+
+  function stopGivingWay() {
+    if (givingWay === null) return
+    clearInterval(givingWay)
+    givingWay = null
+  }
+
+  /** What plays now fades before `then`; silence has nothing to fade. */
+  function giveWay(el: HTMLAudioElement, then: () => void) {
+    stopGivingWay()
+    if (el.paused || el.muted || !(el.readyState > 0)) { then(); return }
+    const steps = 8, from = el.volume
+    let step = 0
+    givingWay = setInterval(() => {
+      if (disposed || audio !== el) { stopGivingWay(); return }
+      el.volume = Math.max(0, from * (1 - ++step / steps))
+      if (step < steps) return
+      stopGivingWay()
+      then()
+    }, GIVE_WAY_MS / steps)
   }
 
   /** A missing or undecodable theme must not silence the entire visit. */
@@ -225,20 +249,31 @@ export function createSiteBgmController(options: SiteBgmOptions = {}): SiteBgmCo
       if (disposed) return
       active = true
       const el = ensureAudio()
-      if (el && el.src !== src && !el.src.endsWith(src)) {
-        el.src = src
-        el.loop = true
+      if (!el) { notify(); return }
+      const begin = () => {
+        watchStartup(el, src)
+        // Keep a gesture fallback while the initial play promise is pending.
+        // Some browsers stall before they can reject autoplay or decode media.
+        bindGestureUnlock()
+        void tryPlay()
       }
-      if (el) watchStartup(el, src)
-      // Keep a gesture fallback while the initial play promise is pending.
-      // Some browsers stall before they can reject autoplay or decode media.
-      bindGestureUnlock()
-      void tryPlay()
+      if (el.src !== src && !el.src.endsWith(src)) {
+        giveWay(el, () => {
+          el.src = src
+          el.loop = true
+          begin()
+        })
+      } else {
+        // The piece that was about to give way is wanted after all.
+        if (givingWay !== null) { stopGivingWay(); el.volume = SITE_BGM_VOLUME }
+        begin()
+      }
       notify()
     },
     yieldPlayback() {
       if (!active && (!audio || audio.paused)) return
       active = false
+      stopGivingWay()
       clearStartupTimer()
       unbindGesture()
       audio?.pause()
@@ -253,6 +288,7 @@ export function createSiteBgmController(options: SiteBgmOptions = {}): SiteBgmCo
     dispose() {
       disposed = true
       clearStartupTimer()
+      stopGivingWay()
       unbindGesture()
       visibilityDocument?.removeEventListener('visibilitychange', handleVisibility)
       visibilityDocument = null

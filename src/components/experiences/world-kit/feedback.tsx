@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
 import { haptic, worldContacts } from '~/lib/app-bridge'
 import { SoundBank } from '~/lib/sound-bank'
+import { leaveWorldAudio } from '~/lib/world-playback'
 import { recordings } from './recordings'
 
 type FeedbackState = ReturnType<typeof worldContacts>
@@ -54,6 +55,9 @@ export function WorldFeedback({ world, stage, children }: {
       cancel() { gesture = undefined; window.clearTimeout(timer) },
     }
   }, [world])
+
+  // React clears up from the outside in, so this comes before the world stops its own voices.
+  useLayoutEffect(() => leaveWorldAudio, [])
 
   useEffect(() => {
     const element = stage.current
