@@ -94,7 +94,7 @@ export function arrivalStrip(ids: readonly string[]) {
 // blues give way to greens, ochres and reds. New entries follow automatically.
 const wallOrder = [
   ['solar-system', 'eclipses', 'global-flight-network', 'tiangong', 'earth-spin-orbit', 'moon-voyage', 'rocket-landing', 'electric-car', 'typhoon-eye', 'frontscope', 'tshirt-world'],
-  ['strange-attractors', 'night-sky', 'photon', 'light-speed', 'radio-spectrum', 'power-grid', 'euv-lithography', 'snowflake', 'cell-division', 'human-atlas', 'kakeya-needle'],
+  ['strange-attractors', 'night-sky', 'lightning', 'photon', 'light-speed', 'radio-spectrum', 'power-grid', 'euv-lithography', 'snowflake', 'cell-division', 'human-atlas', 'kakeya-needle'],
   ['complex-mapping', 'formula-bloom', 'flybody', 'mandelbrot-zoom', 'deep-dive', 'cnn-vision', 'starry-night', 'hospital', 'teeth', 'airport', 'ev-battery'],
   ['equation-wormhole', 'deep-time', 'scale-of-everything', 'pond-drop', 'aurora', 'no-tibet', 'last-day', 'bee-swarm', 'earth-and-nature', 'vegetation-atlas', 'trade-chokepoints', 'ink-landscape'],
   ['heartbeat', 'neural-playground', 'eye', 'cafe-terrace', 'wormhole', 'earthquake', 'dougong', 'cell-machines', 'three-body', 'city-cutaway', 'qingming-scroll', 'standard-model'],

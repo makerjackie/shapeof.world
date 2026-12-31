@@ -1,8 +1,8 @@
 {
-  "version": "2026.12.31.4",
+  "version": "2026.12.31.5",
   "date": "2026-12-31",
   "changelogIds": [
-    "2026-12-31-sound",
-    "2026-12-31-city-cutaway"
+    "2026-12-31-lightning",
+    "2026-12-31-cars"
   ]
 }
