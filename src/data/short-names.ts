@@ -3,6 +3,7 @@ export const shortNames: Readonly<Record<string, { zh: string; en: string }>> = 
   lightning: { zh: '闪电怎么落地', en: 'How lightning strikes' },
   'bee-swarm': { zh: '蜂群搬家', en: 'A swarm picks a home' },
   'complex-mapping': { zh: '画中画', en: 'A print in a print' },
+  'roller-coaster': { zh: '过山车', en: 'Roller coaster' },
   'rocket-landing': { zh: '火箭着陆', en: 'Rocket landing' },
   bianzhong: { zh: '编钟', en: 'Bronze bells' },
   'deep-dive': { zh: '下潜一万米', en: 'Dive 10,000 metres' },
