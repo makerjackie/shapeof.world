@@ -24,7 +24,7 @@ import { GAUGE, lane, RAIL_RADIUS } from './train'
 const red = finish(0xc1271c, 0.33, 0.16, 6),
   dark = finish(0x56372e, 0.68, 0, 1),
   lip = finish(0xea3829, 0.34, 0.15, 6)
-const plinth = finish(0xae9b87, 0.81, 0, 4),
+const plinth = finish(0xae9b87, 0.81, 0, 8),
   ironBand = finish(0x704942, 0.38, 0.41, 3)
 
 /** x along the ride, y normal to the track, z across it. */

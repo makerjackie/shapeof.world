@@ -3,7 +3,7 @@
   "pageSize": 48,
   "tailAbsorb": 12,
   "bucketCount": 256,
-  "total": 91,
+  "total": 92,
   "heroWorldIds": [
     "moon-voyage",
     "black-hole-flyby",
@@ -130,7 +130,7 @@
     },
     {
       "id": "physics",
-      "count": 20,
+      "count": 21,
       "pageCount": 1
     },
     {

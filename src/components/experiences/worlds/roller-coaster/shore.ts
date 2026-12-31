@@ -4,16 +4,16 @@ import { Lamps } from './light'
 import { mix, smooth } from './model'
 import { SEA } from './sunset'
 
-const dune = finish(0x737331, 0.78, 0, 4),
-  stone = finish(0xa57152, 0.91, 0, 8),
-  rock = finish(0x613f33, 0.84, 0, 8)
-const grass = finish(0x8e8b40, 0.8, 0, 4),
+const dune = finish(0x798638, 0.78, 0, 4),
+  stone = finish(0xb59276, 0.91, 0, 8),
+  rock = finish(0x776461, 0.84, 0, 8)
+const grass = finish(0x9fa94e, 0.8, 0, 4),
   rush = finish(0xcbad62, 0.83, 0, 4),
-  leaves = finish(0x33432c, 0.74, 0, 4)
+  leaves = finish(0x445f33, 0.74, 0, 4)
 const dark = finish(0x473736, 0.76, 0, 1),
   roofs = finish(0x9b412a, 0.49),
   sail = finish(0xffdb9b, 0.64)
-const near = (x: number) => 9 + 3.35 * Math.sin(0.097 * x + 0.38) + 1.26 * Math.sin(0.337 * x + 0.125) + 6 * smooth((x - 129) / 11)
+const near = (x: number) => 12 + 3.35 * Math.sin(0.097 * x + 0.38) + 1.26 * Math.sin(0.337 * x + 0.125) + 6 * smooth((x - 129) / 11)
 const far = (x: number) => -14 - 3.34 * Math.sin(0.072 * x + 0.57) - 2.05 * Math.cos(0.227 * x)
 
 /** An eroded headland. Each face has its own fault lines and strip of pale surf. */
@@ -56,6 +56,7 @@ function headland() {
       [8.23, -20.5],
     ]
     const cuts = Array.from({ length: count + 1 }, () => rand() ** 2)
+    const fracture = seed(side === 1 ? 139 : 547)
     b.grid(
       count + 1,
       layers.length,
@@ -69,7 +70,7 @@ function headland() {
           return
         }
         const bank = 1.31 * Math.sin(0.62 * x - 0.081 * h) + 0.84 * Math.sin(1.86 * x + 0.16 * h)
-        const z = edge(x) + side * (d + (0.23 + v * 1.67) * Math.min(1, d * 0.56) + bank * Math.min(1, d * 0.33))
+        const z = edge(x) + side * (d + (0.23 + v * 1.22) * Math.min(1, d * 0.56) + bank * Math.min(1, d * 0.33))
         const y = h + top[1] * (1 - smooth(-h / 4)) + (0.52 * Math.sin(0.37 * x) + 0.71 * rand()) * Math.min(1, -h * 0.32)
         b.point(
           [x + 0.056 * d * Math.cos(x * 0.22), y, z],
@@ -100,7 +101,7 @@ function headland() {
         z = edge(x) - side * rand() * 2.76
       const r = 0.36 + rand() ** 2 * 1.08
       const scrub = mixColor(leaves, dune, rand() * 0.64)
-      const crown = 0.09 + r * 0.66
+      const crown = 0.11 + r * 0.63
       b.grid(4, 8, (a, k) => {
         const h = a / 3,
           t = (TAU * k) / 8,
@@ -111,13 +112,43 @@ function headland() {
           0.51 + 0.51 * h,
         )
       })
-      if (j % 4 === 0) b.ball([x, SEA + 0.05, edge(x) + side * (6 + rand() * 8)], [r * 2.12, r * 1.37, r], rock, 7, 4)
+      if (j % 4 === 0) {
+        const ledge = edge(x) + side * (6 + rand() * 8)
+        // Fractured talus, with a sloping bedding plane shared by the shards in each fan.
+        const pitch = fracture() * 0.54 - 0.29
+        for (let slab = 0; slab < 4; slab++) {
+          const w = r * (slab ? 0.31 + fracture() * 0.91 : 2.13)
+          const u = x + (slab ? (fracture() - 0.5) * 6.1 : 0)
+          const v = ledge + (slab ? (fracture() - 0.5) * 4 : 0)
+          const h = w * (0.28 + 0.54 * fracture())
+          const a = fracture() * TAU
+          const low: Point[] = [],
+            cap: Point[] = []
+          for (let k = 0; k < 5; k++) {
+            const t = a + ((k + fracture() * 0.47) * TAU) / 5
+            const dx = Math.cos(t) * w,
+              dz = Math.sin(t) * w * 0.74
+            low.push([u + dx, SEA - 0.4, v + dz])
+            cap.push([u + 0.72 * dx + w * 0.26, SEA + h + pitch * dx + 0.22 * dz, v + 0.64 * dz])
+          }
+          for (let k = 0; k < 5; k++) {
+            const l = (k + 1) % 5,
+              first = b.length
+            const f = mixColor(rock, stone, fracture() * 0.63)
+            for (const point of [low[k], low[l], cap[l], cap[k]]) b.point(point, f, point[1] > SEA ? 0.83 : 0.34)
+            b.quad(first, first + 1, first + 2, first + 3)
+          }
+          const first = b.length
+          for (const p of cap) b.point(p, stone, 0.67)
+          for (let k = 1; k <= 3; k++) b.tri(first, first + k, first + k + 1)
+        }
+      }
     }
   }
   return b
 }
 
-function pier(x: number, z: number, mat: T.Material, glow: T.ShaderMaterial) {
+export function pier(x: number, z: number, mat: T.Material, glow: T.ShaderMaterial) {
   const b = new Batch(),
     lamps = new Lamps(),
     rand = seed(774),
@@ -313,7 +344,7 @@ export function pennant(mat: T.Material, size = 1) {
 
 export function shoreline(mat: T.Material, glow: T.ShaderMaterial) {
   const group = new T.Group(),
-    b = headland(),
+    b = new Batch(),
     dock = pier(-197, -140, mat, glow)
   dock.group.scale.setScalar(0.53)
   dock.group.rotation.y = 0.726
@@ -323,11 +354,16 @@ export function shoreline(mat: T.Material, glow: T.ShaderMaterial) {
     m = new T.Matrix4()
   birds.frustumCulled = false
   birds.layers.set(1)
-  const land = new T.Mesh(b.build(), mat)
+  // The boats extend hundreds of metres offshore. Keep them out of the
+  // headland's bounds so a close view can omit the entire cliff mesh.
+  const land = new T.Mesh(headland().build(), mat)
+  const sails = new T.Mesh(b.build(), mat)
+  sails.layers.set(1)
   land.layers.set(1)
-  group.add(land, dock.group, birds)
+  group.add(land, sails, dock.group, birds)
   return {
     group,
+    land,
     move(t: number) {
       dock.disc.rotation.z = -0.029 * t
       for (let i = 0; i < 6; i++) {

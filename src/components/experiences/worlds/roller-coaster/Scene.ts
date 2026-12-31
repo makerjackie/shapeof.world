@@ -1,17 +1,32 @@
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
+import { AXLE, FRONT } from './experiments'
+import { Undercarriage, TOP_Y, DOWN_Y, SIDE_Z } from './wheels'
 import { Lens, type Screen } from './camera'
 import { discard, type Point } from './geometry'
 import { Seat, Spring, Streak } from './indicators'
 import { haloMaterial, Light } from './light'
 import { CIRCLE, CREST, DROP, HILL_END, mix, RISE, smooth, VALLEY, type Rail } from './model'
+import { Park } from './park'
+import { POSTS } from './line'
 import { loopView, type Ride } from './ride'
 import { pennant, shoreline } from './shore'
 import { sky } from './sunset'
 import { leadIn, loopSupports, onRail, rails, trestles } from './track'
-import { Coaches, TrainMesh } from './train'
+import { Coaches, TrainMesh, GAUGE } from './train'
 
-export type Marks = { car: Screen; second: Screen; left: Screen; right: Screen; loop: Screen; opposite: Screen; peak: Screen }
+export type Marks = {
+  car: Screen
+  second: Screen
+  left: Screen
+  right: Screen
+  loop: Screen
+  opposite: Screen
+  peak: Screen
+  handle: Screen
+  contacts: Screen[]
+  pins: Screen[]
+}
 function clear(group: T.Group) {
   discard(group)
   group.clear()
@@ -33,10 +48,15 @@ export class Scene {
   private closeFleet: Coaches
   private train
   private closeTrain
+  private axle
+  private illustration?: { train: TrainMesh; seat: Seat }
   private streak = new Streak()
   private flag
   private flag2
   private height = 0
+  private radius = 0
+  private park?: Park
+  private lastRoute?: object
   private loops: ReturnType<Scene['makeLoops']> | null = null
   private shadowStamp = ''
   private motionDpr = 1
@@ -66,6 +86,8 @@ export class Scene {
     this.closeFleet = new Coaches(true)
     this.train = new TrainMesh(this.fleet, mat, this.glow)
     this.closeTrain = new TrainMesh(this.closeFleet, mat, this.glow)
+    this.axle = new Undercarriage(mat)
+    this.coast.add(this.axle.group)
     this.flag = pennant(mat, 1.08)
     this.flag.mast.position.set(0.61, CREST - 0.32, -1.05)
     this.flag2 = pennant(mat, 1.17)
@@ -110,11 +132,7 @@ export class Scene {
       this.world.add(group)
       return { group, spring, car, track }
     })
-    const seat = new Seat(mat)
-    const detail = new TrainMesh(this.closeFleet, mat, this.glow)
-    seat.group.position.y = VALLEY + RISE
-    pair[1].group.add(detail.group, seat.group)
-    return { pair, seat, detail, shape: ride.shape, last: ride.droplet.train.s, from: 0, onTop: false }
+    return { pair, shape: ride.shape, last: ride.droplet.train.s, from: 0, onTop: false }
   }
   resize(w: number, h: number) {
     const ratio = window.devicePixelRatio || 1
@@ -156,18 +174,71 @@ export class Scene {
       { course, train, page } = ride
     lens.update(ride, dt)
     this.resolution(settled && !lens.transition, dt)
+    if (ride.park && !this.park) {
+      this.park = new Park(light.material, glow, this.fleet, this.closeFleet)
+      world.add(this.park.group)
+    }
+    if (this.park) {
+      this.park.group.visible = ride.park
+      if (ride.park) this.park.update(ride, lens)
+    }
+    const c = ride.circuit
+    const night =
+      page === 'ride' ? 0.2 + 0.8 * smooth((c.train.s / c.route.station - 0.236) / 0.771) : page === 'build' ? c.light * 0.49 : 0
+    sky.uniforms.night.value = glow.uniforms.night.value = night
+    sky.uniforms.festival.value = glow.uniforms.festival.value =
+      page === 'build' ? c.light : page === 'ride' ? 0.32 + 0.68 * smooth(c.train.s / c.route.station + 0.105) : -1
     const atLoops = loopView(page),
       x = lens.position[0]
     const joint = lens.screen([HILL_END, VALLEY, 0])
-    this.coast.visible = x < 146 || (x < 191 && joint.x >= -6)
-    const near = lens.focus > 0.56 && x < 30
+    this.coast.visible = !ride.park && (x < 146 || (x < 191 && joint.x >= -6))
+    const spring = page === 'spring',
+      wheels = page === 'wheels',
+      crown = page === 'top'
+    // In both high, nearly horizontal cutaways the lower edge of the
+    // frame clears the headland. Keep the distant sailboats and sea.
+    const highDetail = (wheels || crown) && !lens.transition && lens.eye.position.y > 15
+    this.sea.land.visible = !highDetail
+    const near = !ride.park && lens.focus > 0.56 && x < 30
+    const study = (spring || crown) && lens.focus > 0.45
+    if (study && !this.illustration) {
+      const train = new TrainMesh(new Coaches(true, true), light.material, glow),
+        seat = new Seat(light.material)
+      train.lead.add(seat.group)
+      this.world.add(train.group)
+      this.illustration = { train, seat }
+    }
+    if (this.illustration) {
+      const { train: cut, seat } = this.illustration
+      cut.group.visible = study
+      if (study) {
+        const g = crown ? ride.weight : ride.riderLoad
+        const travel = crown ? ride.droplet.rail.end * 0.5 - FRONT : train.s
+        const h = seat.set(g, crown ? smooth(ride.fall) : smooth(-g * 2))
+        cut.group.position.x = crown ? DROP : 0
+        cut.position(crown ? ride.droplet.rail : course.rail, travel, {
+          speed: crown ? ride.crownSpeed : train.v,
+          time: ride.time,
+          height: h,
+        })
+      }
+    }
+    const wheelS = train.s + FRONT + AXLE
+    const assembly = this.axle.group
+    assembly.visible = wheels && lens.focus > 0.54
+    if (assembly.visible) {
+      const p = course.rail.at(wheelS)
+      assembly.position.set(...onRail(course.rail, wheelS, ride.axle.gap, GAUGE))
+      assembly.rotation.z = p.angle
+      this.axle.update(ride.axle.off, wheelS)
+    }
     if (this.coast.visible) {
       const { rail } = course
       this.lift.visible = !near
       this.chain.visible = near
       if (near) this.chain.runChain?.(train.s)
       const showHill = !near
-      if (showHill && this.height !== course.height) {
+      if (showHill && (this.height !== course.height || this.radius !== course.radius)) {
         clear(this.farHill)
         this.farHill.add(
           rails(rail, course.valley, course.finish, light.material, glow),
@@ -175,19 +246,20 @@ export class Scene {
         )
         this.flag2.mast.position.set(88, course.height - 0.41, -1)
         this.height = course.height
+        this.radius = course.radius
       }
       this.farHill.visible = showHill
-      this.flag2.mast.visible = showHill
-      this.train.group.visible = !near
+      this.flag2.mast.visible = showHill && !spring && !wheels
+      this.train.group.visible = !near && !study && !assembly.visible
       this.closeTrain.group.visible = near
       const active = near ? this.closeTrain : this.train
-      active.position(rail, train.s)
+      if (active.group.visible) active.position(rail, train.s, { speed: ride.climbing ? 3 : train.v, time: ride.time })
       this.streak.mesh.visible = page === 'drop'
       if (page === 'drop') this.streak.set(rail, train)
       this.flag.wave(ride.time)
       if (showHill) this.flag2.wave(ride.time + 3)
     }
-    const showEntrance = x > 74 || (x > 35 && joint.x > 0 && joint.x < lens.w + 6)
+    const showEntrance = !(wheels && highDetail) && !ride.park && (x > 74 || (x > 35 && joint.x > 0 && joint.x < lens.w + 6))
     if ((atLoops || showEntrance) && !this.loops) this.loops = this.makeLoops(ride)
     if (this.loops) {
       const loops = this.loops
@@ -204,18 +276,13 @@ export class Scene {
         inspect || (loops.from > 0 && lens.transition && page === 'loops')
           ? mix(loops.from, ride.droplet.train.s, smooth(lens.progress / 0.88))
           : ride.droplet.train.s)
-      loops.detail.group.visible = inspect && lens.focus > 0.33
-      loops.seat.group.visible = inspect && lens.progress > 0.86
-      if (inspect) {
-        loops.seat.set(ride.weight, smooth(ride.fall))
-        loops.detail.position(ride.droplet.rail, travel)
-      }
+
       loops.pair.forEach(({ group, spring, car }, i) => {
-        group.visible = i ? x > 104 : showEntrance
+        group.visible = !ride.park && (i ? x > 104 : showEntrance)
         if (!group.visible) return
         const result = i === 0 ? ride.circle : ride.droplet
-        car.group.visible = !loops.detail.group.visible || !i
-        if (car.group.visible) car.position(result.rail, i ? travel : result.train.s)
+        car.group.visible = !study || !i
+        if (car.group.visible) car.position(result.rail, i ? travel : result.train.s, { speed: result.train.v, time: ride.time })
         spring.group.visible = page === 'loops'
         spring.set(ride.reading(result))
       })
@@ -226,7 +293,13 @@ export class Scene {
     sky.uniforms.focus.value = lens.focus
     glow.uniforms.scale.value = gl.domElement.height * lens.eye.projectionMatrix.elements[5] * 0.5
     const movingLift = near && (ride.climbing || gl.domElement.dataset.active === 'lift')
+    if (ride.park && this.lastRoute !== c.route) {
+      this.shadowStamp = ''
+      this.lastRoute = c.route
+    }
     const stamp = [
+      ride.park ? c.train.s : 0,
+      ride.park && lens.focus > 0.41,
       movingLift,
       near,
       atLoops,
@@ -235,12 +308,15 @@ export class Scene {
       x > 104,
       lens.transition && page === 'top' ? lens.progress : 0,
       course.height,
+      course.radius,
       train.s,
       page,
       ride.shape,
       ride.circle.train.s,
       ride.droplet.train.s,
-      this.loops?.seat.group.visible,
+      study,
+      assembly.visible,
+      ride.axle.off,
     ].join('/')
     gl.info.reset()
     if (stamp !== this.shadowStamp) {
@@ -251,7 +327,19 @@ export class Scene {
         this.train.group.visible = true
         this.closeTrain.group.visible = false
       }
-      light.shadow(gl, world, atLoops ? [(CIRCLE + DROP) / 2, 13, 0] : near ? [-6, 30, 0] : [43, 18, 0], atLoops ? 63 : near ? 25 : 189)
+      const detail = study || assembly.visible
+      if (ride.park) {
+        const close = lens.focus > 0.415
+        this.park?.castShadows(ride, () =>
+          light.shadow(gl, world, close ? [c.route.rail.at(c.train.s).x + 30, 15, 0] : [103, 17, 0], close ? 154 : 334),
+        )
+      } else
+        light.shadow(
+          gl,
+          world,
+          detail ? lens.position : atLoops ? [(CIRCLE + DROP) / 2, 13, 0] : near ? [-6, 30, 0] : [43, 18, 0],
+          detail ? (wheels ? 3.75 : 11) : atLoops ? 63 : near ? 25 : 189,
+        )
       if (movingLift) {
         this.train.group.visible = false
         this.closeTrain.group.visible = true
@@ -278,12 +366,35 @@ export class Scene {
       loop: mark(edge),
       opposite: mark(other),
       peak: mark(peak),
+      pins: ride.park ? c.route.heights.map((v, i) => mark([POSTS[i], v, 0])) : [],
+      handle: mark(onRail(course.rail, train.s + FRONT + 1.03, -0.055, 0.942)),
+      contacts: assembly.visible
+        ? [
+            [0, TOP_Y, 0.052],
+            [0.207, 0, SIDE_Z],
+            [0, DOWN_Y, 0.053],
+          ].map((p) => mark(assembly.localToWorld(new T.Vector3(...p)).toArray()))
+        : [],
     }
     film({ ride, lens, marks: this.marks, gl, world, frame: this.frame++, delta: dt })
   }
   capture(ride: Ride) {
+    const { gl, lens, glow, sky } = this
     this.draw(ride, 0)
-    return this.gl.domElement.toDataURL('image/jpeg', 0.9)
+    const camera = lens.postcard(ride)
+    const take = () => gl.domElement.toDataURL('image/jpeg', 0.91)
+    if (camera === lens.eye) return take()
+    const render = (eye: T.PerspectiveCamera) => {
+      sky.update(eye)
+      glow.uniforms.scale.value = gl.domElement.height * eye.projectionMatrix.elements[5] * 0.5
+      gl.render(this.world, eye)
+    }
+    try {
+      render(camera)
+      return take()
+    } finally {
+      render(lens.eye)
+    }
   }
   dispose() {
     discard(this.world)
@@ -291,6 +402,7 @@ export class Scene {
     this.closeFleet.dispose()
     this.glow.dispose()
     this.streak.material.dispose()
+    this.park?.dispose()
     this.light.dispose()
     this.sky.dispose()
     this.gl.dispose()

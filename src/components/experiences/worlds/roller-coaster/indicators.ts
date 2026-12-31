@@ -127,102 +127,94 @@ export class Spring {
   }
 }
 
-/** A visible test weight between an inverted cushion and a lap bar.
- * This is a magnified analogy, not a second vehicle or the car's suspension. */
+/** The side of the lead car is cut away. A moving saddle rests on a visible
+ * spring, and an independent lap bar limits upward travel of the wooden thighs. */
 export class Seat {
   group = new T.Group()
   private spring: Coil
   private pad: T.Mesh
-  private ball: T.Mesh
-  private z = 1.49
   constructor(mat: T.Material) {
     const frame = new Batch(),
-      cushion = new Batch(),
-      bob = new Batch()
-    const z = this.z
-    for (const side of [-1, 1]) {
-      const x = side * 0.852
-      frame.rod([x, -0.851, 0.69], [x, -0.851, z], 0.119, iron, 12)
-      frame.lathe(
-        [x, -0.851, z],
-        [0, 0, 1],
-        [
-          [-0.04, 0.161],
-          [0.108, 0.163],
-          [0.14, 0.126],
-          [0.14, 0.02],
-        ],
-        brass,
-        24,
-      )
-      frame.rod([x, -0.851, z + 0.124], [x, -0.851, z + 0.154], 0.074, nickel, 6, true)
-      const bend: Point[] = Array.from({ length: 10 }, (_, i) => [
-        side * (0.652 + 0.2 * Math.cos((i * TAU) / 36)),
-        -3.48 - 0.2 * Math.sin((i * TAU) / 36),
-        z,
-      ])
-      frame.tube([[x, -0.85, z], ...bend, [0, -3.68, z]], 0.072, brass, 14)
-      frame.rod([x, -1.39, z], [x, -1.15, z], 0.094, iron, 16)
-      for (const h of [-1.38, -1.185, -3.26]) frame.rod([x, h, z], [x, h - 0.043, z], 0.097, nickel, 14)
-      frame.lathe(
-        [x, -2.53, z],
-        [0, 1, 0],
-        [
-          [-0.45, 0.075],
-          [-0.42, 0.088],
-          [0.42, 0.088],
-          [0.45, 0.075],
-        ],
-        leather,
-        18,
-      )
-    }
-    frame.rod([-0.822, -0.883, z], [0.822, -0.883, z], 0.103, iron, 14)
-    frame.rod([-0.663, -3.68, z], [0.663, -3.68, z], 0.145, leather, 20, true)
-    for (const x of [-0.63, 0.63]) frame.rod([x - 0.034, -3.68, z], [x + 0.034, -3.68, z], 0.149, brass, 14)
-    cushion.lathe(
-      [0, 0, 0],
-      [0, -1, 0],
+      pad = new Batch()
+    const x = -0.096,
+      z = 0.375
+    frame.lathe(
+      [x, 0.418, z],
+      [0, 1, 0],
       [
-        [0, 0],
-        [0, 0.496],
-        [0.05, 0.581],
-        [0.107, 0.573],
-        [0.147, 0.48],
-        [0.147, 0],
+        [0, 0.224],
+        [0.021, 0.226],
+        [0.039, 0.206],
+        [0.043, 0],
       ],
-      oxblood,
-      40,
+      iron,
+      32,
     )
-    cushion.rod([0, -0.03, 0], [0, -0.08, 0], 0.589, nickel, 36)
-    bob.ball([0, 0, 0], [0.512, 0.512, 0.512], finish(0xffba3d, 0.132, 0.752, 3), 64, 42)
-    for (const y of [-0.199, -0.169]) {
-      const r = Math.sqrt(0.512 ** 2 - y * y) + 0.004
-      bob.lathe(
-        [0, y, 0],
-        [0, 1, 0],
+    frame.rod([x, 0.442, z], [x, 0.455, z], 0.228, honey, 32)
+    frame.rod([x, 0.444, z], [x, 0.697, z], 0.057, iron, 16)
+    pad.rod([0, -0.313, 0], [0, 0.018, 0], 0.042, nickel, 14)
+    pad.lathe(
+      [0, 0, 0],
+      [0, 1, 0],
+      [
+        [-0.019, 0],
+        [-0.015, 0.205],
+        [0.009, 0.233],
+        [0.018, 0.21],
+      ],
+      brass,
+      28,
+    )
+    pad.box([0, 0.026, 0], [0.566, 0.04, 0.559], oxblood, 0.016)
+    pad.ball([0, 0.054, 0], [0.369, 0.077, 0.302], leather, 30, 14)
+    pad.tube(
+      Array.from({ length: 46 }, (_, i) => [0.361 * Math.cos((TAU * i) / 46), 0.065, 0.297 * Math.sin((TAU * i) / 46)] as Point),
+      0.008,
+      honey,
+      6,
+      true,
+    )
+    // Reclined back and a side handle behind the rider, with a leather safety pad.
+    frame.beam([-0.49, 0.586, z], [-0.63, 1.694, z], 0.142, 0.556, leather, 0.058)
+    for (const dir of [-1, 1]) {
+      const side = z + dir * 0.277
+      frame.tube(
         [
-          [-0.006, r],
-          [0.006, r + 0.006],
+          [-0.45, 0.535, side],
+          [-0.45, 0.74, side],
+          [-0.565, 1.624, side],
+          [-0.594, 1.681, side],
         ],
-        oxblood,
-        52,
+        0.023,
+        brass,
+        9,
       )
+      frame.rod([-0.531, 0.675, side], [-0.528, 1.13, side], 0.027, nickel, 10)
+      const arm: Point[] = [
+        [0.557, 0.423, side],
+        [0.557, 1.289, side],
+        [0.522, 1.463, side],
+        [0.411, 1.555, side],
+        [0.242, 1.566, side],
+      ]
+      frame.tube(arm, 0.034, brass, 12)
+      frame.rod([0.557, 0.488, side], [0.557, 0.894, side], 0.053, iron, 14, true)
+      frame.rod([0.557, 0.507, side], [0.557, 0.548, side], 0.058, honey, 14)
+      frame.rod([0.242, 1.568, side], [0.242, 1.568, side + dir * 0.03], 0.066, brass, 18, true)
+      frame.rod([0.242, 1.568, side + dir * 0.027], [0.242, 1.568, side + dir * 0.04], 0.034, nickel, 8, true)
     }
-    this.ball = new T.Mesh(bob.build(), mat)
-    this.pad = new T.Mesh(cushion.build(), mat)
-    this.spring = new Coil(mat, 3.5, 0.344, 0.04, -0.745)
-    this.spring.position.set(0, -0.962, z)
-    this.group.add(new T.Mesh(frame.build(), mat), this.ball, this.pad, this.spring)
-    // The moving parts of the magnified gauge sit in front of the car. They can
-    // receive light without casting an oversized shadow back onto the real ride.
-    for (const part of [this.ball, this.pad, this.spring]) part.layers.set(1)
+    frame.rod([0.242, 1.568, z - 0.29], [0.242, 1.568, z + 0.29], 0.067, leather, 20, true)
+    this.spring = new Coil(mat, 4.25, 0.173, 0.022, 0.455)
+    this.spring.position.set(x, 0.467, z)
+    this.pad = new T.Mesh(pad.build(), mat)
+    this.pad.position.set(x, 0.98, z)
+    this.group.add(new T.Mesh(frame.build(), mat), this.spring, this.pad)
   }
   set(weight: number, fall: number) {
-    const h = 0.964 - 0.669 * clamp(weight / 1.37)
-    this.spring.stretch(-h)
-    this.pad.position.set(0, -0.962 - h, this.z)
-    this.ball.position.set(0, -1.622 - h - fall * 0.437, this.z)
+    const h = 0.534 - 0.335 * clamp(weight / 3.5)
+    this.spring.stretch(h)
+    this.pad.position.y = 0.467 + h
+    return this.pad.position.y + 0.125 + 0.175 * fall
   }
 }
 
@@ -235,7 +227,7 @@ export class Streak {
     fragmentShader: `varying vec2 st; uniform float opacity; void main(){
       float d=abs(st.y-.5);
       float a=pow(1.-st.x,.542);
-      gl_FragColor=vec4(1.,.29+.678*exp(-d*9.),.06+.76*exp(-d*10.),opacity*a*(1.71*exp(-d*d*135.)+.56*exp(-d*6.)));
+      gl_FragColor=vec4(1.,.13+.721*exp(-d*7.),.018+.31*exp(-d*12.),opacity*a*(1.87*exp(-d*d*78.)+.59*exp(-d*5.6)));
     }`,
     depthWrite: false,
     side: T.DoubleSide,
@@ -263,8 +255,8 @@ export class Streak {
     this.material.uniforms.opacity.value = clamp(Math.abs(m.v) / 9)
     for (let i = 0; i < 52; i++) {
       const s = m.s - Math.sign(m.v) * 4.32 - ((m.v * i) / 51) * 0.8
-      this.points.setXYZ(i * 2, ...onRail(rail, s, 1.2 - 2.81, 1.12))
-      this.points.setXYZ(i * 2 + 1, ...onRail(rail, s, 1.2 + 2.81, 1.12))
+      this.points.setXYZ(i * 2, ...onRail(rail, s, 1.45 - 3.83, 1.12))
+      this.points.setXYZ(i * 2 + 1, ...onRail(rail, s, 1.45 + 3.83, 1.12))
     }
     this.points.needsUpdate = true
   }

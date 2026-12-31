@@ -1,15 +1,32 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowCounterClockwise, CircleNotch, Pause, Play, TrendDown, TrendUp } from '@phosphor-icons/react'
+import {
+  ArrowCounterClockwise,
+  CircleNotch,
+  Disc,
+  ArrowsInLineVertical,
+  Wrench,
+  Pause,
+  Play,
+  TrendDown,
+  TrendUp,
+  PencilSimple,
+  Armchair,
+} from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
-import { Action, StepBar, Tools, Tool, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
-import { useShareCapture } from '~/components/experiences/useShareableState'
+import { Action, Pin, Tabs, StepBar, Tool, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { useShareCapture, useShareableState, useIncomingShareState } from '~/components/experiences/useShareableState'
+import { useNextWorld } from '~/components/experiences/next-world'
 import { useExperienceI18n } from '~/i18n/experience'
+import { markWorldContact } from '~/lib/app-bridge'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
+import { isPreset, type Design } from './line'
+import { Viewfinder } from './Viewfinder'
+import { openRide, publish } from './share'
 import { hands } from './drag'
 import { Scene } from './Scene'
 import { RideSound } from './sound'
-import { Ride, type Chapter, type Page } from './ride'
+import type { Chapter, Page } from './ride'
 import './styles/roller-coaster.css'
 
 const WORLD = 'roller-coaster'
@@ -43,7 +60,10 @@ function Facts({ rows }: { rows: [string, ReactNode, string][] }) {
 export function RollerCoaster({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(),
     calm = useWorldReducedMotion()
-  const [ride] = useState(() => new Ride()),
+  const incoming = useIncomingShareState()
+  const next = useNextWorld()
+  const plane = /(?:^|\/)flight\./.test(next?.image ?? '') || /飞机|heavy fly/i.test(next?.title ?? '')
+  const [ride] = useState(() => openRide(incoming)),
     scene = useRef<Scene | null>(null),
     canvas = useRef<HTMLCanvasElement>(null)
   const [ui, setUI] = useState(ride.status),
@@ -51,12 +71,20 @@ export function RollerCoaster({ controls }: { controls: ExperienceControls }) {
   const flag = useRef<HTMLDivElement>(null),
     left = useRef<HTMLDivElement>(null),
     right = useRef<HTMLDivElement>(null)
+  const dots = useRef<(HTMLDivElement | null)[]>([])
   const gripA = useRef<HTMLDivElement>(null),
     gripB = useRef<HTMLDivElement>(null)
+  const actionPoint = useRef<HTMLDivElement>(null),
+    marksRef = useRef<(HTMLDivElement | null)[]>([])
   const high = useRef<HTMLSpanElement>(null),
     fast = useRef<HTMLSpanElement>(null)
   const invalidate = useRef<() => void>(() => {})
   const redraw = useCallback(() => invalidate.current(), [])
+  useShareableState({
+    state: publish(ride),
+    summary: ride.park ? tx('我在海边造了一条过山车，来坐一趟。') : tx('把一个正圆捏成水滴，看看座位还会推你多重。'),
+    question: ride.park ? tx('这列车能跑到终点吗？') : tx('过山车为什么不掉下来？'),
+  })
   useShareCapture(useCallback(() => scene.current?.capture(ride) ?? null, [ride]))
 
   useEffect(() => {
@@ -107,7 +135,10 @@ export function RollerCoaster({ controls }: { controls: ExperienceControls }) {
       picture.draw(ride, dt, !drifting && !moving && (!screen.dataset.active || ride.held))
       const marks = picture.marks
       for (const [el, p] of [
+        ...marks.pins.map((p, i) => [dots.current[i], p] as const),
         [flag.current, marks.second],
+        [actionPoint.current, marks.handle],
+        ...marks.contacts.map((p, i) => [marksRef.current[i], p] as const),
         [left.current, marks.left],
         [right.current, marks.right],
         [gripA.current, marks.opposite],
@@ -118,7 +149,9 @@ export function RollerCoaster({ controls }: { controls: ExperienceControls }) {
         el.style.opacity = ready ? '1' : '0'
         el.style.transform = 'translate3d(' + p.x.toFixed(2) + 'px,' + p.y.toFixed(2) + 'px,0)'
       }
-      if (high.current) {
+      if (ride.page === 'spring') {
+        writeReading(high.current, Math.max(0, ride.riderLoad))
+      } else if (high.current) {
         writeReading(high.current, ride.course.rail.at(ride.train.s).y)
         writeReading(fast.current, Math.abs(ride.train.v) * 3.6)
       }
@@ -156,6 +189,7 @@ export function RollerCoaster({ controls }: { controls: ExperienceControls }) {
     redraw()
   }
   const show = () => {
+    markWorldContact()
     ride.demonstrate()
     redraw()
   }
@@ -163,11 +197,81 @@ export function RollerCoaster({ controls }: { controls: ExperienceControls }) {
   const steps: Step<Chapter>[] = [
     { id: 'lift', chapter: 'lift', title, enter: enter('lift'), show },
     { id: 'drop', chapter: 'drop', title: tx('第二坡能一样高吗？'), enter: enter('drop'), show, seconds: 13 },
+    { id: 'spring', chapter: 'spring', title: tx('一根弹簧'), enter: enter('spring'), show, seconds: 9 },
     { id: 'loops', chapter: 'loops', title: tx('圈为什么像水滴？'), enter: enter('loops'), show },
     { id: 'top', chapter: 'loops', title: tx('倒过来，怎么还坐得稳？'), enter: enter('top'), show },
+    { id: 'wheels', chapter: 'wheels', title: tx('三排轮子'), enter: enter('wheels'), show },
+    { id: 'build', chapter: 'build', title: tx('你来造'), enter: enter('build'), show, seconds: 16 },
+    { id: 'ride', chapter: 'ride', title: tx('坐上去'), enter: enter('ride'), seconds: 29 },
   ]
   const { page, ready, rewind, shown, tall, playing, pressure, finished, passed } = ui
+  const preset = (['gentle', 'wild', 'short'] as const).find((k) => isPreset(ui.heights, k))
+  const stopped = ui.phase === 'stalled' || ui.phase === 'return'
+  const done = ui.phase === 'parked'
+  const riding = page === 'ride' && !calm && playing && !ui.paused && ['coast', 'braking', 'lights'].includes(ui.phase)
+  const operate = (fn: () => void) => () => {
+    fn()
+    redraw()
+  }
+  const pause = operate(() => {
+    ride.paused = !ride.paused
+  })
   function words() {
+    if (page === 'build')
+      return (
+        <WorldTitle
+          title={done ? tx('跑完了，灯亮了') : stopped ? tx('差一点，往回滑了') : playing ? tx('它能跑多远？') : tx('你来造一条过山车')}
+          text={
+            done
+              ? tx('点分享，把这条轨道送给朋友坐。')
+              : stopped
+                ? tx('把拦住车的坡拉低些，再放车。')
+                : playing
+                  ? tx('头排越重，轨道越红。变轻的地方会变蓝。')
+                  : tx('上下拖动圆点，改好坡再放车。')
+          }
+        >
+          <Action outline icon={playing && !ui.paused ? Pause : Play} onClick={playing ? pause : operate(() => ride.runLine())}>
+            {playing ? (ui.paused ? tx('继续') : tx('暂停')) : finished ? tx('再放一次') : tx('放车')}
+          </Action>
+        </WorldTitle>
+      )
+    if (page === 'ride')
+      return (
+        <WorldTitle
+          title={
+            done
+              ? plane
+                ? tx('飞机没有轨道，靠什么拐弯？')
+                : tx('灯都亮了，下一站去哪儿？')
+              : stopped
+                ? tx('这道坡太高了')
+                : ui.seat === 'front'
+                  ? tx('坐在头排')
+                  : tx('坐在尾排')
+          }
+          text={
+            done
+              ? undefined
+              : stopped
+                ? tx('回去把坡拉低，或换一条线路。')
+                : calm
+                  ? tx('从旁边看，头排和尾排在不同时刻越过坡顶。')
+                  : tx('拖动画面看四周。换到另一排，过坡的感觉一样吗？')
+          }
+        >
+          {stopped && (
+            <Action outline icon={PencilSimple} onClick={enter('build')}>
+              {tx('回去改坡')}
+            </Action>
+          )}
+          {done && (
+            <Action outline icon={ArrowCounterClockwise} onClick={enter('ride')}>
+              {tx('再坐一趟')}
+            </Action>
+          )}
+        </WorldTitle>
+      )
     if (page === 'lift')
       return ready ? (
         <WorldTitle title={tx('链条只拉这一次')} text={tx('车已经到了最高处。点一下车头，放它走。')} />
@@ -196,6 +300,45 @@ export function RollerCoaster({ controls }: { controls: ExperienceControls }) {
             />
           }
         />
+      )
+    if (page === 'spring')
+      return (
+        <WorldTitle
+          title={ui.flying ? tx('肚子一空，座位没在推你') : ui.light ? tx('快到坡顶，身体变轻了') : tx('谷底，座位把你往上推')}
+          text={
+            ui.flying
+              ? tx('轨道向下弯得急，人偶离座了。压杆接住了它。')
+              : finished
+                ? tx('往上掰坡顶，让人偶离座试试。')
+                : tx('看座下的弹簧。按住画面，随时停下。')
+          }
+          more={<Facts rows={[[tx('座位推力'), <span ref={high} />, tx('倍体重')]]} />}
+        />
+      )
+    if (page === 'wheels')
+      return (
+        <WorldTitle
+          title={ui.caught ? tx('下轮扣住了轨道') : ui.airborne ? tx('轮子离开了轨道') : tx('轮子为什么有三排？')}
+          text={
+            ui.caught
+              ? tx('坡顶要把车往下拉，这时轮到下轮出力。')
+              : ui.airborne
+                ? tx('车还想往前，轨道已向下弯。装回下轮再看。')
+                : tx('上轮承重，侧轮导向。取下蓝色的下轮试试。')
+          }
+        >
+          <Action
+            outline
+            icon={Wrench}
+            onClick={() => {
+              markWorldContact()
+              ride.testAxle(!ride.axle.fixed)
+              redraw()
+            }}
+          >
+            {ui.wheels ? tx('取下下轮') : tx('装回下轮')}
+          </Action>
+        </WorldTitle>
       )
     if (page === 'loops')
       return (
@@ -232,7 +375,7 @@ export function RollerCoaster({ controls }: { controls: ExperienceControls }) {
             ? tx('只靠重力，恰好就能拐过这个弯。')
             : pressure < 0
               ? tx('重力会让人比车落得快。压杆兜住人，下轮扣住轨道。')
-              : tx('车冲得快，座位得推着你向下拐。向右拖慢，看金球。')
+              : tx('车快，座位就得推你向下拐。向右拖慢，看人偶。')
         }
         more={
           <Facts
@@ -247,14 +390,105 @@ export function RollerCoaster({ controls }: { controls: ExperienceControls }) {
   }
   return (
     <WorldStage id={WORLD} label={tx('过山车为什么不掉下来？')} controls={controls} shade="none">
-      <canvas className="rc-viewport" data-page={page} data-ready={ready || undefined} ref={canvas} aria-label={title} />
-      <div key={page + (ready ? 'top' : '')} className="rc-copy" data-page={page}>
+      <canvas
+        tabIndex={0}
+        className="rc-viewport"
+        data-page={page}
+        data-ready={ready || undefined}
+        ref={canvas}
+        aria-label={steps.find((step) => step.id === page)?.title}
+      />
+      <div key={page + (ready ? 'top' : '')} className="rc-copy" data-page={page} data-riding={riding || undefined}>
         {words()}
       </div>
+      {page === 'build' && (
+        <>
+          <Tabs<Design | 'custom'>
+            label={tx('选择线路')}
+            tabs={[
+              { id: 'gentle', label: tx('温柔的') },
+              { id: 'wild', label: tx('刺激的') },
+              { id: 'short', label: tx('跑不完的') },
+            ]}
+            value={preset ?? 'custom'}
+            onChange={(choice) => {
+              if (choice !== 'custom') ride.preset(choice)
+              redraw()
+            }}
+          />
+          {!playing &&
+            ui.heights.map((v, i) => {
+              const title = [tx('第一座坡'), tx('第一个谷底'), tx('第二座坡'), tx('第二个谷底'), tx('第三座坡')][i]
+              return (
+                <div
+                  className="rc-mark rc-point"
+                  data-handle={i}
+                  key={i}
+                  data-experience-overlay="true"
+                  ref={(el) => {
+                    dots.current[i] = el
+                  }}
+                  onKeyDown={(event) => {
+                    const dy = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0
+                    if (!dy) return
+                    event.preventDefault()
+                    ride.change(i, v + dy * (event.shiftKey ? 0.25 : 1))
+                    redraw()
+                  }}
+                >
+                  <Pin
+                    label={title + ' ' + v + ' ' + tx('米')}
+                    onClick={operate(() => ride.change(i, v + (v >= (i % 2 ? 7 : 24) ? -1 : 1)))}
+                  />
+                </div>
+              )
+            })}
+        </>
+      )}
+      {page === 'ride' && !done && !stopped && (
+        <Tabs
+          label={tx('选择座位')}
+          tabs={[
+            { id: 'front', label: tx('头排') },
+            { id: 'back', label: tx('尾排') },
+          ]}
+          value={ui.seat}
+          onChange={(choice) => {
+            ride.switchSeat(choice)
+            redraw()
+          }}
+        />
+      )}
       {page === 'drop' && (
         <div className="rc-mark rc-flag" data-down={tall || undefined} data-experience-overlay="true" ref={flag}>
           <i />
         </div>
+      )}
+      {page === 'spring' && finished && !ui.flying && (
+        <div className="rc-mark rc-flag" data-experience-overlay="true" ref={actionPoint}>
+          <i />
+        </div>
+      )}
+      {page === 'wheels' &&
+        !playing &&
+        !finished &&
+        [tx('上轮'), tx('侧轮'), tx('下轮')].map((name, i) => (
+          <div
+            data-experience-overlay="true"
+            className="rc-mark rc-wheel"
+            data-wheel={i}
+            ref={(el) => {
+              marksRef.current[i] = el
+            }}
+            key={i}
+          >
+            <span>{name}</span>
+          </div>
+        ))}
+      {page === 'wheels' && (
+        <p className="rc-note" data-experience-overlay="true">
+          {tx('轮组剖面，慢放。')}
+        </p>
       )}
       {page === 'loops' && (
         <>
@@ -278,24 +512,25 @@ export function RollerCoaster({ controls }: { controls: ExperienceControls }) {
               <div>
                 <span>{i === 0 || ui.shape === 0 ? tx('正圆') : ui.shape === 1 ? tx('水滴') : tx('你的圈')}</span>
                 <strong>
-                  {ui.g[i].toFixed(1)} <small>g</small>
+                  {ui.g[i].toFixed(1)} <small>{tx('倍体重')}</small>
                 </strong>
               </div>
             </div>
           ))}
           <p className="rc-note" data-experience-overlay="true">
-            {playing || finished ? tx('此刻的推力相当于几倍体重，弹簧已放大。') : tx('最大推力相当于几倍体重，弹簧已放大。')}
+            {playing || finished ? tx('此刻的推力，弹簧已放大。') : tx('最重的一刻，弹簧已放大。')}
           </p>
         </>
       )}
       {failed && <p className="rc-note">{tx('无法显示三维画面，请检查浏览器的图形加速。')}</p>}
-      {page === 'top' && (
+      {(page === 'top' || page === 'spring') && (
         <p className="rc-note" data-experience-overlay="true">
-          {tx('金球代替你，弹簧和压杆已放大。')}
+          {tx('座椅剖面，弹簧和离座间隙已放大。')}
         </p>
       )}
-      <Tools>
-        {page === 'drop' && playing && (
+      <Viewfinder ride={ride} refresh={redraw} enabled={page === 'ride' && !calm && !finished}>
+        {page === 'spring' && finished && <Tool icon={Play} label={tx('再过一遍')} onClick={operate(() => ride.startSpring())} />}
+        {(page === 'drop' || page === 'spring' || page === 'wheels' || page === 'ride') && playing && (
           <Tool
             icon={ui.paused ? Play : Pause}
             label={ui.paused ? tx('继续') : tx('暂停')}
@@ -305,8 +540,14 @@ export function RollerCoaster({ controls }: { controls: ExperienceControls }) {
             }}
           />
         )}
-        {(page !== 'lift' || shown) && <Tool icon={ArrowCounterClockwise} label={tx('重来')} onClick={enter(page)} />}
-      </Tools>
+        {(page !== 'lift' || shown) && (
+          <Tool
+            icon={ArrowCounterClockwise}
+            label={tx('重来')}
+            onClick={page === 'build' ? operate(() => ride.preset('wild')) : enter(page)}
+          />
+        )}
+      </Viewfinder>
       <StepBar
         world={WORLD}
         label={tx('选择体验')}
@@ -316,7 +557,11 @@ export function RollerCoaster({ controls }: { controls: ExperienceControls }) {
         chapters={[
           { id: 'lift', label: tx('上坡'), icon: TrendUp },
           { id: 'drop', label: tx('松手'), icon: TrendDown },
+          { id: 'spring', label: tx('一根弹簧'), icon: ArrowsInLineVertical },
           { id: 'loops', label: tx('转圈'), icon: CircleNotch },
+          { id: 'wheels', label: tx('三排轮子'), icon: Disc },
+          { id: 'build', label: tx('你来造'), icon: PencilSimple },
+          { id: 'ride', label: tx('坐上去'), icon: Armchair },
         ]}
       />
     </WorldStage>

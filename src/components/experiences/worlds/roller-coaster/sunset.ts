@@ -60,12 +60,15 @@ void main(){
 
 export const horizon = /* glsl */ `
 uniform sampler2D skyMap,grain;
+uniform float night,festival;
 uniform vec3 sun;
 const float PI=3.14159265;
 vec3 skyAt(vec3 d, float blur) {
   float az=atan(d.x,-d.z)/(2.*PI)+.5;
   float h=sqrt(asin(clamp(d.y,0.,1.))/1.52);
-  return texture2DLodEXT(skyMap,vec2(az,h),blur).rgb;
+  vec3 day=texture2DLodEXT(skyMap,vec2(az,h),blur).rgb;
+  vec3 dusk=vec3(.039,.058,.124)+day*vec3(.167,.196,.28)+vec3(.168,.044,.031)*exp(-h*8.);
+  return mix(day,dusk,night);
 }
 float dust(vec2 p) { return texture2D(grain,p/256.).g; }
 `.replace('texture2DLodEXT', 'textureLod')
@@ -106,8 +109,15 @@ void main(){
   float az=atan(d.x,-d.z), h=d.y, soft=.00065+.0015*focus;
   vec3 sky=skyAt(d,focus*.94);
   float dist=length(d-sun);
-  sky+=vec3(.62,.92,1.)*(1.-smoothstep(.009,.0099+soft,dist))+vec3(.6,.47,.31)*exp(-dist*80.);
-  sky=headland(az,h,sky,soft);
+  sky+=(vec3(.62,.92,1.)*(1.-smoothstep(.009,.0099+soft,dist))+vec3(.6,.47,.31)*exp(-dist*80.))*(1.-smoothstep(.02,.72,night));
+  if(night>.2&&h>0.){
+    vec2 at=d.xz*337.;
+    vec2 cell=floor(at), pixel=fract(at)-.5;
+    float star=smoothstep(.982,1.,textureLod(grain,(cell+.5)/256.,0.).r);
+    sky+=vec3(.8,.86,1.)*exp(-dot(pixel,pixel)*51.)*star*smoothstep(.02,.26,h)*night;
+  }
+  vec3 mountains=headland(az,h,sky,soft);
+  sky=mix(mountains,mountains*vec3(.37,.45,.57),night*(1.-smoothstep(.026,.084,h)));
   if(h>=soft){
     gl_FragColor=vec4(sky+.0045*(dust(gl_FragCoord.xy*1.7)-.5),1.);
     return;
@@ -130,7 +140,7 @@ void main(){
   water+=vec3(1.,.591,.234)*exp(-sunStrip*17.)*smoothstep(.03,.338,w)*exp(h*4.17);
   water+=vec3(.133,.129,.139)*smoothstep(.23,.475,w)*smoothstep(.08,.24,-h);
   if(p.x>-110. && p.x<269. && abs(p.y)<45. && h<-.05){
-    float nearCliff=9.+3.35*sin(.097*p.x+.38)+1.26*sin(.337*p.x+.125)+6.*smoothstep(129.,140.,p.x);
+    float nearCliff=12.+3.35*sin(.097*p.x+.38)+1.26*sin(.337*p.x+.125)+6.*smoothstep(129.,140.,p.x);
     float farCliff=14.+3.34*sin(.072*p.x+.57)+2.05*cos(.227*p.x);
     float rim=abs(p.y)-(p.y>0.?nearCliff:farCliff);
     float surf=rim-9.4+chop.y*3.6;
@@ -146,6 +156,7 @@ void main(){
     float shade=1.-smoothstep(min(.9998,receiver.z-.0001),min(.99999,receiver.z),caster);
     water*=1.-.204*shade;
   }
+  water=mix(water,vec3(.014,.026,.068)+water*vec3(.171,.224,.351),night);
   // The tiny amber windows reflected off the wind-ruffled water under the boardwalk.
   vec2 dock=p-vec2(-197.,-140.);
   float glimmer=pow(abs(sin((dock.x-.49*dock.y+chop.x*4.)*.7)),17.);
@@ -188,7 +199,15 @@ export function sky(gl: T.WebGLRenderer) {
   gl.render(picture, new T.Camera())
   gl.setRenderTarget(null)
   make.dispose()
-  const uniforms = { skyMap: { value: map.texture }, grain, sun, seconds: { value: 0 }, focus: { value: 0 } }
+  const uniforms = {
+    skyMap: { value: map.texture },
+    grain,
+    sun,
+    seconds: { value: 0 },
+    focus: { value: 0 },
+    night: { value: 0 },
+    festival: { value: -1 },
+  }
   const background = new T.ShaderMaterial({
     uniforms: { ...uniforms, unproject: { value: new T.Matrix4() }, viewWorld: { value: new T.Matrix4() }, seaLevel: { value: SEA } },
     vertexShader: quad,

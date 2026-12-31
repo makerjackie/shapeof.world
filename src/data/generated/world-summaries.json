@@ -2635,8 +2635,37 @@
     "posterPosition": "68% 56%"
   },
   {
-    "id": "wormhole",
+    "id": "roller-coaster",
     "index": "91",
+    "poster": "/assets/posters/roller-coaster.webp",
+    "posterMobile": "/assets/posters/mobile/roller-coaster.webp",
+    "posterDesktop": "/assets/posters/desktop/roller-coaster.webp",
+    "title": "过山车为什么不掉下来？",
+    "posterTitle": "过山车为什么不掉下来？",
+    "posterHook": "捏弯海边的轨道，再坐上自己造的过山车。",
+    "question": "过山车倒过来，人为什么还贴着座位？",
+    "topicLabel": "过山车",
+    "translations": {
+      "en": {
+        "title": "Why don’t you fall out of a roller coaster?",
+        "posterTitle": "Why don’t you fall out of a roller coaster?",
+        "posterHook": "Shape the track by the sea, then ride your own coaster.",
+        "question": "What keeps you in your seat when a roller coaster goes upside down?",
+        "topicLabel": "Roller coasters"
+      }
+    },
+    "primaryCategoryId": "physics",
+    "renderer": "roller-coaster",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 180,
+    "evidence": "modeled",
+    "accent": "#ffbd64",
+    "posterPosition": "65% 50%"
+  },
+  {
+    "id": "wormhole",
+    "index": "92",
     "poster": "/assets/posters/wormhole.webp",
     "posterMobile": "/assets/posters/mobile/wormhole.webp",
     "posterDesktop": "/assets/posters/desktop/wormhole.webp",

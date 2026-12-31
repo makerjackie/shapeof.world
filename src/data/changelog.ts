@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2027-01-01-roller-coaster',
+    date: '2027-01-01',
+    title: '过山车的圈，为什么要捏成水滴？',
+    titleEn: 'Why is a roller coaster loop shaped like a teardrop?',
+    body: '两列车一样快地冲进圈，哪边的弹簧会被压扁？揪住坡顶往上一提，看木偶离开座位。再到海边造一条自己的轨道，坐上头排，等全园的灯亮起来。',
+    bodyEn: 'Two trains enter their loops at the same speed. Which spring gets squashed flat? Pull up a hilltop to lift a wooden rider out of the seat. Then build a coaster by the sea and ride up front as the park lights come on.',
+    worldIds: ['roller-coaster'],
+  },
+  {
     id: '2026-12-31-sound',
     date: '2026-12-31',
     title: '闭上眼，能听出锁开了吗？',

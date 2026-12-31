@@ -46,7 +46,8 @@ export class Batch {
   }
   point(p: Point, f: Finish, ao = 1, uv?: Point) {
     this.pos.push(...p)
-    if (uv) this.grain.push(...uv)
+    if (f.texture === 11) this.grain.push(p[0], p[2], p[1])
+    else if (uv) this.grain.push(...uv)
     else this.grain.push(p[0] + 0.34 * p[2], p[1] + 1.04 * p[2], 0)
     this.color.push(f.r * ao, f.g * ao, f.b * ao)
     this.surface.push(f.rough, f.metal, f.texture)

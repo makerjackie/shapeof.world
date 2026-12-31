@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { Batch, brass, bulb, cream, enamel, finish, gold, iron, nickel, oxblood, steel, TAU, V, type Finish, type Point } from './geometry'
+import { Passengers, type Acting } from './riders'
+import { AXLE } from './experiments'
 import { Lamps } from './light'
-import { CIRCLE, clamp, HILL_END, mix, OFFSETS, smooth, type Rail } from './model'
+import { CIRCLE, clamp, HILL_END, load, mix, OFFSETS, smooth, type Rail } from './model'
 
 const leather = finish(0x963e2f, 0.425, 0.046, 2),
   seam = finish(0xb7653c, 0.54, 0.04, 2)
@@ -11,12 +13,11 @@ const piping = finish(0x4a1c1b, 0.5, 0.04, 2),
 const chassis = finish(0x34333a, 0.4, 0.44, 3)
 const pow = (x: number, n: number) => Math.sign(x) * Math.abs(x) ** n
 export const GAUGE = 0.7,
-  RAIL_RADIUS = 0.088,
-  AXLE = 0.68
+  RAIL_RADIUS = 0.088
 const bodyWidth = 0.89
 
 /** A pressed open shell. All of the pinstripes follow its compound curvature. */
-function body(lead: boolean, near: boolean) {
+function body(lead: boolean, near: boolean, open = false) {
   const b = new Batch(),
     lamps = new Lamps()
   const sides = near ? 80 : 36
@@ -27,7 +28,9 @@ function body(lead: boolean, near: boolean) {
     const length = hood ? 1.34 - Math.pow(w, 2) * 0.2 : 0.955
     const kick = 0.12 * Math.max(0, -u) ** 4 + (lead ? 0.135 : 0.055) * Math.max(0, u) ** 6
     const arch = 0.061 * Math.sin(Math.PI * clamp((y - 0.39) / 0.98))
-    return [u * length * extent, y + kick * lip, w * extent * (bodyWidth + arch - (hood ? 0.1 * u * u : 0))]
+    const cut = open && w > 0 ? smooth((0.9 - Math.abs(u + 0.097)) / 0.19) * smooth(w * 1.54) : 0
+    const wall = y + kick * lip
+    return [u * length * extent, mix(wall, 0.345 + (wall - 0.345) * 0.131, cut), w * extent * (bodyWidth + arch - (hood ? 0.1 * u * u : 0))]
   }
   function band(f: Finish, rows: [number, number, number][]) {
     b.grid(rows.length, sides, (i, j) => {
@@ -67,7 +70,7 @@ function body(lead: boolean, near: boolean) {
     [1.14, 0.83, 1],
     [0.53, 0.78, 0],
   ])
-  b.box([0, 0.51, 0], [1.6, 0.054, 1.41], piping)
+  b.box([0, open ? 0.393 : 0.51, 0], [1.6, 0.054, 1.41], piping)
   b.box([0, 0.309, 0], [1.92, 0.132, 1.36], chassis, 0.022)
   if (near) {
     // Flanged chassis and inspection strips under the rolled lower edge.
@@ -88,16 +91,21 @@ function body(lead: boolean, near: boolean) {
   for (const side of [-1, 1]) {
     const z = side * 0.39
     // Individual seat, stitched edge and fluted, gently reclined back.
+    if (open) continue
     b.ball([-0.13, 0.835, z], [0.44, 0.134, 0.35], leather, near ? 20 : 10, near ? 10 : 5)
+    // A low, fluted back ends at the shoulders. Leave room for the knot
+    // and for the view of the three riders from the rear seat.
+    const back = 1.207
     const outline = (a: number): Point => {
       const dz = 0.346 * pow(Math.cos(a), 0.5),
-        dy = 0.44 * pow(Math.sin(a), 0.49)
-      return [-0.442 - 0.19 * dy, 1.337 + dy - 0.026 * dz * dz, z + dz]
+        dy = 0.306 * pow(Math.sin(a), 0.49)
+      return [-0.442 - 0.19 * dy, back + dy - 0.026 * dz * dz, z + dz]
     }
     const count = near ? 36 : 16
     const pad: [number, number][] = [
-      [-0.197, 0.02],
-      [-0.196, 0.81],
+      [-0.219, 0.001],
+      [-0.216, 0.422],
+      [-0.196, 0.811],
       [-0.18, 0.94],
       [-0.138, 1],
       [-0.05, 1],
@@ -108,7 +116,7 @@ function body(lead: boolean, near: boolean) {
     b.grid(pad.length, count, (i, j) => {
       const [x, y, u] = outline((TAU * j) / count),
         [offset, k] = pad[i]
-      b.point([x + offset, 1.337 + (y - 1.337) * k, z + (u - z) * k], leather, i < 3 ? 0.48 : 1)
+      b.point([x + offset, back + (y - back) * k, z + (u - z) * k], leather, i < 3 ? 0.48 : 1)
     })
     if (near) {
       b.tube(
@@ -126,13 +134,13 @@ function body(lead: boolean, near: boolean) {
           const u = j / 32 - 1,
             v = i / 5.5 - 1
           const pleat = Math.abs(Math.sin((j * Math.PI) / 8)) ** 0.56
-          const dy = v * (0.37 - 0.064 * u ** 6)
+          const dy = v * (0.254 - 0.049 * u ** 6)
           const bulge = 0.059 + 0.023 * pleat - 0.026 * v ** 8 - 0.028 * u ** 8
-          b.point([-0.442 - 0.19 * dy + bulge, 1.337 + dy, z + 0.282 * u], leather, 0.67 + 0.33 * pleat)
+          b.point([-0.442 - 0.19 * dy + bulge, back + dy, z + 0.282 * u], leather, 0.67 + 0.33 * pleat)
         },
         false,
       )
-      for (const dz of [-0.14, 0.14]) b.ball([-0.392, 1.429, z + dz], [0.017, 0.02, 0.02], piping, 8, 4)
+      for (const dz of [-0.14, 0.14]) b.ball([-0.392, 1.284, z + dz], [0.017, 0.02, 0.02], piping, 8, 4)
     }
     // A pivot on each side, with a curved brass grab rail and the padded lap bar.
     const api = side * 0.693
@@ -143,15 +151,15 @@ function body(lead: boolean, near: boolean) {
         [0.62, 1.294, api],
         [0.57, 1.35, api],
         [0.48, 1.377, api],
-        [0.159, 1.29, api],
-        [0.1, 1.214, api],
+        [0.214, 1.405, api],
+        [0.119, 1.366, api],
       ],
       0.038,
       brass,
       near ? 10 : 6,
     )
-    b.rod([0.08, 1.208, side * 0.68], [0.08, 1.208, side * 0.052], 0.075, piping, near ? 14 : 7, true)
-    b.rod([0.08, 1.208, side * 0.72], [0.08, 1.208, 0.695 * side], 0.048, brass, 8)
+    b.rod([0.117, 1.358, side * 0.68], [0.117, 1.358, side * 0.052], 0.075, piping, near ? 14 : 7, true)
+    b.rod([0.117, 1.358, side * 0.72], [0.117, 1.358, 0.695 * side], 0.048, brass, 8)
     if (near) {
       for (const sign of [-1, 1]) {
         const x = sign * 0.617,
@@ -219,7 +227,7 @@ function body(lead: boolean, near: boolean) {
         }
     }
   }
-  b.rod([0.103, 1.208, -0.69], [0.103, 1.208, 0.69], 0.034, brass, 10)
+  if (!open) b.rod([0.129, 1.358, -0.69], [0.129, 1.358, 0.69], 0.034, brass, 10)
   if (lead) {
     // Two headlights in turned bezels and the three bright ribs of the prow.
     for (const side of [-1, 1]) {
@@ -365,8 +373,11 @@ export class Coaches {
   readonly front
   readonly other
   readonly wheels
-  constructor(near: boolean) {
-    this.front = body(true, near)
+  constructor(
+    readonly near: boolean,
+    open = false,
+  ) {
+    this.front = body(true, near, open)
     this.other = body(false, near)
     this.wheels = bogie(near)
   }
@@ -379,13 +390,16 @@ export class Coaches {
 
 export class TrainMesh {
   group = new T.Group()
-  private lead: T.Mesh
+  readonly lead: T.Mesh
+  private people: Passengers
   private cars: T.InstancedMesh
   private trucks: T.InstancedMesh
   private bars: T.InstancedMesh
   private bounds = new T.Sphere(V(), 5.79)
   private frame = new T.Matrix4()
   constructor(parts: Coaches, finish: T.Material, glow: T.ShaderMaterial) {
+    this.people = new Passengers(parts.near, finish)
+    this.group.add(this.people.group)
     this.lead = new T.Mesh(parts.front.shell, finish)
     this.lead.add(parts.front.lamps.build(glow))
     this.cars = new T.InstancedMesh(parts.other.shell, finish, OFFSETS.length - 1)
@@ -411,7 +425,7 @@ export class TrainMesh {
     this.trucks.boundingSphere = this.cars.boundingSphere = this.bars.boundingSphere = this.bounds
     this.group.add(this.lead, this.cars, this.trucks, this.bars)
   }
-  position(rail: Rail, s: number) {
+  position(rail: Rail, s: number, acting: Acting = { speed: 0, time: 0 }) {
     const center = rail.at(s)
     this.bounds.center.set(center.x, center.y, lane(rail, s))
     const a = V(),
@@ -447,6 +461,7 @@ export class TrainMesh {
         rotation.setFromUnitVectors(axis, last.normalize())
         this.bars.setMatrixAt(i - 1, link.compose(front, rotation, b.set(length, 1, 1)))
       }
+      this.people.sit(i, frame, load(rail.at(mid), acting.speed), theta, acting)
       last.set(-0.836, 0.32, 0).applyMatrix4(frame)
     })
     this.cars.instanceMatrix.needsUpdate = this.trucks.instanceMatrix.needsUpdate = this.bars.instanceMatrix.needsUpdate = true

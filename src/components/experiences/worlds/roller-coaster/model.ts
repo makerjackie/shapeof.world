@@ -64,8 +64,8 @@ export class Rail {
   }
 }
 
-export type Hills = { rail: Rail; valley: number; summit: number; finish: number; height: number }
-export function hills(height = SECOND): Hills {
+export type Hills = { rail: Rail; valley: number; summit: number; finish: number; height: number; radius: number }
+export function hills(height = SECOND, radius = 18): Hills {
   height = clamp(height, MIN_HILL, CREST)
   const knots: Knot[] = []
   let s = 0
@@ -106,10 +106,10 @@ export function hills(height = SECOND): Hills {
   }
   hill(0, CREST, 43, VALLEY, crown / slope, 25)
   const valley = s
-  hill(43, VALLEY, 88, height, 25, 18)
+  hill(43, VALLEY, 88, height, 25, radius)
   const summit = s
-  hill(88, height, HILL_END, VALLEY, 18, 25)
-  return { rail: new Rail(knots), valley, summit, finish: s, height }
+  hill(88, height, HILL_END, VALLEY, radius, 25)
+  return { rail: new Rail(knots), valley, summit, finish: s, height, radius }
 }
 
 /** Two mirrored Euler spirals. For half-length L and u=s/L, curvature
@@ -153,7 +153,7 @@ export function centre(rail: Rail, s: number, train: Train = TRAIN) {
 }
 export const energy = (rail: Rail, m: Motion, train: Train = TRAIN) => G * centre(rail, m.s, train) + m.v ** 2 / 2
 
-function acceleration(rail: Rail, s: number, v: number, train: Train) {
+export function acceleration(rail: Rail, s: number, v: number, train: Train) {
   let slope = 0,
     bearing = 0
   for (const d of train.offsets) {
