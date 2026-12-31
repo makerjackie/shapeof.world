@@ -62,6 +62,8 @@ const MOST = { small: 4.2e6, large: 6e6 }
 const PAINTED = { small: 1.7e6, large: 3.4e6 }
 /** Frames judged at a time, a longer one than which was something being made ready, and how many pass after a change. */
 const FRAMES = 30, HITCH = 120, SETTLE = 24
+/** What this screen could keep up with the last time: whoever comes back does not wait for it again. */
+let settled = { quality: 1, sharp: 1 }
 
 const halton = (i: number, base: number) => { let f = 1, r = 0; while (i > 0) { f /= base; r += f * (i % base); i = Math.floor(i / base) } return r }
 const CYCLE = 38, NOISE = 128, SKY = 256
@@ -86,7 +88,7 @@ export class GasRenderer {
   private cssW = 1; private cssH = 1
   readonly fine = new Fine()
   /** Share of the rays, and of the pixels of the picture itself, that this machine can keep up with. */
-  private quality = 1; private sharp = 1
+  private quality = settled.quality; private sharp = settled.sharp
   private frames: number[] = []; private skip = SETTLE; private late = 0; private easy = 0; private tries = 0
   /** How much wider this picture is than the one the glow was painted for. */
   private glow = 1
@@ -267,17 +269,19 @@ export class GasRenderer {
     const middle = this.frames.sort((a, b) => a - b)[FRAMES >> 1]
     this.frames.length = 0
     this.late = middle > 21 ? this.late + 1 : 0; this.easy = middle < 17.6 ? this.easy + 1 : 0
-    if (!this.fine.on && (this.late > 1 || middle > 40)) {
-      const far = middle > 40 ? .6 : .8
+    if (!this.fine.on && (this.late > 1 || middle > 25)) {
+      // As far down as the frames are late, in one go: nobody should watch it stutter towards the right size.
+      const far = Math.min(.85, Math.max(.5, 17 / middle)), rays = this.quality > .7, picture = this.sharp > .42
+      if (!rays && !picture && this.quality <= .4) return
       // first fewer rays, which only takes a moment longer to add up; then a smaller picture; then fewer still
-      if (this.quality > .7) this.quality *= far
-      else if (this.sharp > .42) this.sharp *= far
-      else if (this.quality > .4) this.quality *= far
-      else return
+      if (rays || !picture) this.quality *= far
+      if (picture && (!rays || middle > 28)) this.sharp *= rays ? Math.sqrt(far) : far
+      settled = { quality: this.quality, sharp: this.sharp }
       this.settle(); this.resize()
     } else if (this.easy > 11 && this.tries < 3 && (this.quality < 1 || this.sharp < 1)) {
       // What was too much a while ago may do now: the phone was busy with something else, or it has cooled down.
       if (this.sharp < 1) this.sharp = Math.min(1, this.sharp * 1.25); else this.quality = Math.min(1, this.quality * 1.25)
+      settled = { quality: this.quality, sharp: this.sharp }
       this.tries++; this.settle(); this.resize()
     }
   }
