@@ -85,8 +85,8 @@
   },
   {
     "id": "strange-attractors",
-    "title": "天气里算出来的一只蝴蝶",
-    "titleEn": "A butterfly found in the weather",
+    "title": "永远不走老路的一粒灰",
+    "titleEn": "A speck of dust that never retraces its path",
     "poster": "/assets/posters/thumb/strange-attractors.webp"
   },
   {
@@ -544,6 +544,12 @@
     "title": "闪电怎么找到地面",
     "titleEn": "How lightning finds the ground",
     "poster": "/assets/posters/thumb/lightning.webp"
+  },
+  {
+    "id": "roller-coaster",
+    "title": "过山车为什么不掉下来？",
+    "titleEn": "Why don’t you fall out of a roller coaster?",
+    "poster": "/assets/posters/thumb/roller-coaster.webp"
   },
   {
     "id": "wormhole",
