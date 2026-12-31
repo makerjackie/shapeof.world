@@ -302,7 +302,8 @@ void main(){
   if(uReset>.5 || any(lessThan(pu,vec2(0.))) || any(greaterThan(pu,vec2(1.)))){ h=c; a=1.; }
   else { h = ty(hist(pu)); float st=(1.-smoothstep(.4,2.5,px)), gk=mix(2.1,mix(3.,4.5,smoothstep(1.02,1.3,dense)),st);
     // The ring of light is thinner than the rays are apart. In a frame where all of them miss it, it is still there.
-    h=mix(clamp(h,m1-gk*sg,m1+gk*sg), h, still*smoothstep(1.02,1.3,dense)); a = mix(a, min(a*1.8,1.), smoothstep(2.,24.,px)); }
+    // Not in the first moments of a new size, though: what was carried over is only believed once it fits what is there.
+    h=mix(clamp(h,m1-gk*sg,m1+gk*sg), h, still*smoothstep(1.02,1.3,dense)*smoothstep(2.,8.,uRested)); a = mix(a, min(a*1.8,1.), smoothstep(2.,24.,px)); }
   h = mix(h,c,a); o = vec4(fy(h),clamp(h.a,0.,1.));
 }`
 
