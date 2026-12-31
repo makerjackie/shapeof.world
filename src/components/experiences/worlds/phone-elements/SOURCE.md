@@ -152,7 +152,7 @@ and shared results go straight to the settled state.
 An extra fixed 4.8 mm gap in the cutaway keeps the beam visible behind the
 coil at both settings. The four rays and their translucent envelope meet at
 the sensor when focused. The enlarged spot and radial target show the same
-miss distance. No camera image, external texture, sound file or new downloaded
+miss distance. No camera image, external texture or new downloaded
 model is used. The 517 mg mass represents all measured rare earths in the
 phone, including the Nd in its magnets. This model does not estimate the
 mass of Nd in a single camera.
@@ -191,7 +191,7 @@ overview shows the whole pile for the mass comparison. Both use the original
 centimetre geometry. The distant pebbles surrounding the heap are scenery.
 The matching first frame is cropped using the same projection and free rectangle as the camera. This allows for different title heights without stretching the phone.
 
-The browser synthesises a quiet room, wind and object sounds in `sound.ts`.
+The phone rings electronically. Short OpenAI Sound cues mark the movement of parts, the contact and breakage of glass, and the settling of a load on a scale.
 The shared site sound button controls this audio. Playback waits for user
 interaction and pauses with the page.
 
@@ -214,3 +214,7 @@ or `probe:magnet` to reopen the selected clue. The refit, retry and target
 distance controls keep the same camera. The return button remembers the
 previous view for the current visit. A link opens directly on the experiment,
 so its return button leads to the whole phone.
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `phone-elements`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

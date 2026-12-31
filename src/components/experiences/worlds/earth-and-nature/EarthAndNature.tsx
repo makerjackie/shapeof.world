@@ -1,3 +1,6 @@
+import { haptic } from '~/lib/app-bridge'
+import { useWorldSounds } from '~/lib/use-world-sounds'
+import { recordings } from './recordings'
 import './styles/EarthAndNature.css'
 
 import { ArrowCounterClockwise, CloudRain, HandPalm, Info, Mountains, PencilSimpleLine } from '@phosphor-icons/react'
@@ -100,6 +103,16 @@ export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
   const [hand, setHand] = useState<Hand>('uplift')
   const [rain, setRain] = useState(() => readNumber(incoming, 'rain', 1, { min: RAIN_MIN, max: RAIN_MAX }))
   const [playing, setPlaying] = useState(false)
+  const sounds = useWorldSounds(recordings)
+  useEffect(() => {
+    const raining = step === 'rain' || (step === 'free' && playing)
+    if (raining) sounds.bed('rain', .51 + rain / RAIN_MAX * .84, 1, 3400 + rain * 3700)
+    else sounds.bed('rain', 0)
+  }, [step, playing, rain, sounds])
+  const lift = () => {
+    haptic('tap', .44)
+    sounds.play('gravel', .94)
+  }
   const [card, setCard] = useState(false)
   const [failed, setFailed] = useState(false)
   const [facts, setFacts] = useState({ years: 0, summit: 0, erodedM3: 0, history: [] as ReadonlyArray<number> })
@@ -387,7 +400,10 @@ export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
     const state = live.current
     turning.current = pointers.current.size > 1 || event.button === 2 || state.step === 'open' || state.step === 'rest' || !sceneRef.current?.pick(at.x, at.y)
     state.press = turning.current ? null : at
-    if (!turning.current) state.auto = false
+    if (!turning.current) {
+      state.auto = false
+      if (state.step !== 'rain') lift()
+    }
   }
   const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const before = pointers.current.get(event.pointerId)
@@ -426,6 +442,7 @@ export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
   const onKeyDown = (event: ReactKeyboardEvent<HTMLCanvasElement>) => {
     if (event.key !== ' ' || live.current.step === 'open' || live.current.step === 'rest') return
     event.preventDefault()
+    if (!event.repeat && live.current.step !== 'rain') lift()
     live.current.keyPress = true
   }
   const letGo = () => { live.current.keyPress = false }
@@ -459,7 +476,7 @@ export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
     }
     more()
   }
-  const press = () => { live.current.auto = true }
+  const press = () => { lift(); live.current.auto = true }
 
   const metres = (value: number) => `${(Math.round(value / 10) * 10).toLocaleString(en ? 'en' : 'zh-CN')} ${tx('米')}`
   const lately = growthLately(facts.history)
@@ -531,7 +548,7 @@ export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
               {...(step === 'free' ? {
                 playing,
                 playLabel: playing ? tx('让时间停下') : tx('让时间走'),
-                onPlay: () => { live.current.playing = !playing; setPlaying(!playing) },
+                onPlay: () => { if (playing) sounds.stop(); live.current.playing = !playing; setPlaying(!playing) },
               } : {})}
             />
           )}

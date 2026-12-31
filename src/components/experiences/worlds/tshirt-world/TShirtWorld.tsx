@@ -1,3 +1,6 @@
+import { haptic } from '~/lib/app-bridge'
+import { useWorldSounds } from '~/lib/use-world-sounds'
+import { recordings } from './recordings'
 import { ArrowCounterClockwise, HandCoins, Info, Scissors, Tag, TShirt } from '@phosphor-icons/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -7,7 +10,8 @@ import { useI18n } from '~/i18n'
 import { decodeShareState, SHARE_STATE_PARAM, withShareState } from '~/lib/share-state'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { shareAt } from './cloth'
-import { PART, PIECE, say, stepName, tell, type Locale } from './copy'
+import { useCorrectAnswer } from '~/components/experiences/world-kit/feedback'
+import { closeGuess, PART, PIECE, say, stepName, tell, type Locale } from './copy'
 import { Facts } from './Facts'
 import { MORE, OTHERS, priceAt } from './layout'
 import { BASE, euro, FAIR, GROUPS, PRICE, raise, sum, TOP, type Group } from './model'
@@ -87,6 +91,7 @@ function Table({ locale, controls }: { locale: Locale; controls: ExperienceContr
 
   // On an upright phone the shirt lies below the words, however many lines they take.
   const words = useMemo(() => tell(s, locale), [s, locale])
+  useCorrectAnswer(s.at === 'guess' && s.told, s.guess !== null && closeGuess(s.guess / BASE.worker))
   useEffect(() => {
     const title = root.current?.querySelector<HTMLElement>('.wk-title'), box = root.current
     if (!title || !box) return
@@ -123,15 +128,21 @@ function Table({ locale, controls }: { locale: Locale; controls: ExperienceContr
     return () => window.clearTimeout(timer)
   }, [packed, s.at])
 
+  const sound = useWorldSounds(recordings)
+  const touch = (part: keyof typeof recordings) => {
+    haptic(part === 'fold' ? 'tap' : 'tick', .45)
+    sound.play(part, .94)
+  }
   const act = (next: (now: State) => State) => { controls.registerInteraction(); set(next) }
   const runner = useRef(0)
   const stop = () => { window.clearInterval(runner.current); runner.current = 0 }
   useEffect(() => stop, [])
-  const go = (at: StepId) => { stop(); inspect(false); held.current = null; act(() => enter(at)) }
+  const go = (at: StepId) => { if (at !== s.at) touch('fold'); stop(); inspect(false); held.current = null; act(() => enter(at)) }
   const guessAt = (euros: number) => act((now) => (now.at === 'guess' && !now.told ? { ...now, guess: chalked(euros) } : now))
   const price = (euros: number) => { stop(); act((now) => (now.at === 'raise' ? { ...now, price: priced(euros) } : now)) }
   // For anyone who has not touched the tag, the button pulls it up.
   const pull = () => {
+    touch('tag')
     stop()
     if (reduced) return price(TOP)
     controls.registerInteraction()
@@ -149,7 +160,7 @@ function Table({ locale, controls }: { locale: Locale; controls: ExperienceContr
   const chalkTo = (event: PointerEvent) => { const [x, y] = local(event), at = scene.current?.pattern(x, y); if (at) guessAt(shareAt(at[0], at[1]) * PRICE) }
   const drawing = s.at === 'guess' && !s.told
   const chalk = {
-    onPointerDown: (event: PointerEvent) => { if (!drawing || event.button > 0) return; event.currentTarget.setPointerCapture(event.pointerId); held.current = 0; chalkTo(event) },
+    onPointerDown: (event: PointerEvent) => { if (!drawing || event.button > 0) return; event.currentTarget.setPointerCapture(event.pointerId); held.current = 0; touch('cotton'); chalkTo(event) },
     onPointerMove: (event: PointerEvent) => { if (drawing && held.current !== null) chalkTo(event) },
     onPointerUp: () => { held.current = null }, onPointerCancel: () => { held.current = null },
   }
@@ -158,6 +169,7 @@ function Table({ locale, controls }: { locale: Locale; controls: ExperienceContr
     onPointerDown: (event: PointerEvent) => {
       if (s.at !== 'raise' || event.button > 0) return
       event.currentTarget.setPointerCapture(event.pointerId)
+      touch('tag')
       held.current = whole ? 0 : local(event)[1] - (spots.current?.tag[1] ?? 0); if (whole) pulled(event)
     },
     onPointerMove: (event: PointerEvent) => { if (held.current !== null && s.at === 'raise') pulled(event) },
@@ -166,7 +178,7 @@ function Table({ locale, controls }: { locale: Locale; controls: ExperienceContr
   const keys = (value: number, least: number, most: number, small: number, large: number, to: (value: number) => void) => (event: KeyboardEvent) => {
     const next = { ArrowUp: value + small, ArrowRight: value + small, ArrowDown: value - small, ArrowLeft: value - small, PageUp: value + large, PageDown: value - large, Home: least, End: most }[event.key]
     if (next === undefined || event.altKey || event.ctrlKey || event.metaKey) return
-    event.preventDefault(); to(next)
+    event.preventDefault(); touch(s.at === 'raise' ? 'tag' : 'cotton'); to(next)
   }
   const open = (group: Group | null) => act((now) => (now.at === 'split' ? { ...now, open: now.open === group ? null : group } : now))
   const guess = s.guess ?? START, tagged = Math.round(s.price), bill = raise(tagged)

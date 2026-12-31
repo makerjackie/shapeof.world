@@ -15,7 +15,7 @@ import path from 'node:path'
 import subsetFont from 'subset-font'
 import { writeCatalog } from './catalog.mjs'
 import { addressesIn, readBuild } from './lib/addresses.mjs'
-import { app, BRIDGE_VERSION, commit, listLocal, lockFile, readJson, readPack, readPublished, sha256, site } from './lib/pack.mjs'
+import { app, BRIDGE_VERSION, commit, listLocal, lockFile, readJson, readPack, readPublished, runtimeSounds, sha256, site } from './lib/pack.mjs'
 
 const target = path.join(app, 'runtime-dist'), staging = path.join(app, '.runtime-staging')
 const pack = await readPack(), ids = pack.worlds.map(({ id }) => id)
@@ -56,11 +56,14 @@ await rm(path.join(built, '.vite'), { recursive: true })
 await rename(path.join(built, 'packages.json'), path.join(staging, 'packages.json'))
 const build = readBuild(built, ids, entries), own = new Set(build.names.map((name) => `/${name}`))
 const lock = readJson(lockFile), renew = process.argv.includes('--lock'), next = {}, holes = [], fetched = new Map()
+const sounds = readJson(path.join(site, 'scripts/sound/prompts.json'))
+const recordings = new Map(ids.map((id) => [id, runtimeSounds(id, sounds, lock)]))
+const soundFiles = new Map([...recordings.values()].flatMap((files) => [...files]))
 const known = readJson(path.join(app, 'scripts/unused-addresses.json'))
 /** Every world brings its own posters below. Code that carries the whole catalogue also names everybody else's. */
 const isOthersPoster = (address, id) => address.startsWith('/assets/posters/') && path.posix.basename(address, '.webp') !== id
 const askedBy = (id, names) => {
-  const files = new Set(), beginnings = new Set()
+  const files = new Set(recordings.get(id)?.keys()), beginnings = new Set()
   for (const name of names) if (build.code.has(name)) {
     const found = addressesIn(build.code.get(name))
     for (const file of found.files) files.add(file)
@@ -79,7 +82,8 @@ for (const [id, names] of [['', build.main], ...build.needs]) {
   for (const address of asked) {
     if (next[address]) continue
     try {
-      const data = await readPublished(address, renew ? undefined : lock[address])
+      const sound = soundFiles.get(address)
+      const data = await readPublished(address, sound ?? (renew ? undefined : lock[address]))
       next[address] = { bytes: data.length, sha256: sha256(data) }
       await add(address, data)
     } catch (error) { holes.push(`${id}: ${error.message}`) }

@@ -52,4 +52,8 @@
 
 ## 资产和许可
 
-锁具由 [scripts/lock/build.mjs](../../../../../scripts/lock/build.mjs) 生成。仓库根目录用 Node 24 执行 `node scripts/lock/build.mjs` 即可复现。使用仓内已有的 Three.js 和 meshoptimizer（均为 MIT）。桌面、台灯、铜屑、绒布、日出压印、材质噪声、环境反射、三扇门的木作、五金和室内陈设、木锁复原、锉刀以及弹子、锁舌、锉削和木闩的声音均为本作程序生成。声音由 Web Audio 现场合成，音高、衰减和响度为拟音。所有海报由本站场景渲染。没有使用第三方图像、模型、环境贴图、音乐或录音。代码、原创内容按仓库 [LICENSING.md](../../../../../LICENSING.md) 授权。
+锁具由 [scripts/lock/build.mjs](../../../../../scripts/lock/build.mjs) 生成。仓库根目录用 Node 24 执行 `node scripts/lock/build.mjs` 即可复现。使用仓内已有的 Three.js 和 meshoptimizer（均为 MIT）。桌面、台灯、铜屑、绒布、日出压印、材质噪声、环境反射、三扇门的木作、五金和室内陈设、木锁复原、锉刀均为本作程序生成。弹子、锁舌、锉削和木闩的拟音随模型接触点触发。所有海报由本站场景渲染。没有使用第三方图像、模型、环境贴图、音乐或录音。代码、原创内容按仓库 [LICENSING.md](../../../../../LICENSING.md) 授权。
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `lock`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

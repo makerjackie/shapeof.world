@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useIncomingShareState, useShareCapture } from '~/components/experiences/useShareableState'
-import { haptic } from '~/lib/app-bridge'
+import { haptic, markWorldContact, TimedHaptics } from '~/lib/app-bridge'
 import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { soft } from './camera'
@@ -30,6 +30,7 @@ export function useChimes() {
   const targets = useRef<Targets>({})
   const scene = useRef<BellScene | null>(null)
   const voice = useRef<BronzeVoice | null>(null)
+  const [strikes] = useState(()=>new TimedHaptics())
   const pending = useRef(new Set<number>())
   const tween = useRef(0)
   const visit = useRef(0)
@@ -41,6 +42,7 @@ export function useChimes() {
 
   function cancel() {
     visit.current++
+    strikes.clear()
     scene.current?.stopWalk()
     for (const timer of pending.current) window.clearTimeout(timer)
     pending.current.clear()
@@ -118,7 +120,7 @@ export function useChimes() {
     const heard = t.heard | mark(mode)
     const compared = t.compared || (t.act==='round' && t.round===1 && heard===3)
     change({struck:mode, when:performance.now()+delay*1000, heard, compared, force})
-    later(delay*1000,()=>haptic('thud',force))
+    strikes.after(delay*1000,'thud',force)
     audio()?.hit(mode,{force,delay,round:t.round,pitches:t.act==='tune' ? filedPair(t.cents) : undefined})
   }
 
@@ -131,6 +133,7 @@ export function useChimes() {
 
   function compare() {
     cancel()
+    markWorldContact()
     audio()?.prepare()
     const from = current.current.round, goal = from<.99 ? 1 : 0
     animate(860,t=>{
@@ -168,6 +171,7 @@ export function useChimes() {
     latch.current = false
     const { cents } = current.current
     if (cents<=0) { recast(); return }
+    markWorldContact()
     let previous = 0
     animate(2180,t=>{
       if (reduced) return grindBy(.33,6)
@@ -197,6 +201,7 @@ export function useChimes() {
 
   function sweep(wait=0) {
     cancel()
+    if (!wait) markWorldContact()
     audio()?.prepare()
     setPlaying('sweep')
     const lead=scene.current?.walk(wait) ?? 0
@@ -215,6 +220,7 @@ export function useChimes() {
 
   function perform(notes: Note[],wait=0) {
     cancel()
+    if (!wait && notes.length) markWorldContact()
     audio()?.prepare()
     take.current.finish()
     const demo=notes===CALL

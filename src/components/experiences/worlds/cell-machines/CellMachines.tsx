@@ -1,3 +1,4 @@
+import { useWorldCue } from '~/components/experiences/world-kit/feedback'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowCounterClockwise, ArrowRight, Dna, Footprints, Gauge, HandTap, Lightning, PersonSimpleWalk, Play, UsersFour, Wrench } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -28,6 +29,7 @@ const paceAt = (k: number) => k <= 0.02 ? 0 : 10 ** ((k - 0.02) / 0.98 * 2), sli
 const every = LETTERS.flatMap(a => LETTERS.flatMap(b => LETTERS.map(c => a + b + c)))
 
 export function CellMachines({ controls }: { controls: ExperienceControls }) {
+  const cue = useWorldCue()
   const tx = useExperienceI18n(), incoming = useIncomingShareState(), calm = useWorldReducedMotion()
   const live = useRef<Live>(null as unknown as Live)
   if (!live.current) {
@@ -107,7 +109,11 @@ export function CellMachines({ controls }: { controls: ExperienceControls }) {
     )
   }
 
-  function pair(letter: Letter) { const c = theatre.current?.copier, ok = c?.match(letter); if (ok !== null && ok !== undefined) setSlip(ok ? '' : letter === 'U' ? 'T' : letter) }
+  function pair(letter: Letter) {
+    const ok = theatre.current?.copier?.match(letter)
+    if (ok) cue('correct')
+    if (ok !== null && ok !== undefined) setSlip(ok ? '' : letter === 'U' ? 'T' : letter)
+  }
   function hand(on: boolean) { const c = theatre.current?.copier; if (!c) return; setSlip(''); if (on) c.begin(); else { c.hand = false; c.real = true; c.playing = true } setBy(on) }
   function copyView() {
     const c = theatre.current?.copier, all = ui.copy === 'all', own = seen.took > 0 && seen.right > 1 ? (seen.right - 1) / seen.took : 0

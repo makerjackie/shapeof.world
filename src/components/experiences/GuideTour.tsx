@@ -1,6 +1,7 @@
 import './styles/GuideTour.css'
 import { GUIDE_REPLAY_EVENT, GUIDE_AUTOPLAY_EVENT, GUIDE_AUTOPLAY_STATE_EVENT, GUIDE_COMPLETE_EVENT, GUIDE_LAST_STEP_EVENT } from './guide-events'
 
+import { useWorldCue } from './world-kit/feedback'
 import { useGuideCanvasExit } from './useGuideCanvasExit'
 import { ownsExperienceStageInput } from './experience-input'
 
@@ -349,10 +350,12 @@ export function GuideTour({
     [index, steps.length, pauseAutoplay],
   )
 
+  const cue = useWorldCue()
   const goNextManual = useCallback(() => {
     pauseAutoplay()
+    if (index + 1 < steps.length) cue('next')
     next()
-  }, [pauseAutoplay, next])
+  }, [pauseAutoplay, next, index, steps.length, cue])
 
   const replayCurrentStep = useCallback(() => {
     pauseAutoplay()

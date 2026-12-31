@@ -1,25 +1,24 @@
 /* All rules are scoped to this scene so the adjacent worlds can be preloaded. */
 .ec-room, .ec-room canvas, .ec-shade, .ec-dots { position:absolute; inset:0; width:100%; height:100%; }
-.ec-room { background:#0b151f; }
+.ec-room { background:#d8d2c8; }
 .ec-room canvas { cursor: grab; }
 .ec-room canvas:active { cursor: grabbing; }
 .ec-shade, .ec-dots { pointer-events:none; }
-.wk:has(> .ec-room) { --wk-accent:#83ecdc; --wk-behind:none; }
-.wk > .ec-shade {
-  z-index:1;
-  background:
-    linear-gradient(90deg,rgba(4,10,18,.78) 0%,rgba(5,11,18,.43) 22%,transparent 43%),
-    linear-gradient(180deg,#050e1acf,transparent 18%,transparent 65%,#020910cc);
+.wk:has(> .ec-room) {
+  --wk-accent:#145b87;
+  --world-accent:#145b87;
 }
-.ec-room[data-place="car"] + .ec-shade { background:
-    linear-gradient(90deg,rgba(3,11,19,.93),rgba(6,15,24,.70) 19%,rgba(6,14,24,.22) 37%,transparent 50%),
-    linear-gradient(180deg,#04101ace,transparent 24%,transparent 64%,#020914eb); }
-.ec-room[data-place="motor"] + .ec-shade { background:
-    linear-gradient(90deg,rgba(3,9,16,.96),rgba(4,11,19,.93) 21%,rgba(5,13,22,.62) 32%,rgba(6,14,24,.18) 42%,transparent 50%),
-    linear-gradient(180deg,#04101ace,transparent 24%,transparent 64%,#020914eb); }
-.ec-room[data-cabin] + .ec-shade { background:
-    linear-gradient(90deg,rgba(4,10,18,.91),rgba(6,15,24,.58) 24%,transparent 47%),
-    linear-gradient(180deg,#04101ad9,transparent 24%,transparent 64%,#020914df); }
+.wk > .ec-shade { z-index:1; }
+.ec-room[data-cabin] + .ec-shade {
+  background:radial-gradient(ellipse 43% 51% at 0 18%,#f5f0e8fd 30%,#f5f0e8ef 64%,transparent),
+    linear-gradient(#f5f0e8d6,#f5f0e8b8 34px,transparent 82px,transparent 81%,#f5f0e891);
+}
+/* At macro distance the coils and suspension can occupy the whole screen.
+   Leave the metal clear at the centre and back the copy with studio paper. */
+.ec-room:is([data-close-view],[data-detail]):not([data-descent]) + .ec-shade {
+  background:radial-gradient(ellipse 44% 57% at 0 26%,#f5f0e8fc 34%,#f5f0e8ef 64%,transparent),
+    linear-gradient(#f5f0e8de,#f5f0e8b8 34px,transparent 79px);
+}
 .wk .ec-title { width:min(25cqw, 367px); }
 .ec-room[data-place="brake"] ~ .ec-title .wk-kicker { text-wrap:balance; }
 .ec-degrees { white-space:nowrap; }
@@ -27,7 +26,7 @@
   display:inline-block; width:.55em; height:.55em; margin:0 .35em .07em 0;
   border-radius:50%; box-shadow:0 0 0 1px #12273899;
 }
-.wk .ec-title.is-opening { width:34cqw; max-width:34cqw; top:45.7%; text-shadow:0 1px 12px #0210176b; }
+.wk .ec-title.is-opening { width:34cqw; max-width:34cqw; top:45.7%; }
 .ec-title.is-opening h1 { margin: .24em 0 .32em; font-size: clamp(42px,4.85cqw,108px); line-height:1.16; font-weight:650; letter-spacing:-.04em; }
 .wk .ec-title.is-opening > p:not(.wk-kicker) { max-width:26.5cqw; line-height:1.66; font-size:clamp(15px,1.26cqw,22px); }
 .ec-title.is-opening:lang(en) h1 { font-size:clamp(42px,5.19cqw,108px); line-height:1.07; letter-spacing:-.048em; }
@@ -37,7 +36,7 @@
 .ec-room ~ .ec-values {
   --values-bottom:calc(var(--wk-rail) + clamp(108px,18cqh,180px));
   z-index:2; bottom:var(--values-bottom); gap:8px; width:max-content;
-  min-width:0; justify-items:start; text-shadow:0 2px 12px #02060aaa;
+  min-width:0; justify-items:start;
 }
 .ec-room ~ .ec-values::before { display:none; }
 .wk .ec-values button { min-height:40px; gap:9px; align-items:baseline; }
@@ -46,11 +45,10 @@
 .ec-measures { margin:0; font-variant-numeric:tabular-nums; }
 .ec-measures > div { display:flex; justify-content:space-between; gap:10px; border-top:1px solid var(--wk-rule); padding:8px 0; }
 .ec-measures dd { margin:0; font-weight:600; }
-.ec-room ~ .ec-values small { font-size:13px; color:#c9d7e1; }
+.ec-room ~ .ec-values small { font-size:14px; color:var(--wk-soft); }
 .ec-room ~ .ec-values strong { white-space:nowrap; letter-spacing:-.015em; font-size:clamp(23px,2cqw,34px); color:var(--wk-accent); }
 .ec-dots > div { position:absolute; left:0; top:0; width:0; height:0; visibility:hidden; }
 .ec-dots .wk-pin { pointer-events:auto; left:-20px; top:-20px; }
-.ec-dots .wk-pin::before { background:#02172499; box-shadow:0 0 0 1.5px #edffffd9,0 0 0 6px #00131d40,0 2px 12px #070d12; }
 .ec-dots .wk-pin span { white-space:nowrap; }
 .ec-room ~ .wk-card { z-index:6; }
 .ec-room ~ .wk-card .wk-action { justify-self:start; margin-top:6px; }
@@ -59,7 +57,7 @@
 .ec-room ~ .wk-transport output { color:var(--wk-accent); min-width:50px; }
 .ec-room ~ .wk-transport .wk-slider { height:37px; }
 .ec-room[data-road] ~ .wk-transport .wk-slider::-webkit-slider-runnable-track {
-  background: linear-gradient(90deg,#f49771,#586d7b 48%,#ffffffbf 49.5% 50.5%,#486875 52%,var(--wk-accent));
+  background: linear-gradient(90deg,#ba5317,#ca956d 48%,#fffcf6 49.5% 50.5%,#7a9db5 52%,var(--wk-accent));
 }
 .ec-grade { position:absolute; display:flex; align-items:center; gap:12px; padding:0 17px; height:54px;
   width:min(210px,19cqw); font-size:13px; border-radius:28px; bottom:calc(var(--wk-rail) + 76px);
@@ -67,8 +65,8 @@
 .ec-grade output { text-align:right; min-width:31px; color:var(--wk-accent); font-variant-numeric:tabular-nums; }
 .ec-grade .wk-slider { height:37px; }
 .ec-room ~ .wk-tools { max-width:none; }
-.ec-room ~ .wk-tools .wk-round { background:#05111a55; }
-.ec-room ~ .wk-tools .wk-round:hover { background:#c7e5fd2b; }
+.ec-room ~ .wk-tools .wk-round { background:#f8f5efae; }
+.ec-room ~ .wk-tools .wk-round:hover { background:#fffcf7; }
 @container (min-width:721px) and (min-aspect-ratio:9/10) and (max-width:1010px) {
   .ec-room ~ .wk-title:not(.is-opening) { width:28cqw; }
   .ec-room ~ .wk-hint { display:none; }
@@ -80,12 +78,11 @@
   .ec-room ~ .ec-title:not(.is-opening) { top:calc(var(--wk-top) + 5px); }
 }
 @container ((max-width:720px) and (min-height:511px)) or (max-aspect-ratio:9/10) {
-  .ec-room ~ .ec-shade, .ec-room[data-place] + .ec-shade {
-    background:linear-gradient(180deg,#020b16e6 0%,#071421ac 23%,#030e1a00 43%,transparent 58%,#030c17b8 79%,#02060ce0);
+  .ec-room:is([data-close-view],[data-detail]):not([data-descent]) + .ec-shade {
+    background:linear-gradient(#f5f0e8fa,#f5f0e8f0 min(27cqh,190px),transparent min(39cqh,307px));
   }
-  .ec-room:is([data-place="motor"],[data-cabin]) + .ec-shade::after {
-    content:''; position:absolute; inset:0;
-    background:radial-gradient(ellipse 95% 21% at 18% 20%,#020a185e,transparent);
+  .ec-room[data-cabin] + .ec-shade {
+    background:linear-gradient(#f4efe8f2,#f4efe8e8 22%,transparent 38%,transparent 66%,#f4efe8d6 80%,#f4efe8fa);
   }
   .wk .ec-title, .wk .ec-title.is-opening { left:var(--wk-start); top:calc(var(--wk-top) + 11px); width:87cqw; max-width:87cqw; }
   .ec-title.is-opening h1, .ec-title.is-opening:lang(en) h1 { font-size:clamp(34px,10.8cqw,65px); line-height:1.11; }
@@ -124,7 +121,6 @@
   .ec-phases { width:min(33cqw, 121px); }
 }
 @container (orientation:landscape) and (max-height:510px) {
-  .ec-room[data-place] + .ec-shade { background:linear-gradient(90deg,#010b18df,#03101b80 25%,transparent 50%),linear-gradient(#01060d9e,transparent 25% 69%,#01070ec4); }
   /* Leave both short edges clear on full-bleed, notched displays. */
   .wk .ec-title.is-opening { top:45%; left:max(4cqw, env(safe-area-inset-left, 0px)); width:34cqw; transform:translateY(-50%); }
   .ec-title.is-opening h1, .ec-title.is-opening:lang(en) h1 { font-size:clamp(25px,4.8cqw,41px); }
@@ -147,6 +143,10 @@
   .ec-room ~ .wk-transport { width:clamp(260px,43cqw,426px); bottom:calc(var(--wk-rail) + 52px); left:61%; }
   .ec-room ~ .wk-transport > div { gap:9px; font-size:12px; height:39px; }
   .ec-room ~ .wk-transport output { min-width:34px; }
+  .ec-room:is([data-close-view],[data-detail],[data-cabin]):not([data-descent]) + .ec-shade {
+    background:radial-gradient(ellipse 52% 71% at 0 28%,#f5f0e8ff 34%,#f5f0e8ed 67%,transparent),
+      linear-gradient(#f5f0e8e0,#f5f0e8c7 34px,transparent 69px);
+  }
   .ec-room[data-place="grade"] ~ .wk-transport { left:51%; width:36cqw; }
   .ec-room ~ .ec-grade {
     left:71cqw; width:23cqw; max-width:calc(29cqw - env(safe-area-inset-right, 0px) - 4px);
@@ -213,10 +213,11 @@
 /* In a short phone's landscape view the labels would otherwise consume
    almost the entire pedal track. Keep both live controls on the same row. */
 @container (orientation:landscape) and (max-height:510px) and (max-width:730px) {
+  .ec-room[data-place="grade"] ~ .ec-values { width:28cqw; }
   .ec-room[data-place="grade"] ~ .wk-transport { width:37cqw; left:51%; }
   .ec-room[data-place="grade"] ~ .wk-transport > div,
   .ec-room ~ .ec-grade {
-    display:grid; grid-template-rows:17px 24px; height:43px;
+    display:grid; grid-template-rows:17px 30px; height:49px;
     gap:0 4px; line-height:1.1; font-size:12px; align-items:center;
   }
   .ec-room[data-place="grade"] ~ .wk-transport > div {
@@ -226,9 +227,9 @@
   .ec-room[data-place="grade"] ~ .wk-transport span { grid-area:1 / 2; }
   .ec-room[data-place="grade"] ~ .wk-transport span:last-of-type { grid-area:1 / 4; text-align:right; }
   .ec-room[data-place="grade"] ~ .wk-transport output { grid-area:1 / 3; text-align:center; }
-  .ec-room[data-place="grade"] ~ .wk-transport .wk-slider { grid-area:2 / 2 / 3 / -1; height:30px; }
+  .ec-room[data-place="grade"] ~ .wk-transport .wk-slider { grid-area:2 / 2 / 3 / -1; height:30px; padding-block:3px; }
   .ec-room ~ .ec-grade { width:26cqw; grid-template-columns:1fr auto; padding-inline:15px; }
-  .ec-room ~ .ec-grade .wk-slider { grid-area:2 / 1 / 3 / -1; height:30px; }
+  .ec-room ~ .ec-grade .wk-slider { grid-area:2 / 1 / 3 / -1; height:30px; padding-block:3px; }
   .ec-room[data-place="rear"] ~ .ec-values { width:31cqw; }
 }
 @container (max-height:359px) and (orientation:landscape) {
@@ -241,9 +242,9 @@
 }
 
 .ec-curve { width:min(19cqw,241px); display:block; margin:18px 0 0; font:500 12px system-ui; }
-.ec-comparison { display:grid; width:min(21cqw,277px); gap:10px; margin-top:20px; font-size:12px; color:#d3e1ea; font-variant-numeric:tabular-nums; }
+.ec-comparison { display:grid; width:min(21cqw,277px); gap:10px; margin-top:20px; font-size:12px; color:var(--wk-soft); font-variant-numeric:tabular-nums; }
 .ec-comparison > div { display:grid; grid-template-columns:4.5em 1fr 5em; align-items:center; gap:8px; }
-.ec-comparison > div > div { background:#aec2d72e; height:4px; border-radius:3px; overflow:hidden; }
+.ec-comparison > div > div { background:#463b3021; height:4px; border-radius:3px; overflow:hidden; }
 .ec-comparison i { height:100%; max-width:100%; display:block; border-radius:inherit; }
 .ec-comparison span:last-child { text-align:right; white-space:nowrap; }
 @container (max-aspect-ratio:9/10) and (min-height:805px) {
@@ -257,7 +258,7 @@
 
 .ec-temperature {
   margin:18px 0 2px; display:flex; gap:10px; align-items:center;
-  width:min(22cqw,277px); font-size:12px; color:#dbeaf4; font-variant-numeric:tabular-nums;
+  width:min(22cqw,277px); font-size:12px; color:var(--wk-soft); font-variant-numeric:tabular-nums;
 }
 .ec-temperature div { position:relative; flex:1; height:5px; border-radius:4px; }
 .ec-temperature i {
@@ -271,7 +272,7 @@
   .ec-temperature { display:none; }
 }
 
-.ec-balance { width:min(24cqw,316px); margin-top:20px; font:inherit; font-size:12px; font-variant-numeric:tabular-nums; color:#d5e1eb; }
+.ec-balance { width:min(24cqw,316px); margin-top:20px; font:inherit; font-size:12px; font-variant-numeric:tabular-nums; color:var(--wk-soft); }
 .ec-total, .ec-share { display:flex; align-items:center; justify-content:space-between; gap:6px; }
 .ec-total strong { font-weight:600; color:var(--wk-accent); }
 .ec-share { height:6px; overflow:hidden; border-radius:4px; margin:9px 0 11px; gap:0; }
@@ -289,10 +290,6 @@
   .ec-balance { display:none; }
 }
 
-.ec-room[data-place="pack"] + .ec-shade {
-  background:radial-gradient(ellipse 46% 50% at 9% 16%,#020c17e8 0%,#061222a8 42%,transparent 90%),
-    linear-gradient(180deg,#050e1abb,transparent 24%,transparent 67%,#020910da);
-}
 
 @container (orientation:landscape) and (max-height:510px) {
   .wk:has(> .ec-room) .wk-transport .wk-round { height:36px; width:36px; }
@@ -301,20 +298,24 @@
   .wk:has(> .ec-room) .wk-steps-tab > button { font-size:12px; padding-inline:4px; }
 }
 .ec-room ~ .ec-values button { justify-content:flex-start; }
-.ec-room[data-place="pack"] ~ .ec-values button { text-shadow:0 1px 4px #081018,0 1px 10px #081018; }
 @container (max-width:720px) and (orientation:portrait) {
   .ec-room[data-place="pack"] ~ .ec-values button { flex-direction:column; align-items:flex-start; position:relative; }
   .ec-room[data-place="pack"] ~ .ec-values button svg { position:absolute; top:50%; left:100%; }
 }
 
-/* On the exterior shots, leave the photographic sweep clear of the road vignette. */
-.wk:has(> .ec-room[data-car-paper]) {
-  --wk-accent:#145b87;
-  --world-accent:#145b87;
+@container (min-width:721px) and (min-height:511px) and (min-aspect-ratio:9/10) {
+  .wk:has(.ec-room) .wk-title > p:not(.wk-kicker) { font-size:clamp(17px,1.26cqw,22px); }
+  .wk:has(.ec-room) :is(.wk-transport span,.wk-transport output,.wk-hint,.wk-kicker,.ec-grade,.ec-comparison,.ec-key,.ec-temperature,.ec-balance) { font-size:14px; }
 }
-.wk .ec-room[data-car-paper] + .ec-shade { background:none; }
-.wk:has(> .ec-room[data-car-paper]) .ec-title.is-opening { text-shadow:none; }
-.ec-room[data-car-paper] { background:#d8d2c8; }
+
+.ec-room:is([data-place="pack"][data-detail],[data-place="rear"],[data-place="motor"][data-detail],[data-close-view]) ~ .ec-values button {
+  padding:3px 15px; border-radius:24px; background:var(--wk-glass);
+  box-shadow:var(--wk-glass-shadow);
+}
+@container (max-width:720px) and (orientation:portrait) {
+  .ec-room[data-place="pack"][data-detail] ~ .ec-values button { padding-right:24px; }
+  .ec-room[data-place="pack"][data-detail] ~ .ec-values button svg { left:auto; right:6px; transform:translateY(-50%); }
+}
 /* The two stills extend 11.92 and 6.70 metres across the plane of focus.
    Use the same width and height limits and lens shift as the opening shot. */
 .ec-room[data-place="car"]:not([data-ready]) {
@@ -339,4 +340,3 @@
 .ec-room:not([data-ready]) canvas { opacity:0; }
 
 .ec-room[data-car-paper] ~ .wk-transport span { color:var(--wk-soft); }
-.ec-room[data-car-paper] ~ .wk-tools .wk-round { background:#f8f5efae; }

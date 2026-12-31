@@ -43,4 +43,8 @@
 
 - `desk-wide.webp`、`desk-tall.webp`：用 Blender Cycles 自己建模渲染，脚本是 `plate/desk.py`，没有外来模型、贴图或照片。打字机照 LGP-30 所配 Flexowriter 一类机器的样子简化，不是复原。
 - `typewriter.woff2`：Courier Prime Bold，© 2015 The Courier Prime Project Authors，SIL Open Font License 1.1，许可全文见 `typewriter-OFL.txt`。只留了拉丁字符。
-- 打印声在 `sound.ts` 里实时合成，没有录音。
+- `sound.ts` 按打印和走纸的时刻触发拟音。
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `butterfly-effect`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

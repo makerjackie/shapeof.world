@@ -46,4 +46,8 @@
 
 ## 素材和许可
 
-图、声音、代码全是自己做的，没有用任何雪花照片。`art/chart.webp` 是用同一个模型长出来的 52 片小图（`tools/chart.ts`、`tools/chart.py`）。Libbrecht 的照片有版权，这里没有使用。
+图和代码由本项目制作，没有用任何雪花照片。`art/chart.webp` 是用同一个模型长出来的 52 片小图（`tools/chart.ts`、`tools/chart.py`）。Libbrecht 的照片有版权，这里没有使用。
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `snowflake`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

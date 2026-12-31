@@ -70,7 +70,7 @@
 
 ### 声音
 
-[NASA Glenn，声速](https://www.grc.nasa.gov/www/k-12/VirtualAero/BottleRocket/airplane/sound.html)给出 a = √(γRT)。`acoustics.ts` 用 [SA] 的气温和声速，将发动机到距着陆中心 18 m 的甲板收音点的直线路径等分 12 段，按中点声速累加传播时间。开场约 15 秒模拟时间，随中段加速播放，低空练习的示范点火约 0.25 秒。忽略风场、折射和多径，声级随距离的变化为听感设计。掠过时的风声与再入气流取近处听点，翻身时外部真空静音。`sound.ts` 在浏览器用噪声、滤波和增益包络合成全部声音，未使用录音或乐曲。
+[NASA Glenn，声速](https://www.grc.nasa.gov/www/k-12/VirtualAero/BottleRocket/airplane/sound.html)给出 a = √(γRT)。`acoustics.ts` 用 [SA] 的气温和声速，将发动机到距着陆中心 18 m 的甲板收音点的直线路径等分 12 段，按中点声速累加传播时间。开场约 15 秒模拟时间，随中段加速播放，低空练习的示范点火约 0.25 秒。忽略风场、折射和多径，声级随距离的变化为听感设计。掠过时的风声与再入气流取近处听点，翻身时外部真空静音。`sound.ts` 用距离、速度和推力控制气流和甲板水雾拟音的音量与频带，触板和金属冷却分开触发。
 
 ## 画面约定与许可
 
@@ -80,3 +80,7 @@
 - 海面沿用本站 GPU 逆 FFT 和深水色散。有效波高设为 0.9 m，太阳方向、雾层、云高、反光和伴飞机位均为取景选择。开场和拖火苗以静止甲板判定触地，实时点火练习另算甲板运动。落水以圆柱和船舷的几何接触限制倒下的姿势，箭身越过平均水面才出现水花，忽略局地小波。
 - **唯一外来画面素材**为 Greg Zaal 的 [The Sky Is On Fire](https://polyhaven.com/a/the_sky_is_on_fire)，[Poly Haven CC0](https://polyhaven.com/license)。从 8K HDR 全景截取无建筑的云层，编码为 art/dawn.webp。原片为暮色，这里借云层表现黎明，太阳和水面由程序生成。scripts/rocket-landing/sky.mjs 用于重制，clouds.mjs 自行积分三维密度和光照生成 art/cloud-data.webp，scripts/rocket-landing/weather.mjs 自行生成 art/weather-data.webp 的云量、光照和高云通道。地球边缘、云层俯视和海雾均用程序绘制，未用卫星图像或第三方体积数据。各尺寸封面来自本场景的首帧。
 - 甲板火焰和烟雾图集为本站原有的 Blender Mantaflow 与 Cycles 原创输出，使用 public/assets/rocket-landing/vfx/1k 内 6 张 WebP，制作方法及权属见同路径上一级 SOURCES.md 和 tools/vfx/。Three.js 和其几何工具为 MIT，控件图标来自站内 Phosphor（MIT）。页面不嵌入厂方照片、商标、视频或音乐。
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `rocket-landing`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

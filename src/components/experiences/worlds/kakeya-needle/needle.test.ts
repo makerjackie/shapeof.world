@@ -1,3 +1,4 @@
+import { recordings } from './recordings'
 import { describe, expect, it } from 'vitest'
 
 import { alongTheCurve, Chart, CIRCLE, corners, curveAt, ends, HEAPS, heapArea, onTheSpot, pull, pullInSteps, strips, STRIP_TENTHS, THREE_POINTS, unionArea, type Pose } from './needle'
@@ -98,4 +99,12 @@ describe('pulling the pole', () => {
     for (const next of pullInSteps(pose, 0.5, 0.6, 0)) { chart.sweep(pose, next); pose = next }
     expect(chart.tenths).toBeLessThan(0.05)
   })
+})
+
+it('keeps the snow silent between a grab and the end of a hand turn', () => {
+  expect(Object.keys(recordings)).toEqual(['snow', 'tip'])
+  for (const set of Object.values(recordings)) {
+    expect(set).toHaveLength(3)
+    for (const { cut: [a, b] } of set) expect(b - a).toBeLessThan(.51)
+  }
 })

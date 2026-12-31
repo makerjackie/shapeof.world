@@ -128,13 +128,13 @@ function rotor(parent:T.Group) {
 	const magnet=new T.ExtrudeGeometry(key,{depth:155.8,bevelSize:.44,bevelThickness:.5,bevelSegments:2})
 	for (let i=0;i<poles;i++) {
 		const a=i*tau/poles, odd=!!(i%2)
-		const tint=odd ? 0x168cfa : 0xff3420
+		const tint=odd ? 0x1a5d96 : 0xc13d28
 		for(const side of [-1,1]) {
 			const [x,y]=polar(63.2,a+side*.206,0)
 			const turn=a+side*1.03
 			laminations.box(x,y,0,23.7,8,155,0x111d2c,turn)
 			magnets.add(magnet.clone(),tint,x,y,-77.9,turn)
-			magnets.box(x,y,0,19,.27,157.05,odd ? 0x68caff : 0xff9270,turn)
+			magnets.box(x,y,0,19,.27,157.05,odd ? 0x729eca : 0xe3917c,turn)
 		}
 		// A relieved ventilation bore with a narrow polished lead-in.
 		const [x,y]=polar(42,a,0)
@@ -155,7 +155,7 @@ function rotor(parent:T.Group) {
 		return r>74 || Math.abs(nz)>.5 ? 1 : .36+.64*smooth(Math.abs(z),68,77)
 	})
 	const armature=group(parent,'Eight-pole permanent magnet rotor')
-	const lacquer=pbr(.54,.24)
+	const lacquer=pbr(.42,.295)
 	lacquer.onBeforeCompile=shader=>{
 		const header='varying vec2 evPlate;\n'
 		shader.vertexShader=header+shader.vertexShader.replace('#include <begin_vertex>',
@@ -166,9 +166,7 @@ function rotor(parent:T.Group) {
 			float cut=length(evPlate);
 			float stroke=sin(cut*11.)*(1.-smoothstep(.08,.4,fwidth(cut)));
 			diffuseColor.rgb *= .86+.15*smoothstep(52.,72.,cut)+.052*stroke;
-			roughnessFactor += .05*stroke;`).replace('#include <emissivemap_fragment>',
-			`#include <emissivemap_fragment>
-			totalEmissiveRadiance += .145*diffuseColor.rgb;`)
+			roughnessFactor += .05*stroke;`)
 	}
 	magnets.mount(armature,'Alternating magnetic pole faces',lacquer)
 	laminations.mount(armature,'Rotor lamination stack and V magnets',turned(.73,.29,true))
@@ -198,7 +196,7 @@ class EndTurn extends T.Curve<T.Vector3> {
 function windingGeometry(macro:boolean) {
 	const coil=new Machining()
 	for (const inner of [false,true]) {
-		for (const r of inner ? [99,113] : [93,119]) coil.box(r,0,0,5,4.8,159,0xd7682d)
+		for (const r of inner ? [99,113] : [93,119]) coil.box(r,0,0,5,4.8,159,0xc07646)
 		for (const sign of [-1,1]) {
 			const fine=macro&&sign>0
 			coil.add(new T.TubeGeometry(new EndTurn(inner,sign),
@@ -230,35 +228,24 @@ function stator(parent:T.Group) {
 	].map(([x,y])=>new T.Vector2(x,y)))
 	tooth.add(new T.ExtrudeGeometry(shoe,{
 		depth:154,bevelSize:.19,bevelThickness:.36,bevelSegments:1,
-	}),0x889aa9,0,0,-77)
+	}),0x91979b,0,0,-77)
 	tooth.box(82.1,0,77.4,.18,6.12,.1,bright)
 	// Light slot liners separate conductors from the lamination teeth.
 	for(const s of [-1,1]) tooth.box(105,2.88*s,0,37,.8,161,0xd5cba9,-s*.021)
 	tooth.occlude((x,_y,z)=>.46+.54*smooth(Math.abs(z),65,78)*(1-.35*smooth(x,86,91)))
 	const teeth=tooth.repeat(parent,'48 insulated slots',SLOT_COUNT,turned(.72,.31,true))
 	const offset=pi/(2*POLE_PAIRS)-step*.5
-	const enamel=pbr(.77,.23)
-	enamel.onBeforeCompile=shader=>{
-		const shaderHeader='varying float evExcitation;\n'
-		shader.vertexShader=shaderHeader+shader.vertexShader.replace('#include <begin_vertex>',
-			`#include <begin_vertex>
-			evExcitation = 0.;
-			#ifdef USE_INSTANCING_COLOR
-				evExcitation = max(0.,(instanceColor.g-.8)*.5)*smoothstep(78.,115.,abs(position.z));
-			#endif`)
-		shader.fragmentShader=shaderHeader+shader.fragmentShader.replace('#include <emissivemap_fragment>',
-			`#include <emissivemap_fragment>
-			totalEmissiveRadiance += vec3(.71,.18,.023)*evExcitation*evExcitation;`)
-	}
+	// The enamel changes reflected colour with the sampled phase current.
+	// It remains a metal even at peak torque.
+	const enamel=pbr(.83,.251)
 	// One instanced draw in the ordinary view. Only the twenty turns facing
 	// the upper macro lens use the denser sweep and a clear varnish layer.
 	const turns=windingGeometry(false)
 	const windings=turns.repeat(parent,'Two nested copper hairpins per slot',SLOT_COUNT,enamel,offset)
 	const close=new T.Group()
 	const lacquer=new T.MeshPhysicalMaterial({
-		vertexColors:true,metalness:.78,roughness:.235,clearcoat:.38,clearcoatRoughness:.17,
+		vertexColors:true,metalness:.83,roughness:.254,clearcoat:.28,clearcoatRoughness:.186,
 	})
-	lacquer.onBeforeCompile=enamel.onBeforeCompile
 	const upper=new T.InstancedMesh(windingGeometry(true).geometry(),lacquer,20)
 	const lower=new T.InstancedMesh(windings.geometry,enamel,SLOT_COUNT-20)
 	const matrix=new T.Matrix4()
@@ -286,14 +273,14 @@ function stator(parent:T.Group) {
 			const band=Math.floor(i/2)%6
 			const current=phaseSamples[phases[band]] * (band%2 ? -1 : 1)
 			const pulse=strength*Math.abs(current)
-			rgb.setRGB(.83+1.65*pulse+.46*heat,.8+(current>0 ? 2.54 : 1.57)*pulse,.84+.77*pulse)
+			rgb.setRGB(.85+.4*pulse+.08*heat,.82+(current>0 ? .47 : .26)*pulse,.86+.22*pulse)
 			windings.setColorAt(i,rgb)
 			const k=(i+3)%SLOT_COUNT
 			if (k<20) upper.setColorAt(k,rgb)
 			else lower.setColorAt(k-20,rgb)
 			const radial=Math.cos(i*step*POLE_PAIRS-phase)
 			const light=strength*radial*radial
-			rgb.setRGB(.82,.84+.61*light,.88+1.2*light)
+			rgb.setRGB(.85,.86+.06*light,.9+.17*light)
 			teeth.setColorAt(i,rgb)
 		}
 		if (windings.instanceColor) windings.instanceColor.needsUpdate=true
@@ -305,8 +292,7 @@ function stator(parent:T.Group) {
 
 /** Face projection of the rotating air-gap fundamental. The stator field
  * crosses the gap outward at each positive peak and inward at the adjacent
- * negative peak. The arrows are anchored to the 3D end face, so neither they
- * nor their penumbra show through a cover or a conductor in front of them. */
+ * negative peak. Depth test against the real conductors and end cover. */
 function rotatingField(parent:T.Group) {
 	const strength={value:0}
 	const tint={value:new T.Color()}
@@ -329,27 +315,19 @@ function rotatingField(parent:T.Group) {
 				float a=pairs*atan(face.y,face.x);
 				float x=abs(atan(sin(2.*a),cos(2.*a)))*r/(2.*pairs);
 				float y=(r-78.)*sign(cos(a));
-				float stem=max(x-1.06,abs(y+3.1)-7.2);
-				float tip=max(x-.62*(10.8-y),abs(y-7.3)-3.5);
+				float stem=max(x-3.2,abs(y+5.)-13.);
+				float tip=max(x-.684*(18.-y),abs(y-11.)-7.);
 				float arrow=min(stem,tip);
-				// Pair of shorter contours following the local field curvature.
-				float q=78./r;
-				float side=max(abs(x-6.4*q*q*q)-.48,abs(r-78.)-8.4);
-				float pen=max(.12,.55*fwidth(r));
+				float pen=max(.15,.57*fwidth(r));
 				float core=1.-smoothstep(-pen,pen,arrow);
-				float trace=1.-smoothstep(-pen,pen,side);
-				float halo=exp(-.47*abs(arrow))+.58*exp(-.8*abs(side));
-				float edge=smoothstep(0.,.9,arrow)*(1.-smoothstep(1.,2.,arrow));
-				float alpha=clamp((core+.57*trace+.31*halo+.38*edge)*strength,0.,.98);
-				vec3 color=mix(tint*.58,tint,core+.55*trace);
-				color=mix(color,vec3(.005,.026,.046),edge*.79);
-				gl_FragColor=vec4(color,alpha);
+				float outline=1.-smoothstep(1.6-pen,1.6+pen,arrow);
+				gl_FragColor=vec4(mix(vec3(.99,.932,.82),tint,core),outline*sqrt(strength));
 				#include <colorspace_fragment>
 			}`,
 	})
-	const flux=new T.Mesh(new T.RingGeometry(59,96,96),material)
+	const flux=new T.Mesh(new T.RingGeometry(56,100,96),material)
 	flux.name='Stator field · fundamental only'
-	flux.position.z=82
+	flux.position.z=87
 	flux.raycast=()=>{}
 	flux.renderOrder=3
 	parent.add(flux)
@@ -357,7 +335,7 @@ function rotatingField(parent:T.Group) {
 		flux.visible=load>.002
 		if (!flux.visible) return
 		flux.rotation.z=phase/POLE_PAIRS
-		tint.value.setHex(power<0 ? 0x69ffcb : 0x89efff)
+		tint.value.setHex(power<0 ? 0x145b87 : 0x205d91)
 		strength.value=load
 	}
 }

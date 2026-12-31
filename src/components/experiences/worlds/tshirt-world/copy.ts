@@ -2,6 +2,7 @@ import { BASE, CLIMB, euro, FAIR, GROUPS, PRICE, sum, type Group, type Part } fr
 import type { State, StepId } from './state'
 
 export type Locale = 'zh' | 'en'
+export const closeGuess = (ratio: number) => ratio > 0.7 && ratio < 1.4
 type Pair = readonly [zh: string, en: string]
 export const say = (pair: Pair, locale: Locale) => pair[locale === 'zh' ? 0 : 1]
 
@@ -59,8 +60,8 @@ function write(s: State, locale: Locale): Words {
         : { title: 'Guess first: how much of the cloth is theirs?', text: 'The whole shirt is €29. Drag the chalk to mark off the piece you think the workers got.' }
       const times = s.guess === null ? 0 : s.guess / BASE.worker, all = zh ? '缝这件衣服的工人，工资全在这里。' : 'Every worker in the factory was paid out of that.'
       return zh
-        ? { title: '0.18 欧元，袖口这一条', text: times >= 1.4 ? `你猜的是它的 ${fold(times)} 倍。${all}` : times > 0.7 ? `你猜得很准。${all}` : times ? `比你猜的还多一点。${all}` : all }
-        : { title: '€0.18, this strip of the cuff', text: times >= 1.4 ? `You guessed ${fold(times)} times that. ${all}` : times > 0.7 ? `Very close. ${all}` : times ? `A little more than you guessed. ${all}` : all }
+        ? { title: '0.18 欧元，袖口这一条', text: times >= 1.4 ? `你猜的是它的 ${fold(times)} 倍。${all}` : closeGuess(times) ? `你猜得很准。${all}` : times ? `比你猜的还多一点。${all}` : all }
+        : { title: '€0.18, this strip of the cuff', text: times >= 1.4 ? `You guessed ${fold(times)} times that. ${all}` : closeGuess(times) ? `Very close. ${all}` : times ? `A little more than you guessed. ${all}` : all }
     }
     case 'split': {
       if (s.open) return { title: `${say(PIECE[s.open], locale)} ${euro(sum(BASE, GROUPS[s.open]))}`, text: say(INSIDE[s.open], locale), parts: s.open === 'shop' ? undefined : GROUPS[s.open] }

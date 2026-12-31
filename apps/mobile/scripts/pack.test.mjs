@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { find } from '../src/data/search.ts'
 import { creditsOf } from './lib/credits.mjs'
 import { pieces } from './lib/words.mjs'
-import { app, BRIDGE_VERSION, lockFile, publicWorlds, readJson, readNames, readPack, sha256, site } from './lib/pack.mjs'
+import { app, BRIDGE_VERSION, lockFile, publicWorlds, readJson, readNames, readPack, runtimeSounds, sha256, site } from './lib/pack.mjs'
 
 const written = (change) => {
   const pack = structuredClone(readJson(path.join(app, 'worlds.json')))
@@ -93,4 +93,48 @@ test('nobody loses the app they already have', () => {
   assert.match(config, /bundleIdentifier: 'world\.shapeof\.shapeOfWorld'/u)
   assert.match(config, /minSdkVersion: 24\b/u)
   assert.ok(Number(config.match(/const build = (\d+)/u)[1]) > 2026091403, 'the version code grows')
+})
+
+test('offline sound follows the chosen worlds even outside their model folders', async () => {
+  const sounds = readJson(path.join(site, 'scripts/sound/prompts.json'))
+  const { worlds, unused } = await readPack()
+  const lock = readJson(lockFile)
+  const files = new Map(worlds.flatMap(({ id }) => [...runtimeSounds(id, sounds, lock)]))
+  const expected = Object.values(sounds.worlds).flatMap(Object.values).filter(s => s.file.startsWith('public/'))
+  assert.deepEqual([...files.keys()].sort(), expected.map(s => s.file.slice('public'.length)).sort())
+  for (const [id, bed] of Object.entries({
+    'black-hole-flyby': 'cabin', 'rocket-landing': 'plume', 'deep-dive': 'cabin', dougong: 'room', snowflake: 'air',
+    'typhoon-eye': 'wall',
+  })) {
+    const entry = files.get(`/assets/${id}/v1/audio/${bed}.m4a`)
+    assert.ok(entry?.bytes >= 300000, id)
+    assert.match(entry.sha256, /^[0-9a-f]{64}$/u)
+  }
+  for (const [address, file] of files) {
+    assert.ok(!unused.includes(address))
+    const local = path.join(site, 'public', address)
+    if (!existsSync(local)) continue // A fresh checkout can get this file from the site at export time.
+    const data = readFileSync(local)
+    assert.deepEqual({ bytes: data.length, sha256: sha256(data) }, file, address)
+  }
+  for (const address of Object.keys(lock)) {
+    if (address.startsWith('/assets/typhoon-eye/v1/sound/')) assert.ok(unused.includes(address))
+  }
+  assert.deepEqual([...runtimeSounds('lock', sounds)], [], 'small files are already imported')
+  for (const file of ['public/assets/other/v1/a.m4a', 'public/assets/lock/../other/a.m4a', 'public/assets/lock/a.mp3', 'public/assets/lock/a.m4a']) {
+    assert.throws(() => runtimeSounds('lock', { worlds: { lock: { one: { file, bytes: 320000, sha256: 'a'.repeat(64) } } } }), /Invalid sound/u)
+  }
+})
+
+test('a recording at a published address cannot change even when renewing the lock', () => {
+  const audio = { bytes: 310000, sha256: 'b'.repeat(64) }
+  const address = '/assets/lock/v1/audio/room.m4a'
+  const lock = { [address]: audio }
+  const sounds = (file, data) => ({ worlds: { lock: { room: { file: 'public' + file, ...data } } } })
+  assert.deepEqual(runtimeSounds('lock', sounds(address, audio), lock).get(address), audio)
+  for (const revised of [{ ...audio, bytes: 311000 }, { ...audio, sha256: 'c'.repeat(64) }]) {
+    assert.throws(() => runtimeSounds('lock', sounds(address, revised), lock), /new versioned path/u)
+    const next = address.replace('/v1/', '/v2/')
+    assert.deepEqual(runtimeSounds('lock', sounds(next, revised), lock).get(next), revised)
+  }
 })

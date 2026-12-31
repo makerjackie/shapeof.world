@@ -3,7 +3,7 @@ import { initialCharge, type Trial } from './hill'
 
 // Match the photo well in MomentCard. Its final 220 pixels fade to black.
 const width = 1080, height = 918, scene = 600, margin = 76
-const ink = '#f1f7ff', muted = '#b9cad7', teal = '#84f1db', amber = '#ffb784'
+const ink = '#29241f', muted = '#574f46', blue = '#145b87', amber = '#b94d18'
 
 /** A screen-centred crop cuts off the nose on a phone in landscape.
  * Take a rectangle about the actual projection target, including during a
@@ -27,15 +27,16 @@ export function hillCard(
   const g = photo.getContext('2d')
   if (!g) return
   const crop = hillCrop(canvas.width,canvas.height,x,y)
-  g.fillStyle = '#07090d'
+  g.fillStyle = '#eee7dd'
   g.fillRect(0,0,width,height)
   g.imageSmoothingQuality = 'high'
   g.drawImage(canvas,crop.x,crop.y,crop.sw,crop.sh,0,0,width,scene)
   const shade = g.createLinearGradient(0,0,0,scene)
-  shade.addColorStop(0,'#030a14ed')
-  shade.addColorStop(.2,'#030a1400')
-  shade.addColorStop(.75,'#07090d00')
-  shade.addColorStop(1,'#07090d')
+  shade.addColorStop(0,'#fff1deff')
+  shade.addColorStop(.101,'#fff1decd')
+  shade.addColorStop(.199,'#fff1de00')
+  shade.addColorStop(.772,'#eee7dd00')
+  shade.addColorStop(.915,'#eee7dd')
   g.fillStyle = shade
   g.fillRect(0,0,width,scene)
   const text = (value:string,x:number,y:number,size:number,color:string,right=false) => {
@@ -68,24 +69,24 @@ export function hillCard(
   g.fillRect(plot(f.time)-2,519,4,51)
   const columns = [margin,453,765,width-margin]
   const titles = [tx('起始'), tx('已回收'), tx('摩擦热'), tx('盘温')]
-  titles.forEach((label,i) => text(label,columns[i],613,31,muted,i>0))
+  titles.forEach((label,i) => text(label,columns[i],607,31,muted,i>0))
   const wh = (v:number) => (v>1e-7 && v<.05 ? '<0.1' : v.toFixed(1))+' Wh'
   const full = initialWh+f.gravityWh
   const span = (v:number) => v/full*(width-2*margin)
   for (const [i,run] of [h.first,h.second].entries()) {
-    const p = frameAt(run, f.time), baseline = 669+i*85
+    const p = frameAt(run, f.time), baseline = 657+i*77
     const active = Boolean(i) === h.near
     if (active) {
-      g.fillStyle = teal
+      g.fillStyle = blue
       g.fillRect(margin-25,baseline-32,6,33)
     }
     text(Math.round(100*initialCharge(h, Boolean(i)))+'%',columns[0],baseline,44,ink)
-    text(wh(p.recoveredWh),columns[1],baseline,44,teal,true)
+    text(wh(p.recoveredWh),columns[1],baseline,44,blue,true)
     text(wh(p.frictionWh),columns[2],baseline,44,amber,true)
     text(p.brakeC.toFixed(1)+' °C',columns[3],baseline,39,ink,true)
-    g.fillStyle = '#34434e'
+    g.fillStyle = '#b7afa3'
     g.fillRect(margin,baseline+18,width-2*margin,9)
-    g.fillStyle = teal
+    g.fillStyle = blue
     g.fillRect(margin,baseline+18,span(p.recoveredWh),9)
     g.fillStyle = amber
     g.fillRect(margin+span(p.recoveredWh),baseline+18,span(p.frictionWh),9)

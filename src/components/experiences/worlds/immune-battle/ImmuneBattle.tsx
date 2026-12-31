@@ -1,8 +1,9 @@
+import { useWorldCue } from '~/components/experiences/world-kit/feedback'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowCounterClockwise, ArrowRight, ArrowsSplit, CalendarBlank, Crosshair, Drop, HandPointing, Pause, Play, PuzzlePiece, UsersThree, Wind } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
-import { Action, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { usePausedAudio, Action, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { Readout } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readNumber, readOption } from '~/lib/share-state'
@@ -26,6 +27,7 @@ export function ImmuneBattle({ controls }: { controls: ExperienceControls }) {
   const stage = useRef<HTMLDivElement>(null)
   const [opening, setOpening] = useState(!from.place), [place, setPlace] = useState<PlaceId>(from.place || 'node'), [view, setView] = useState<ShapeView>(from.view), [receptor, setReceptor] = useState<Receptor>(from.receptor)
   const [reading, setReading] = useState<Reading | null>(null), [paused, setPaused] = useState(false), [playing, setPlaying] = useState(!from.day), [helpers, setHelpers] = useState(1)
+  usePausedAudio(paused)
   useStage(stage, control)
   const { node, vessel, airway, shapes } = reading ?? {}
   useShareableState({ state: opening ? {} : { place, ...(place === 'shapes' ? view === 'virus' ? {} : { view, receptor } : {}), ...(place === 'days' && airway ? { day: Math.round(airway.day * 10) / 10, ...(airway.run === 'first' ? {} : { run: airway.run }) } : {}) } })
@@ -49,7 +51,12 @@ export function ImmuneBattle({ controls }: { controls: ExperienceControls }) {
   const restart = (run: Run) => { control.current.later = () => control.current.node?.begin(run, 'search') }
   const hold = () => { control.current.paused = !paused; setPaused(!paused) }
   const look = (id: ShapeView) => { setView(id); control.current.view = id }
-  const pick = (id: Receptor) => { setReceptor(id); control.current.shapes?.pick(id) }
+  const cue = useWorldCue()
+  const pick = (id: Receptor) => {
+    if (id === 'flu' && id !== receptor) cue('correct')
+    setReceptor(id)
+    control.current.shapes?.pick(id)
+  }
   const send = () => { const now = control.current.airway; if (now) { now.state.killers = 8; setHelpers(8) } }
   const again = () => { const now = control.current.airway; if (now) { now.state.killers = 1; setHelpers(1); control.current.later = () => now.reset() } }
   const day = (value: number) => { const now = control.current.airway; if (now) Object.assign(now.state, { day: value, playing: false }); setPlaying(false) }

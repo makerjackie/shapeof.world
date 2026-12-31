@@ -1,5 +1,8 @@
 import './styles/KakeyaNeedle.css'
 
+import { haptic } from '~/lib/app-bridge'
+import { useWorldSounds } from '~/lib/use-world-sounds'
+import { recordings } from './recordings'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowsClockwise, HandGrabbing, Info, Scissors, Triangle } from '@phosphor-icons/react'
 
@@ -88,6 +91,7 @@ export function KakeyaNeedle({ controls }: { controls: ExperienceControls }) {
   const stepRef = useRef(step)
   const redraw = useRef<(() => void) | null>(null)
 
+  const sounds = useWorldSounds(recordings)
   useEffect(() => { controls.completeOnboarding() }, [controls])
   useShareableState({ state: { step } })
   useShareCapture(useCallback(() => {
@@ -266,6 +270,8 @@ export function KakeyaNeedle({ controls }: { controls: ExperienceControls }) {
       // A thumb is wide: 30 px on either side of the wood counts.
       if (off * camera.scale > 30) return
       if (demo || done) { reached = 0; const kept = done && !demo ? pose : onTheSpot(0); begin('try'); pose = kept; wipe(); to(pose); say(0); setResult(null) }
+      haptic('tick', .42)
+      sounds.play('snow', .94)
       hand.id = event.pointerId
       hand.grip = along
       before = spot
@@ -278,7 +284,12 @@ export function KakeyaNeedle({ controls }: { controls: ExperienceControls }) {
       for (const next of pullInSteps(pose, hand.grip, spot.x - before.x, spot.y - before.y)) {
         turned += next.a - pose.a
         to(next)
-        if (!done && Math.abs(turned) >= Math.PI - 0.06) { done = true; setResult({ tenths: Math.round(chart.tenths * 10) / 10, shown: false }) }
+        if (!done && Math.abs(turned) >= Math.PI - 0.06) {
+          haptic('tap', .55)
+          sounds.play('tip', .9)
+          done = true
+          setResult({ tenths: Math.round(chart.tenths * 10) / 10, shown: false })
+        }
       }
       before = spot
       say(chart.tenths)
@@ -299,7 +310,7 @@ export function KakeyaNeedle({ controls }: { controls: ExperienceControls }) {
     }
   // The scene keeps its own state; it is built once.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [sounds])
 
   const words: Record<StepId, { chapter: Chapter; title: string; text: string }> = {
     snow: { chapter: 'try', title: tx('一根长杆掉个头'), text: tx('原地转半圈，要扫掉一整圈雪。能不能少扫一点？') },

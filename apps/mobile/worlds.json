@@ -5,7 +5,20 @@
   "title": { "zh": "全部世界", "en": "All worlds" },
   "shelves": ["cosmos", "physics", "earth-climate", "life-body", "computing-engineering", "works", "ai-ml", "math-signals", "chem-materials", "economy-society"],
   "without": [],
-  "unused": ["/assets/car-teardown/v2/studio.hdr"],
+  "unused": [
+    "/assets/car-teardown/v2/studio.hdr",
+    "/assets/typhoon-eye/v1/sound/band.mp3",
+    "/assets/typhoon-eye/v1/sound/burst.mp3",
+    "/assets/typhoon-eye/v1/sound/eye.mp3",
+    "/assets/typhoon-eye/v1/sound/gust.mp3",
+    "/assets/typhoon-eye/v1/sound/high.mp3",
+    "/assets/typhoon-eye/v1/sound/rain.mp3",
+    "/assets/typhoon-eye/v1/sound/sea.mp3",
+    "/assets/typhoon-eye/v1/sound/thunder1.mp3",
+    "/assets/typhoon-eye/v1/sound/thunder2.mp3",
+    "/assets/typhoon-eye/v1/sound/thunder3.mp3",
+    "/assets/typhoon-eye/v1/sound/wall.mp3"
+  ],
   "focus": {
     "llm-inside": 0.62, "neural-playground": 0.58, "periodic-table": 0.52, "phone-elements": 0.61, "airport": 0.47, "boids-flocking": 0.42,
     "car-teardown": 0.58, "city-cutaway": 0.52, "dougong": 0.5, "electric-car": 0.59, "euv-lithography": 0.57, "inside-a-neighborhood": 0.58,

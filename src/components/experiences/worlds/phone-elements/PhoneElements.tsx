@@ -5,6 +5,7 @@ import { useRegisterExperienceCapabilities } from '~/components/experiences/Expe
 import { useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
 import { Action, Card, Hint, Pin, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Mode, type Step } from '~/components/experiences/world-kit'
 import { Explain } from '~/components/experiences/world-ui'
+import { markWorldContact } from '~/lib/app-bridge'
 import { useExperienceI18n } from '~/i18n/experience'
 import one from './art/ground-one.webp'
 import row from './art/ground-row.webp'
@@ -117,7 +118,9 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
   ]
   const steps: Step<Chapter>[] = guide(now).map(s => ({
     id: stepKey(s), chapter: chapterOf(s), title: title(s),
-    enter: () => enter(s), show: duration(s) ? show : undefined,
+    // The renderer reports the new part or pile on its next frame.
+    enter: () => { markWorldContact(); enter(s) },
+    show: duration(s) ? () => { markWorldContact(); show() } : undefined,
     seconds: duration(s) ? ui.tried ? duration(s) + 2.6 : 4.5 :
       s.kind === 'weight' && s.index && s.index < HEAPS.length ? 4.2 : 6.8,
   }))

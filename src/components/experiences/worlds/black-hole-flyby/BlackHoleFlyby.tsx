@@ -21,7 +21,7 @@ import passStill from './assets/still-pass.webp?url'
 import photoStill from './assets/still-photo.webp?url'
 import shipStill from './assets/still-ship.webp?url'
 import skyStill from './assets/still-sky.webp?url'
-import { createFlybyAudio, type FlybyAudio } from './black-hole-flyby-audio'
+import { createFlybyAudio } from './black-hole-flyby-audio'
 import { Director, GAS_RATE, passNearest, type News } from './director'
 import { HOVER, nextLook, readJourney, scene, shareJourney, stopFor, stops, type Chapter, type Dials, type Stop, type Wish } from './journey'
 import { hoverClock, weightAt } from './orbit'
@@ -104,7 +104,7 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
     made.onNews = next => {
       // Keep sound live, but let an unchanged disc view keep its card and SVG.
       setNews(was => next.ring && next.ring === was?.ring ? was : next)
-      sound.current?.hear({ ...next, offset: next.ring?.source && next.ring.path?.offset })
+      sound.hear({ ...next, offset: next.ring?.source && next.ring.path?.offset })
       setDials(was => was.at === next.at && was.bend === next.bend && was.along === next.along ? was : { at: next.at, bend: next.bend, along: next.along })
       if (next.ended) setWish(was => was.playing && was === made.wish ? { ...was, playing: false } : was)
     }
@@ -313,15 +313,17 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
 /** This world owns the sound. Only user gestures start a context. */
 function useFlightSound(failed: boolean) {
   const { muted, toggleMuted } = useSiteBgm()
-  const sound = useRef<FlybyAudio | null>(null)
+  // The observer needs no audio context. Only toggle playback after a gesture.
+  const [sound] = useState(createFlybyAudio)
+  const unlocked = useRef(false)
   const turn = useCallback((on: boolean) => {
-    if (on) sound.current ??= createFlybyAudio()
-    if (sound.current && sound.current.running !== on) sound.current.toggle()
-  }, [])
+    if (on) unlocked.current = true
+    if (sound.running !== on) sound.toggle()
+  }, [sound])
   useEffect(() => {
     if (muted || failed) { turn(false); return }
     const start = () => turn(!document.hidden)
-    const rest = () => { if (sound.current) start() }
+    const rest = () => { if (unlocked.current) start() }
     rest()
     document.addEventListener('pointerdown', start)
     document.addEventListener('keydown', start)
@@ -332,8 +334,8 @@ function useFlightSound(failed: boolean) {
       document.removeEventListener('visibilitychange', rest)
     }
   }, [muted, failed, turn])
-  useEffect(() => () => { sound.current?.dispose(); sound.current = null }, [])
-  return { sound, muted, toggle: () => { turn(muted); toggleMuted() } }
+  useEffect(() => () => sound.dispose(), [sound])
+  return { sound, muted, toggle: () => { toggleMuted(); turn(muted) } }
 }
 
 const far = (r: number) => r < 10 ? r.toFixed(r < 2 ? 2 : 1) : String(Math.round(r))

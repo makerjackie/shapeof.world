@@ -57,8 +57,8 @@ export function hillSummary(h: Trial, tx: Translate, sharing=false) {
 function explanation(h: Trial, tx: Translate, calm: boolean, paused:boolean) {
   const f = h.frame
   if (h.source === 'ready') return tx(calm
-    ? '选好刹车力度，看车能不能停进绿区。'
-    : '向右拖，踩刹车。停进绿区，能收回多少电？')
+    ? '选好刹车力度，看车能不能停进停车区。'
+    : '向右拖，踩刹车。停进停车区，能收回多少电？')
   if (h.second) {
     if (h.first!.peak.brakeKW===0) return tx('全程滑行，两车都没有回收。')
     if (f.result === 'rolling') {
@@ -72,8 +72,8 @@ function explanation(h: Trial, tx: Translate, calm: boolean, paused:boolean) {
       : tx('后轮带着电机发电，电又流回电池。')
   }
   switch (f.result) {
-    case 'early': return tx('离绿区还差 {n}，试着减小制动力。').replace('{n}', metres(HILL.from - f.metres))
-    case 'late': return tx('超出绿区 {n}，试着增大制动力。').replace('{n}', metres(f.metres - HILL.to))
+    case 'early': return tx('离停车区还差 {n}，试着减小制动力。').replace('{n}', metres(HILL.from - f.metres))
+    case 'late': return tx('超出停车区 {n}，试着增大制动力。').replace('{n}', metres(f.metres - HILL.to))
     case 'past': return tx('终点仍有 {v}，动能还在。').replace('{v}', speed(f.speedKmh))
     case 'timeout': return tx('20 秒到了，车还没有停稳。')
     case 'parked': return tx('停在 {n}。电量高了会怎样？').replace('{n}', metres(f.metres))
@@ -113,9 +113,9 @@ function RoadScale({ h, tx }: { h: Trial; tx: Translate }) {
           style={{ left:x(prediction) }}/>}
         <svg className="ec-hill-car" style={{ left:x(f.metres) }} viewBox="0 0 48 22">
           <path fill="currentColor" d="M1 16V9l8-2 8-5h12l9 6 7 2 2 6-4 1H4Z"/>
-          <path fill="#173143" d="m12 8 6-4h4v4zm12 0V4h5l6 4z"/>
+          <path fill="#ebe5dc" d="m12 8 6-4h4v4zm12 0V4h5l6 4z"/>
           <rect x="1" y="10" width="4" height="4" rx="1" fill={f.pedal?'#ff7541':'#9a443a'}/>
-          <g fill="#112334" stroke="currentColor" strokeWidth="1.6">
+          <g fill="#27221c" stroke="currentColor" strokeWidth="1.6">
             <circle cx="10" cy="16.5" r="4"/><circle cx="37" cy="16.5" r="4"/>
           </g>
         </svg>
@@ -131,8 +131,8 @@ function Trace({ h, tx }: { h:Trial; tx:Translate }) {
   return <div className="ec-hill-trace">
     <span>{tx('制动')} {percent(h.frame.pedal)}</span>
     <svg viewBox="0 0 240 27" preserveAspectRatio="none" aria-label={tx('制动力随时间变化')} role="img">
-      <path d="M0 25H240" stroke="#c5d5e15c" strokeWidth="1"/>
-      <path d={'M0 25'+data} fill="none" stroke="#ffb779" strokeWidth="1.6" vectorEffect="non-scaling-stroke"/>
+      <path d="M0 25H240" stroke="#493b2b45" strokeWidth="1"/>
+      <path d={'M0 25'+data} fill="none" stroke="#b14e21" strokeWidth="1.6" vectorEffect="non-scaling-stroke"/>
       <path d={'M'+x(h.frame.time)+' 1v25'} stroke="white" strokeWidth="2" vectorEffect="non-scaling-stroke"/>
     </svg>
   </div>

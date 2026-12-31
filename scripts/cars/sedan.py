@@ -62,7 +62,7 @@ def check(doc):
     sides = limits(['Body'], 'Paint')
     print(
         'Body mm (length, width without mirrors, height, width with mirrors)',
-        [round(x * 1000, 2) for x in (b.x - a.x, limits(['Body'], 'Paint')[1].z * 2, b.y, b.z - a.z)],
+        [round(x * 1000, 2) for x in (b.x - a.x, sides[1].z * 2, b.y, b.z - a.z)],
     )
     assert {n['name'] for n in doc['nodes']} == {
         'Body',
@@ -94,6 +94,10 @@ def check(doc):
     for x in seq(-1, 1, 38):
         slopes = [side_normal(x, y).y for y in seq(SILL, belt(x), 68)]
         assert all(a < b for a, b in zip(slopes, slopes[1:]))
+    # The reflected softbox must sweep out to the wing in a single pass.
+    # A hollow above the lens makes the transverse normal reverse sign.
+    brow = [panel_normal(FRONT, t).z for t in seq(0.5, 1, 84)]
+    assert all(0 < a < b for a, b in zip(brow, brow[1:]))
     assert GAP == 0.004 and AXLE * 2 == 2.9 and HUB == 0.36 and TRACK == 0.812
     assert OPEN - HUB >= 0.026 and sides[1].z > TRACK + 0.117
     socket = limits(['Socket'])
@@ -121,5 +125,5 @@ if __name__ == '__main__':
     ]
     if not args.clay and not args.out:
         write_profile(here.parents[1] / 'src/components/experiences/worlds/electric-car/section-profile.ts')
-    default_file = 'out/sedan-clay.glb' if args.clay else 'public/assets/electric-car/v1/sedan.glb'
+    default_file = 'out/sedan-clay.glb' if args.clay else 'public/assets/electric-car/v2/sedan.glb'
     write((args.out or here.parents[1] / default_file).resolve(), args.clay, args.quick, fit, check, groups=groups)

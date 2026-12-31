@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
+  bindWorldAudio,
+  bindWorldMuteGate,
+  holdWorldAudio,
   cancelWorldFrame,
   installWorldPlaybackGuards,
   isWorldPaused,
@@ -412,5 +415,74 @@ describe('media playback ownership', () => {
     setWorldPaused(false)
     expect(audio.playCalls).toBe(1)
     expect(audio.paused).toBe(false)
+  })
+})
+
+describe('world audio controls', () => {
+  it('mutes an instrument without stopping its animation clock and still freezes it on pause', async () => {
+    const { create } = createAudioContextHost()
+    const clock = create(), changes: boolean[] = []
+    bindWorldMuteGate(clock as unknown as AudioContext, muted => changes.push(muted))
+    setWorldAudioMuted(true)
+    expect(clock.calls).toEqual([])
+    const release = holdWorldAudio()
+    await clock.complete('suspend')
+    setWorldAudioMuted(false)
+    setWorldAudioMuted(true)
+    expect(clock.calls).toEqual(['suspend'])
+    release()
+    await clock.complete('resume')
+    expect(changes).toEqual([false, true, false, true])
+  })
+
+  it('applies a stored mute before the first pluck, even with a pending suspend', async () => {
+    const { create } = createAudioContextHost()
+    setWorldAudioMuted(true)
+    const clock = create(), changes: boolean[] = []
+    bindWorldMuteGate(clock as unknown as AudioContext, muted => changes.push(muted))
+    expect(changes).toEqual([true])
+    await clock.complete('suspend')
+    await clock.complete('resume')
+    expect(clock.state).toBe('running')
+    setWorldAudioMuted(false)
+    expect(changes).toEqual([true, false])
+  })
+
+  it('keeps explicit transport pauses, mute and back/forward cache independent', async () => {
+    const page = new EventTarget()
+    const { create } = createAudioContextHost()
+    const context = create()
+    let muted = true
+    let refresh = () => {}
+    const dispose = bindWorldAudio(page, {
+      isMuted: () => muted,
+      subscribe(fn) { refresh = fn; return () => { refresh = () => {} } },
+    })
+    await context.complete('suspend')
+    const release = holdWorldAudio()
+    page.dispatchEvent(new Event('pagehide'))
+    page.dispatchEvent(new Event('pagehide'))
+    expect(isWorldPaused()).toBe(false)
+    muted = false
+    refresh()
+    release()
+    release()
+    await context.resume()
+    expect(context.calls).toEqual(['suspend'])
+    page.dispatchEvent(new Event('pageshow'))
+    await context.complete('resume')
+    dispose()
+    page.dispatchEvent(new Event('pagehide'))
+    expect(context.calls).toEqual(['suspend', 'resume'])
+  })
+
+  it('does not replay a track yielded while its control is paused', async () => {
+    const track = createMediaHost().create()
+    await track.play()
+    const release = holdWorldAudio()
+    expect(track.paused).toBe(true)
+    track.pause()
+    release()
+    expect(track.playCalls).toBe(1)
   })
 })

@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Euler, Ray, Vector3 } from 'three'
-import { knock, lastJoint } from './knock'
-import { bell } from './atmosphere'
+import { recordings } from './recordings'
 import { loadPath, contactUniforms } from './contacts'
 import { Projection, firstSeat, revealSeat, setback } from './projection'
 import { ready, wrongWay, joint, loose, landing, type Place } from './assembly'
@@ -470,15 +469,12 @@ describe('SY5-W2', () => {
 			expect(dragPull(0, -0.5, h)).toBeCloseTo(0.5 / pullDistance(h), 10)
 		}
 	})
-	it('keeps short, non-clipped wood impacts at both common audio rates', () => {
-		for (const rate of [44100, 48000])
-			for (let i = 1; i <= last; i++) {
-				const wave = knock(i, rate)
-				const peak = wave.reduce((m, a) => Math.max(m, Math.abs(a)), 0)
-				expect(peak).toBeGreaterThan(0.2)
-				expect(peak).toBeLessThan(0.7)
-				expect(Math.abs(wave.at(-1)!)).toBeLessThan(0.0001)
-			}
+	it('has a short, separate wood contact for each of three weights', () => {
+		expect(recordings.seat).toHaveLength(3)
+		for (const { cut: [a, b] } of recordings.seat) {
+			expect(b - a).toBeLessThan(.3)
+			expect(b - a).toBeGreaterThan(.02)
+		}
 	})
 	it('adds only nonnegative relative Y to the clearance over the whole swept path', () => {
 		// For every pair lo <= hi, the displacement difference is the sum
@@ -588,15 +584,11 @@ describe('illuminated bearings', () => {
 		}
 		for (const id of ['cao', 'luohan', 'man-inner', 'B', 'D-1']) expect(expected.has(id)).toBe(false)
 	})
-	it.each([24000, 44100, 48000])(
-		'lets the last timber and iron clapper ring out at %i Hz without clipping',
-		(rate) => {
-			for (const samples of [lastJoint(rate), bell(rate)]) {
-				const peak = samples.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
-				expect(peak).toBeLessThan(1)
-				expect(peak).toBeGreaterThan(0.02)
-				expect(Math.abs(samples.at(-1)!)).toBeLessThan(0.0001)
-			}
-		},
-	)
+	it('keeps the bronze tail out of the wood recording', () => {
+		expect(recordings.bell).toHaveLength(3)
+		for (const strike of recordings.bell) {
+			expect(strike.url).not.toBe(recordings.seat[0].url)
+			expect(strike.cut[1] - strike.cut[0]).toBeGreaterThan(1.5)
+		}
+	})
 })

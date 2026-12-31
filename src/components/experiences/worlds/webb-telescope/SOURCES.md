@@ -91,7 +91,7 @@
 | `art/hubble.webp` | [ESA/Webb weic2216f](https://esawebb.org/images/weic2216f/)，[发布版](https://cdn.esawebb.org/archives/images/publicationjpg/weic2216f.jpg)。NASA, ESA/Hubble and the Hubble Heritage Team，CC BY 4.0。 |
 | `art/webb-top.webp`、`art/webb-bottom.webp` | [ESA/Webb weic2216e](https://esawebb.org/images/weic2216e/)，[发布版](https://cdn.esawebb.org/archives/images/publicationjpg/weic2216e.jpg)。NASA, ESA, CSA, STScI，J. DePasquale, A. Koekemoer, A. Pagan (STScI)，CC BY 4.0。 |
 | `art/smacs.webp` | [ESA/Webb weic2209a](https://esawebb.org/images/weic2209a/)，[发布版](https://cdn.esawebb.org/archives/images/publicationjpg/weic2209a.jpg)。NASA, ESA, CSA, and STScI，CC BY 4.0。原图从 (64, 1040) 裁 2440 × 2080 后缩至 1830 × 1560。圈心 (638.25, 818.625)，在成品局部按红色超出绿蓝均值的部分算光心，中心误差约 0.09 像素。 |
-| `art/foil-normal.webp`、`art/diffraction.webp`、各尺寸封面和声音 | 原创。固定种子的压痕法线、按模型计算的衍射星芒、从手动合上第二翼时的扫光帧导出的封面。声音用滤波噪声与短促的阻尼振动合成，跟随站点静音。无第三方模型、音乐或音效文件。 |
+| `art/foil-normal.webp`、`art/diffraction.webp`、各尺寸封面和声音 | 原创。固定种子的压痕法线、按模型计算的衍射星芒、从手动合上第二翼时的扫光帧导出的封面。手动操作时的锁扣反馈由 OpenAI Sound 生成，跟随站点静音。 |
 
 - NASA 媒体参见 [NASA 图像和媒体使用规则](https://www.nasa.gov/nasa-brand-center/images-and-media/) 与 [NASA SVS 公有领域说明](https://science.nasa.gov/svs/svs-faq/)。未植入机构徽标，署名仅表明来源。其他构型照片、动画、图纸、光谱示意图均只供核对，未复制到场景。
 - ESA/Webb 三张照片逐页核对，均未另列许可例外，按 [ESA/Webb 授权页](https://esawebb.org/copyright/)使用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，保留原许可。对照时用官网[组合署名](https://esawebb.org/images/comparisons/weic2216/)。照片下方保留可点击的机构名和许可。点击机构名可在同页资料面板直达对应照片的完整署名、原始链接及加工说明。可单独保存的分享卡保留完整署名、加工说明及许可。
@@ -105,3 +105,7 @@ node scripts/webb-telescope/observations.mjs out/research
 cwebp -quiet -m 6 -q 86 -resize 384 192 out/research/lroc_color_2k.jpg -o src/components/experiences/worlds/webb-telescope/art/moon.webp
 pnpm assets:shrink src/components/experiences/worlds/webb-telescope/art
 ```
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `webb-telescope`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

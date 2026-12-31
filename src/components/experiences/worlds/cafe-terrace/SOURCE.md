@@ -24,3 +24,7 @@ The supplied attribution identifies MakerJackie and GPT-6 Astra Pro. Initial mod
 A native scoped WebGL world with the supplied geometry. On 2026-12-29 its own header, dock, dialogs, map and music were removed; the shared controls of the site lead through it now. The street, the interior, the lane and the rooftops are an imagined extension of the painting, not an archaeological reconstruction.
 
 Project-controlled source remains proprietary under the root LICENSE; this import does not grant rights in third-party material.
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `cafe-terrace`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

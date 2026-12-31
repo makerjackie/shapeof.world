@@ -1,4 +1,6 @@
-import { CONTACT, RUSTLE } from './rustle'
+import { haptic, markWorldSound } from '~/lib/app-bridge'
+import { SoundBank } from '~/lib/sound-bank'
+import { recordings } from './recordings'
 import { clamp } from './model'
 import { CENTRE, CUT_DB, FILTERS, Q_NOTCH } from './hearing'
 
@@ -53,13 +55,15 @@ export class Sound {
   private master: GainNode | null = null
   private limiter: WaveShaperNode | null = null
   private scheduled = false
-  private foliage: AudioBufferSourceNode | null = null
+  // An unpitched blade touches its neighbour at 1.461 s in all three takes.
+  private leaves = new SoundBank(recordings, { pitchJitter: 0 }, 1)
   get sampleRate() {
     return this.ctx?.sampleRate ?? 48000
   }
   /** Wait for a gesture even on an incoming link that opens during a melody. */
   arm() {
     this.enabled = true
+    if (!this.muted) this.prepareLeaves()
   }
   private signal(ctx: AudioContext, loss: number) {
     if (!this.limiter) {
@@ -100,6 +104,7 @@ export class Sound {
   }
   silence(muted: boolean) {
     this.muted = muted
+    if (this.enabled && !muted) this.prepareLeaves()
     // A scheduled passage keeps its place behind a silent master when
     // muted mid-phrase. A held or dragged tone must stop altogether.
     if (muted && !this.scheduled) this.hush()
@@ -108,10 +113,7 @@ export class Sound {
   hush() {
     this.scheduled = false
     const t = this.ctx?.currentTime ?? 0
-    if (this.foliage) {
-      this.foliage.stop()
-      this.foliage = null
-    }
+    this.leaves.stop()
     for (const { gain, osc } of this.voices) {
       gain.gain.cancelScheduledValues(t)
       gain.gain.setTargetAtTime(0, t, 0.008)
@@ -137,6 +139,7 @@ export class Sound {
       return
     }
     this.hush()
+    markWorldSound()
     this.tones(ctx, signal, hz, now, seconds)
   }
   private tones(
@@ -176,6 +179,7 @@ export class Sound {
     const ctx = this.context()
     if (!ctx) return
     this.hush()
+    markWorldSound()
     const dry = this.signal(ctx, 0)
     const wet = repeat && this.signal(ctx, repeat.loss)
     const first = ctx.currentTime + delay + 0.035
@@ -187,49 +191,17 @@ export class Sound {
     })
     return () => (ctx.state === 'running' ? ctx.currentTime - first : undefined)
   }
-  /** Short original rustle. Broadband grains, shaped by two bands of unequal bandwidth. */
-  leaf() {
-    if (!this.enabled || this.muted || document.hidden || this.stream) return
+  private prepareLeaves() {
     const ctx = this.context()
-    if (!ctx) return
+    if (ctx) this.leaves.open(ctx, this.signal(ctx, 0))
+  }
+  leaf() {
+    haptic('tick', .24)
+    if (!this.enabled || this.muted || document.hidden || this.stream) return
     this.hush()
-    const length = Math.round(ctx.sampleRate * RUSTLE)
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
-    const samples = buffer.getChannelData(0)
-    let seed = 33434231
-    const unit = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-    const wind = (t: number) =>
-      Math.exp(-(((t - 0.699) / 0.32) ** 2)) +
-      0.72 * Math.exp(-(((t - CONTACT) / 0.38) ** 2)) +
-      0.38 * Math.exp(-(((t - 2.509) / 0.462) ** 2))
-    for (let k = 0; k < length; k++) samples[k] = 0.0029 * wind(k / ctx.sampleRate) * (unit() * 2 - 1)
-    for (let i = 0; i < 368; i++) {
-      const t = 0.19 + unit() * 3.14
-      const start = Math.floor(t * ctx.sampleRate),
-        duration = Math.floor((0.008 + 0.084 * unit()) * ctx.sampleRate)
-      const gain = 0.013 * wind(t) * unit() ** 1.7
-      for (let k = 0; k < duration; k++)
-        samples[start + k] += gain * (unit() * 2 - 1) * Math.sin((Math.PI * k) / duration) ** 2
-    }
-    const source = ctx.createBufferSource(),
-      high = ctx.createBiquadFilter(),
-      low = ctx.createBiquadFilter()
-    this.foliage = source
-    source.buffer = buffer
-    high.type = 'highpass'
-    high.frequency.value = 1030
-    high.Q.value = 0.51
-    low.type = 'lowpass'
-    low.frequency.value = 6860
-    low.Q.value = 0.53
-    source.connect(high).connect(low).connect(this.signal(ctx, 0))
-    source.onended = () => {
-      source.disconnect()
-      high.disconnect()
-      low.disconnect()
-      if (this.foliage === source) this.foliage = null
-    }
-    source.start()
+    this.prepareLeaves()
+    // Go through the hearing demonstration's original, much lower digital ceiling.
+    this.leaves.play('rustle', .075)
   }
   stopMic() {
     this.stamp++
@@ -289,6 +261,7 @@ export class Sound {
   dispose() {
     this.stopMic()
     this.hush()
+    this.leaves.close()
     void this.ctx?.close().catch(() => {})
     this.ctx = null
   }

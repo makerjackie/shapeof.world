@@ -29,7 +29,7 @@ The default starts a 3D simulation on a worker. Its volume spans 1.2 × 1.8 × 1
 - `portable/measurement.ts` reads that field for section values and integrates consumed fuel and added heat over the domain. It measures vorticity after projection. The 20 Hz sample stream and 4 Hz bulk statistics use simulation time. Changing fuel, gravity or the wind forcing starts a fresh frequency window. The history of chemical and thermal power is retained.
 - WebGL 2 integrates the radiance of a 3D texture and draws indexed wood, rocks and coals. Canvas 2D can render the same changing field with a software depth buffer, including during a WebGL context loss. The physics state stays alive. Neither mode requires a movie or a remote texture.
 - `?quality=low` and `?quality=med` retain the original WebGPU modes. If the required features are absent or the device is lost, the app restarts with the more widely supported grid. There is no menu for it on the page. A shared link restores the conditions, selected station, view and probe coordinates when applicable. It contains no measured temperature or fabricated frame.
-- Fire sound uses the upstream synthesizer with the current power, wind and camera. Without AudioWorklet, the same DSP and limiter run in short stereo buffers. A quiet, filtered air effect accompanies candle views. The page honors the site mute, waits for interaction and suspends audio on pause or when hidden.
+- OpenAI Sound provides the fire, logs, ignition, cover and water. The original sound engine still provides spark timing, with its output muted. Power, wind and camera distance control the fire recording. Candle views are silent.
 
 These are educational approximations. The [NIST Fire Dynamics Simulator technical guide](https://www.nist.gov/publications/fire-dynamics-simulator-technical-reference-guide-sixth-edition) gives background on physical fire models. This project does not use FDS or claim experimental validation.
 
@@ -88,7 +88,7 @@ Derived quantities:
 - [NIST Smokeview](https://pages.nist.gov/fds/): established field slices and vectors; a research comparator, no code/assets copied.
 - [Smith & van der Walt, Inferno](https://github.com/BIDS/colormap/blob/master/colormaps.py): CC0/public-domain color values, five-stop interpolation for temperature and heating. Cool sequential map is project-authored. Five-stop interpolation is an approximation of Inferno, not its full 256-entry map.
 
-Visuals, sparks and audio are generated locally. The still posters are captured from the running scene.
+Visuals and sparks are generated locally. The still posters are captured from the running scene.
 
 
 ## Measurement and display contract for the dense WebGPU path
@@ -156,6 +156,10 @@ The two curves illustrate thermal emission from ideal black particles. The examp
 
 The eight-second wind pulse follows the existing model with a half-sine envelope in simulation time. Its nominal horizontal vector in m/s is (−1.4, 0.5) times that envelope. The indicated wind setting is the length of this vector, reaching about 1.49 m/s at four seconds. The local gas velocity depends on mixing, buoyancy and geometry and is probed separately. Stopping the pulse or leaving the experiment removes the forcing. Existing gas and sparks keep their momentum.
 
-The same envelope drives the synthesizer's wind control. Omitting a second independently timed gust effect prevents repeated taps from layering it over the modeled wind. Moving the optical marker is silent because it does not perturb the fire. Visual readouts and the direction of moving sparks remain available with site audio muted.
+The same envelope drives the level of the recorded fire. Omitting a second independently timed gust effect prevents repeated taps from layering it over the modeled wind. Moving the optical marker is silent because it does not perturb the fire. Visual readouts and the direction of moving sparks remain available with site audio muted.
 
 The default portable renderer asks WebGL 2 to decline a major performance caveat. If the browser declines, the existing Canvas path projects the same live grid in software. It omits GPU-specific shading, without changing thermal curves, solver, or selectable measurements. This check does not inspect a device's identity.
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `campfire`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

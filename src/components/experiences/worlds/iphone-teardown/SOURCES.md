@@ -84,3 +84,7 @@ not copied artwork. Full source parameters live in model.ts and parts.ts.
 ## Selectable ripple-carry inspection (2026-10-30)
 
 The eight buttons and 3D tiles address the exact same `addByte` stages, LSB first. The inspector expands `A+B+Cin = S+2Cout` and the equivalent XOR/majority Boolean identities. Clicking a stage is a user inspection operation; it is not a CPU clock, propagation-delay simulation or A15 timing claim. No additional source assets.
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `iphone-teardown`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

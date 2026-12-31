@@ -17,12 +17,22 @@ export const light = (color: number) => new T.MeshBasicMaterial({color, toneMapp
 export function fixedFinish() {
   const paint = new T.MeshStandardMaterial({vertexColors:true})
   paint.onBeforeCompile = shader => {
-    const varying = 'varying vec2 finishMR;\n'
+    const varying = 'varying vec2 finishMR; varying float strokeMM;\n'
     shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n finishMR = uv;')
+      `#include <begin_vertex>
+       finishMR = uv;
+       strokeMM = 1000. * (abs(normal.y) > .72 ? position.z : position.y);`)
     shader.fragmentShader = varying + shader.fragmentShader
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = finishMR.x;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = finishMR.y;')
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = finishMR.y;
+        // Rolled sheet: broad passes of the brush, then fine scratches.
+        // Both are filtered in part space and vanish at working distance.
+        float pixel=fwidth(strokeMM);
+        float stroke=sin(strokeMM*3.84)*.36*(1.-smoothstep(.18,1.1,pixel));
+        stroke+=(.36*sin(strokeMM*13.14)+.28*sin(strokeMM*19.27))*(1.-smoothstep(.04,.27,pixel));
+        stroke*=smoothstep(.57,.77,finishMR.x);
+        diffuseColor.rgb*=1.+.105*stroke;
+        roughnessFactor+=.081*stroke;`)
   }
   return paint
 }
@@ -87,7 +97,7 @@ export class Bench {
   }
   /** Only opt in for plain, fixed surfaces. Temperature colours, moving
    * covers and programmable finishes need their own materials. */
-  finish(name: string, mode: 'fixed' | 'separate' = 'separate') {
+  finish(name: string, mode: 'fixed' | 'separate' = 'separate', live: readonly T.Material[] = []) {
     const fixed: T.BufferGeometry[] = []
     for (const [material, bin] of this.stock) {
       const parts: T.BufferGeometry[] = []
@@ -106,7 +116,7 @@ export class Bench {
       }
       if (!parts.length) continue
       const result = parts.length > 1 ? mergeGeometries(parts) : parts[0]
-      if (mode === 'fixed' && material instanceof T.MeshStandardMaterial && material.envMapIntensity === 1) {
+      if (mode === 'fixed' && !live.includes(material) && material instanceof T.MeshStandardMaterial && material.envMapIntensity === 1) {
         bakeFinish(result,material)
         fixed.push(result)
       } else this.group.add(new T.Mesh(result,material))
@@ -125,24 +135,27 @@ export class Bench {
 
 export function alloy() {
   return {
-    structure:surface(0x52616b,.73,.38), black:surface(0x161f27,.36,.45),
+    structure:surface(0x545a60,.73,.36), black:surface(0x161f27,.36,.45),
     rubber:surface(0x10151c,.03,.7), graphite:surface(0x283039,.62,.37),
-    steel:surface(0x93a0a9,.84,.28), aluminium:surface(0xc7ccd0,.76,.31),
-    chrome:surface(0xe1edf3,.92,.19), copper:surface(0xdc8042,.79,.25),
-    signal:surface(0xee5807,.1,.33), insulator:surface(0x1a333f,.31,.39),
-    blue:surface(0x256e86,.32,.32), red:surface(0xb83f23,.25,.4),
+    steel:surface(0x91979c,.84,.31), aluminium:surface(0xafb4b6,.79,.34),
+    chrome:surface(0xe1edf3,.92,.19), copper:surface(0xd4814e,.87,.24),
+    signal:surface(0xee5807,.1,.33), insulator:surface(0x202d39,.31,.39),
+    blue:surface(0x254f70,.32,.32), red:surface(0xb83f23,.25,.4),
   }
 }
 
 export const up: Point = [Math.PI/2,0,0]
 export const side: Point = [0,0,Math.PI/2]
 
-/** The flow highlight travels the actual pipe spline, with a smooth tail. */
-export function tracer(points: Point[], radius: number, tint = 0x81edff, periods = 5) {
+// The moving sleeves are opaque ink on the cable, including at the bright
+// side of a bend. A narrow pale interval separates them from the insulation.
+export const CURRENT = 0xea5b0c
+export const RECOVERY = 0x12629c
+export function tracer(points: Point[], radius: number, tint = CURRENT, periods = 5) {
   const path = new T.CatmullRomCurve3(points.map(v))
   const material = new T.ShaderMaterial({
     uniforms: { shift:{value:0}, strength:{value:0}, tint:{value:new T.Color(tint)}, periods:{value:periods} },
-    transparent:true, blending:T.AdditiveBlending, depthWrite:false, toneMapped:false,
+    transparent:true, depthWrite:false, toneMapped:false,
     vertexShader:`
       varying vec2 pipe;
       void main() {
@@ -154,9 +167,12 @@ export function tracer(points: Point[], radius: number, tint = 0x81edff, periods
       uniform float shift, strength, periods;
       uniform vec3 tint;
       void main() {
-        float u = fract(pipe.x*periods - shift);
-        float spark = smoothstep(.42,.94,u) * (1. - smoothstep(.94,1.,u));
-        gl_FragColor = vec4(tint * (1. + spark*.38), strength * (.16+.84*spark));
+        float t = pipe.x*periods - shift;
+        float f = min(.11,.6*fwidth(t)+.001);
+        float x = abs(fract(t)-.5);
+        float sleeve = 1.-smoothstep(.164-f,.164+f,x);
+        float edge = 1.-smoothstep(.218-f,.218+f,x);
+        gl_FragColor = vec4(mix(vec3(.96,.903,.82),tint,sleeve),edge*sqrt(strength));
         #include <colorspace_fragment>
       }`,
   })
@@ -200,7 +216,7 @@ export function energyTrace(points:Point[],width:number,repeats:number) {
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,toneMapped:false,side:T.DoubleSide,forceSinglePass:true,
     uniforms:{width:{value:width},shift:{value:0},repeats:{value:repeats},strength:{value:0},
-      reverse:{value:1},tint:{value:new T.Color(0xffae33)}},
+      guide:{value:0},reverse:{value:1},tint:{value:new T.Color(CURRENT)}},
     vertexShader:`
       attribute vec3 along;
       varying vec2 route;
@@ -215,30 +231,37 @@ export function energyTrace(points:Point[],width:number,repeats:number) {
       }`,
     fragmentShader:`
       varying vec2 route;
-      uniform float shift, repeats, reverse, strength;
+      uniform float shift, repeats, reverse, strength, guide;
       uniform vec3 tint;
       void main() {
         float across=abs(route.y);
-        float t=route.x*repeats-shift;
-        float arrow=fract(t*reverse+across*.215);
-        float feather=min(.12,.55*fwidth(t)+.007);
-        float mark=smoothstep(.56-feather,.56+feather,arrow)*(1.-smoothstep(.91-feather,.91+feather,arrow));
-        float mask=1.-smoothstep(.75,1.,across);
-        float rim=1.-smoothstep(.49,.67,across);
-        float center=1.-smoothstep(.15,.36,across);
-        vec3 dark=vec3(.004,.012,.019);
-        vec3 pulse=mix(tint,tint*.69+vec3(.31),mark*.7+center*.3);
-        vec3 rgb=mix(dark,pulse,rim*(.22+.78*mark)+center*.26);
-        float cap=smoothstep(.0,.014,min(route.x,1.-route.x));
-        gl_FragColor=vec4(rgb,mask*cap*strength*(.81+.19*mark));
+        float t=(route.x*repeats-shift)*reverse;
+        float x=fract(t)-.5;
+        // Arrowheads and short stems, with a thin keyline for busy metal.
+        // Keep a solid spine through each moving head. It stays visible
+        // where the path bends away from the lens over the e-axle.
+        float spine=across*.28-.042-.036*guide;
+        float stem=max(abs(x+.084)-.201,across*.28-.094);
+        float head=max(max(x+.008,.0)+across*.31-.29,-x-.024);
+        // A stopped pump still has supply and return pipes. Keep their
+        // thin colour key, without suggesting that liquid is moving.
+        float d=strength>.003 ? min(spine,min(head,stem)) : spine;
+        float aa=clamp(.46*(fwidth(t)+.27*fwidth(route.y)),.005,.097);
+        float edge=1.-smoothstep(.020-aa,.020+aa,d);
+        float ink=1.-smoothstep(-.008-aa,-.008+aa,d);
+        float endFade=smoothstep(.0,.038,min(route.x,1.-route.x));
+        float line=1.-smoothstep(.02-aa,.02+aa,spine);
+        float alpha=max(guide*line,edge*sqrt(strength));
+        gl_FragColor=vec4(mix(vec3(.99,.932,.82),tint,ink),alpha*endFade);
         #include <colorspace_fragment>
       }`,
   })
   const mesh=new T.Mesh(geometry,material)
   mesh.raycast=()=>{}
   mesh.renderOrder=6
-  function set(phase:number,level:number,back=false,color=back?0x2ffeb2:0xffaa21) {
-    mesh.visible=level>.003
+  function set(phase:number,level:number,back=false,color=back?RECOVERY:CURRENT,guide=0) {
+    mesh.visible=level>.003||guide>.003
+    material.uniforms.guide.value=guide
     material.uniforms.strength.value=clamp(level)
     material.uniforms.shift.value=phase
     material.uniforms.reverse.value=back?-1:1

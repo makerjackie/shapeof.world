@@ -24,6 +24,14 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-31-sound',
+    date: '2026-12-31',
+    title: '闭上眼，能听出锁开了吗？',
+    titleEn: 'Can you hear a lock open with your eyes closed?',
+    body: '打开声音，把钥匙慢慢插进锁孔。弹子一颗颗跳起来，锁芯终于能转了。再听听斗拱的榫头扣进卯眼、柴火落进篝火的声音。从台风眼往外走，到哪里风才会吼起来？',
+    bodyEn: 'Turn the sound on and slide the key in slowly. Listen to the pins click one by one, then turn the key. Fit a wooden bracket into place, toss a log on the fire, and head out from the eye of a typhoon. Where does the wind start to roar?',
+  },
+  {
     id: '2026-12-31-city-cutaway',
     date: '2026-12-31',
     title: '整条街都停电了，地铁为什么还亮着？',

@@ -2,6 +2,7 @@
  * src/modules/atom3d.ts at 6f76f56078ed6cd388493e080e77bad6b026645f. MIT; see upstream-LICENSE.txt.
  * Particle projection and nucleus packing are counting illustrations, not a simulation.
  */
+import { usePausedAudio } from '~/components/experiences/world-kit'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useExperienceI18n } from '~/i18n/experience'
 import { nucleusGeometry, rotatePoint, shellPoint, type Point3 } from './atom-geometry'
@@ -47,6 +48,7 @@ export function AtomSpecimen({ shells, symbol, reduced, activeShell, onInteract,
  const nucleons = useRef(new Map<string, NucleonView>())
  const pointers = useRef(new Map<number, { x: number; y: number }>())
  const [paused, setPaused] = useState(false), [focus, setFocus] = useState<Particle | null>(null)
+ usePausedAudio(paused && mode === 'structure')
  const options = useRef({ reduced, paused, activeShell, focus, mode, cloud })
  const electrons = shells.reduce((sum, count) => sum + count, 0)
  const protons = atomicNumber ?? electrons

@@ -142,7 +142,7 @@ Each half swing has three contacts. The sound engine finds when the balance
 crosses each angle, including contacts that fall between pictures. Unlocking,
 impulse and locking excite different short decays with an alternating pitch
 on the two stones. The close-up waits for the camera before advancing.
-All sounds are made in Web Audio from filtered noise and damped vibrations.
+Web Audio schedules short OpenAI Sound samples on those contacts.
 The pitches, levels, action clicks and accelerated gear sounds are illustrative.
 Fast-forward demonstrations use a reduced number of clicks.
 
@@ -211,3 +211,7 @@ step by step and fails if two layers change places. `slowmo.test.ts` checks the 
 `impacts.test.ts` checks the timing of each sound, dropped frames and peak
 levels. `layout.test.ts` checks bounds and collisions. `share.test.ts` checks
 dial and camera restoration, winding progress and paused slow motion.
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `watch-movement`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

@@ -3,12 +3,10 @@ import { ArrowCounterClockwise, ArrowDown, ArrowsHorizontal, FrameCorners, Info,
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useShareCapture } from '~/components/experiences/useShareableState'
 import { Action, StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
-import { useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import type { ParticleId } from '../particle-data'
 import { Wall } from '../wall/Wall'
 import { Facts } from './Facts'
-import { Hum } from './hum'
 import { LEVELS, sayKg, sayWidth, type Level } from './journey'
 import { Stage, type Scene } from './stage'
 import { drawn, full, levels, opening, take, wall, type Words } from './words'
@@ -40,21 +38,12 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
   const say = (words: Words) => words[en ? 1 : 0], calm = useWorldReducedMotion()
   const [level, setLevel] = useState<Level>('foot'), [arrived, setArrived] = useState(false), [empty, setEmpty] = useState(false)
   const [facts, setFacts] = useState(false), [broken, setBroken] = useState(false), [ready, setReady] = useState(false), [pressed, setPressed] = useState(false)
-  const host = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), hum = useRef<Hum | null>(null)
+  const host = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null)
   const kg = useRef<HTMLParagraphElement>(null), bottle = useRef<HTMLSpanElement>(null), width = useRef<HTMLElement>(null), number = useRef<HTMLElement>(null)
   /** Something is being pressed; and the press that emptied it has not been let go of yet. */
   const down = useRef(false), stale = useRef(false)
   const sideways = useRef(false), now = useRef(step), english = useRef(en); now.current = step; english.current = en
   useShareCapture(useCallback(() => stage.current?.snapshot() ?? null, []))
-
-  // The speaker button in the top bar also works for this world's own sound.
-  const { muted } = useSiteBgm(), quiet = useRef(muted)
-  useEffect(() => { quiet.current = muted; if (muted) hum.current?.setOn(false); else if (hum.current) hum.current.setOn(true) }, [muted])
-  useEffect(() => {
-    const player = hum.current = new Hum(), wake = () => { if (!quiet.current) player.start() }
-    window.addEventListener('pointerdown', wake); window.addEventListener('keydown', wake)
-    return () => { window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', wake); player.dispose(); hum.current = null }
-  }, [])
 
   // Made before anything else in the page asks for it, so that a link to a later step opens on that step.
   useLayoutEffect(() => {
@@ -62,14 +51,12 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
     try { s = stage.current = new Stage(host.current!, ART) } catch (error) { console.error(error); setBroken(true); return }
     s.calm = worldPrefersReducedMotion(); if (import.meta.env.DEV) (window as unknown as { __weight?: Stage }).__weight = s
     s.onReady = () => setReady(true); s.onLevel = setLevel; s.onArrive = () => setArrived(true); s.onEmpty = () => { stale.current = down.current; down.current = false; setEmpty(true); setPressed(false) }
-    s.onFrame = ({ kg: weight, places, log, speed, energy }) => {
-      const at = now.current
+    s.onFrame = ({ kg: weight, places, log }) => {
       if (number.current) { const text = sayKg(Math.max(weight, 0)); if (number.current.textContent !== text) number.current.textContent = text }
       // Over the dial, or beside it on a phone held sideways.
       if (kg.current) kg.current.style.transform = sideways.current ? `translate(${(places.dial[0] - places.dial[2] - 58).toFixed(1)}px, ${(places.dial[1] + 10).toFixed(1)}px)` : `translate(${places.dial[0].toFixed(1)}px, ${(places.dial[1] - places.dial[2] - 14).toFixed(1)}px)`
       if (bottle.current) bottle.current.style.transform = `translate(${places.bottle[0].toFixed(1)}px, ${places.bottle[1].toFixed(1)}px)`
       if (width.current) { const text = sayWidth(log, english.current); if (width.current.textContent !== text) width.current.textContent = text }
-      hum.current?.update(at === 'wall' ? 0 : energy, at === 'take' ? 1 : at === 'full' ? 0.35 : at === 'dive' ? Math.min(Math.max((-13.6 - log) / 1, 0), 1) : 0, at === 'dive' ? speed : 0)
     }
     if (now.current !== 'wall') s.go(now.current as Scene, { fresh: true })
     return () => { s.dispose(); stage.current = null }

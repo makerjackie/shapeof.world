@@ -1,4 +1,4 @@
-import { haptic } from '~/lib/app-bridge'
+import { haptic, markWorldContact } from '~/lib/app-bridge'
 import { observeWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { radius } from './cluster'
 import { Caucus } from './court'
@@ -148,6 +148,7 @@ export class Orchard {
     this.dirty = false
   }
   enter(shot: Shot) {
+    if (shot === 'flight') markWorldContact() // The lift recording starts on the first frame.
     const v = this.v
     if (!this.calm && !this.projector.pending && this.canvas.style.opacity) {
       this.draw()

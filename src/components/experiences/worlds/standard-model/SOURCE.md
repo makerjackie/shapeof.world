@@ -54,7 +54,7 @@ Yang 等，2018，《物理评论快报》121，212001（<https://doi.org/10.110
 - 浴室、秤、水瓶、皮肤、细胞、分子：自己用 Blender 建模和渲染，脚本在 `tools/bath.py`、`tools/micro.py`。
 - 脚和腿的网格：MakeHuman 基础人体，CC0，<https://github.com/makehumancommunity/makehuman>（`LICENSE.ASSETS.md`）。
 - 指针、原子、原子核、质子：页面上实时画，`weight/shaders.ts`。
-- 声音：页面上实时合成，`weight/hum.ts`。
+- 本主题使用站点配乐，没有独立的合成音源。
 
 ## 粒子墙
 

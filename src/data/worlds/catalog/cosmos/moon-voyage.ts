@@ -66,8 +66,8 @@ export default {
     {
       label: '哪些是真的，哪些是示意',
       labelEn: 'What is real, what is illustrative',
-      body: '关键时刻、质量、高度和速度来自 NASA 的记录。程序按地球、月球和太阳的引力计算地月往返航迹。落点周围约两公里有月球轨道器测得的地形，小坑和石块由程序补充。近距离会合、再入和开伞姿态是示意，云层使用后来的卫星图。倒数声和落月通话来自当年的录音。太空中听到的发动机和分离声模拟了通过舱体传来的振动。',
-      bodyEn: 'NASA records supply key times, masses, altitudes and speeds. Gravity from Earth, the Moon and the Sun shapes both coast trajectories. Orbital measurements cover about two kilometres around the landing site. Code adds the small craters and rocks. The close approach, reentry and parachute motions are illustrative. Clouds use later satellite images. The countdown and landing calls are archival recordings. In space, engine sounds and separations simulate vibrations carried through the hull.',
+      body: '关键时刻、质量、高度和速度来自 NASA 的记录。程序按地球、月球和太阳的引力计算地月往返航迹。落点周围约两公里有月球轨道器测得的地形，小坑和石块由程序补充。近距离会合、再入和开伞姿态是示意，云层使用后来的卫星图。倒数声和落月通话来自当年的录音。太空中听到的发动机和分离声模拟了通过舱体传来的振动。拟音由 OpenAI Sound 生成。',
+      bodyEn: 'NASA records supply key times, masses, altitudes and speeds. Gravity from Earth, the Moon and the Sun shapes both coast trajectories. Orbital measurements cover about two kilometres around the landing site. Code adds the small craters and rocks. The close approach, reentry and parachute motions are illustrative. Clouds use later satellite images. The countdown and landing calls are archival recordings. In space, engine sounds and separations simulate vibrations carried through the hull. OpenAI Sound generated the effects.',
     },
     {
       label: '为什么非扔不可',

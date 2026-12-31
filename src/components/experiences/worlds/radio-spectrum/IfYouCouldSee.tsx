@@ -2,7 +2,7 @@ import { ArrowRight, ArrowsOutSimple, DeviceMobile, Door, DoorOpen, Eye as EyeIc
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
-import { Action, Hint, ModeBar, Tabs, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { Action, Hint, ModeBar, Tabs, Transport, useAudioTransport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readNumber, readOption } from '~/lib/share-state'
 import { Dial } from './Dial'
@@ -50,6 +50,7 @@ export function IfYouCouldSee({ controls }: { controls: ExperienceControls }) {
   const [mode, setMode] = useState<Mode>(() => readOption(incoming, 'mode', MODES, 'eyes')), [eye, setEye] = useState<Eye>(() => readOption(incoming, 'eye', EYES, 'wifi')), [band, setBand] = useState<Band>(() => readOption(incoming, 'band', BANDS, 'both')), [spot, setSpot] = useState<Spot>(() => readOption(incoming, 'spot', SPOTS, 'same')), [hole, setHole] = useState(() => readNumber(incoming, 'hole', 0, { min: 0, max: 1 }))
   const [things, setThings] = useState<Things>(() => { const mirror = readNumber(incoming, 'mirror', 0, { min: 0, max: 9.1 }), tank = readNumber(incoming, 'tank', S.tank[0], { min: 3.6, max: 8.95 }), boxed = readOption(incoming, 'box', YES, 'no') === 'yes'; return { router: boxed ? BOX_SPOT : dry([readNumber(incoming, 'x', HOME_SPOT[0], { min: 0.36, max: 9.24 }), readNumber(incoming, 'z', HOME_SPOT[1], { min: 0.2, max: 6.7 })], tank), door: readOption(incoming, 'door', DOORS, 'open') === 'shut', mirror: mirror > 3.3 ? mirror : null, tank, boxed } })
   const [first, setFirst] = useState(() => mode === 'eyes' && eye === 'wifi'), [tour, setTour] = useState(false), [deed, setDeed] = useState<Deed>(() => things.boxed ? 'box' : 'none'), [close, setClose] = useState<string | null>(null), [held, setHeld] = useState<Carried | null>(null)
+  const stopTourAudio = useAudioTransport(tour, mode + eye)
   const [show] = useState(() => { const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches, s = new Show(window.innerWidth <= 720 || (navigator.hardwareConcurrency || 8) <= 4, still); s.want = s.at = PLACE[eye]; s.mode = mode; s.things = things; s.show = SHOW[mode === 'router' ? band : 'both']; s.hole = holeAt(hole); s.phone = [readNumber(incoming, 'px', PHONE_AT[spot][0], { min: 0.35, max: 9.25 }), readNumber(incoming, 'pz', PHONE_AT[spot][1], { min: 0.15, max: 6.6 })]; if (first && !still) s.intro = 0; return s })
   const [seen, setSeen] = useState<Seen>({ ready: false, failed: false, intro: show.intro < 1, eye, levels: '', here: '', spread: 1 }), [settledAt, setSettledAt] = useState<readonly [number, number]>(() => show.phone), [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
   const player = useRef<Player>(show), draw = useRef<() => void>(() => {}), marks = useRef(new Map<string, HTMLElement | null>()), rooms = useRef<(HTMLElement | null)[]>([]), phone = useRef<HTMLDivElement>(null), handle = useRef<HTMLSpanElement>(null), clock = useRef(0), board = useRef<HTMLDivElement>(null)
@@ -134,7 +135,7 @@ export function IfYouCouldSee({ controls }: { controls: ExperienceControls }) {
         </WorldTitle>
       ) : (
         <WorldTitle key={eye} kicker={tx(words[0])} title={tx(words[1])} text={tx(words[2])}>
-          {tour ? <Action icon={Pause} onClick={() => setTour(false)}>{tx('停在这里')}</Action> : eye === 'wifi' ? <Action primary icon={HandGrabbing} onClick={() => enter('router')}>{tx('搬动路由器')}</Action> : <Action icon={ArrowRight} onClick={() => rest(EYES[(EYES.indexOf(eye) + 1) % 9])}>{tx('下一双眼睛')}</Action>}
+          {tour ? <Action icon={Pause} onClick={() => { stopTourAudio(); setTour(false) }}>{tx('停在这里')}</Action> : eye === 'wifi' ? <Action primary icon={HandGrabbing} onClick={() => enter('router')}>{tx('搬动路由器')}</Action> : <Action icon={ArrowRight} onClick={() => rest(EYES[(EYES.indexOf(eye) + 1) % 9])}>{tx('下一双眼睛')}</Action>}
           {close && <Action icon={ArrowsOutSimple} onClick={() => { show.level(); setClose(null) }}>{tx('看整栋楼')}</Action>}
         </WorldTitle>
       ))}

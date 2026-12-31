@@ -23,28 +23,6 @@ function bus(context: AudioContext) {
   const limiter = context.createDynamicsCompressor()
   limiter.threshold.value = -12; limiter.ratio.value = 4; limiter.attack.value = .007; limiter.release.value = .3
   gain.connect(limiter).connect(context.destination)
-  const hum = [1, 1.004, 2.006].map((ratio, i) => {
-    const osc = context.createOscillator(), amount = context.createGain(), pan = context.createStereoPanner()
-    osc.frequency.value = ratio * 73
-    amount.gain.value = [.081, .044, .026][i]
-    pan.pan.value = [.25, -.54, .43][i]
-    osc.connect(amount).connect(pan).connect(gain); osc.start()
-    return { osc, ratio }
-  })
-  const noise = context.createBufferSource(), buffer = context.createBuffer(1, context.sampleRate * 3, context.sampleRate)
-  const out = buffer.getChannelData(0)
-  let seed = 21
-  for (let i = 0; i < out.length; i++) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    out[i] = seed / 2147483648 - 1
-  }
-  const filter = context.createBiquadFilter(), breath = context.createGain()
-  filter.type = 'bandpass'; filter.frequency.value = 520; filter.Q.value = .85
-  breath.gain.value = .18; noise.buffer = buffer; noise.loop = true
-  noise.connect(filter).connect(breath).connect(gain); noise.start()
-  const lfo = context.createOscillator(), depth = context.createGain()
-  lfo.frequency.value = .091; depth.gain.value = .053
-  lfo.connect(depth).connect(breath.gain); lfo.start()
   const score = new VoyagerScore(context, gain)
   let key = '', neighbour: PlanetId | null = null, last = -1, stamp = -1, flash = 0
   const cues = new Set<OscillatorNode>()
@@ -72,7 +50,7 @@ function bus(context: AudioContext) {
       stopCues(); score.stop()
       void context.suspend().catch(() => {})
     },
-    update({ scene, progress, speed, nearest, moving }: SoundFrame) {
+    update({ scene, progress, nearest, moving }: SoundFrame) {
       const measuring = scene?.mode === 'real' && scene.step === 'signal'
       if (context.state !== 'running') {
         // Never queue a missed arrival for the next time sound is enabled.
@@ -86,14 +64,6 @@ function bus(context: AudioContext) {
       const id = scene ? keyOf(scene) + (scene.mode === 'visit' && scene.more ? '-more' : '') : 'voyager'
       const body = scene?.mode === 'visit' ? BODIES[scene.body] : null
       const base = body ? 119 / Math.max(.8, (body.km / 3200) ** .17) : scene?.mode === 'time' ? 87 : 71
-      const thrust = Math.min(1, Math.log10(1 + speed) / 4)
-      const colour = progress * .52 + .48
-      const airy = body?.air ? .56 : body?.parent ? .29 : .18
-      const jet = moving ? .18 : 0
-      const root = base * (1 + .21 * thrust + .016 * Math.sin(t * .25))
-      for (const { osc, ratio } of hum) osc.frequency.setTargetAtTime(root * ratio, t, .38)
-      filter.frequency.setTargetAtTime(195 + 420 * airy + 420 * colour * jet + 2450 * thrust, t, .22)
-      breath.gain.setTargetAtTime(.12 + .12 * airy + .19 * jet + .21 * thrust, t, .26)
       gain.gain.setTargetAtTime(scene ? .71 : .65, t, .2)
       if (key !== id) {
         stopCues(); key = id

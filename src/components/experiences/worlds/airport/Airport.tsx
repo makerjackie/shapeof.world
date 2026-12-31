@@ -7,7 +7,7 @@ import type { ExperienceControls } from '~/components/ExperienceShell'
 import { GUIDE_AUTOPLAY_EVENT } from '~/components/experiences/guide-events'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import {
-  Action, Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step,
+  useAudioTransport, Action, Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step,
 } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
@@ -59,6 +59,7 @@ export function Airport({ controls }: { controls: ExperienceControls }) {
   const v = useSyncExternalStore(director.subscribe, director.snapshot, director.snapshot)
   const p = director.schedule()
   const { step, paused, note, cut, night } = v
+  const syncAudio = useAudioTransport(!paused && v.u < 1, step)
   const opening = step === 'counter', lab = isLab(step) ? step : null
   const manual = !failed && (v.zoom !== 1 || v.lift !== 0 || v.turn !== 0)
   const prompt = SCRIPT[step]
@@ -136,7 +137,7 @@ export function Airport({ controls }: { controls: ExperienceControls }) {
         ]} />
       {!failed && opening && !timer && !note && <Hint>{tx('拖动环绕 · 双指或滚轮缩放')}</Hint>}
       {!note && <Tools>
-        {!failed && !timer && <Tool icon={paused || v.u === 1 ? Play : Pause} label={toggleLabel} onClick={director.toggle} />}
+        {!failed && !timer && <Tool icon={paused || v.u === 1 ? Play : Pause} label={toggleLabel} onClick={() => { syncAudio(); director.toggle() }} />}
         {!failed && !opening && (manual || (step !== 'sort' && step !== 'load')) &&
           <Tool icon={Scissors} label={cutLabel} pressed={cut} onClick={director.section} />}
         <Tool icon={Info} label={infoLabel} onClick={director.inspect} />

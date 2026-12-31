@@ -1,8 +1,11 @@
+import { haptic } from '~/lib/app-bridge'
+import { SoundBank } from '~/lib/sound-bank'
+import { recordings } from './recordings'
 /** Mix short recordings in real time. Only the two archive voices have an
  * absolute tape position. The three beds can run at their natural speed even
  * at quarter speed. */
-import { haptic } from '~/lib/app-bridge'
-import { generateEffect, type ReturnBed, type ReturnSound } from './return-sound'
+import { extendNoiseLoop, levelAmbience } from '~/lib/ambient-audio'
+import { generateEffect, type ReturnBed } from './return-sound'
 import { continuous, cuesBetween, hardware, launchEnd, lunarApproach, type Cue, type Mix, type Voice } from './soundscape'
 
 type Recorded = 'cabin' | 'ascent' | 'engine'
@@ -13,10 +16,11 @@ type Loop = Track & { volume: number; rate: number }
 type Bus = { ctx: AudioContext; master: GainNode }
 
 export class VoyageSound {
+  private bank = new SoundBank(recordings, {}, 2)
   private bus: Bus | null = null
   private clips = new Map<Clip, AudioBuffer>()
-  private making = new Map<ReturnSound, ReturnType<typeof generateEffect>>()
-  private effects = new Map<ReturnSound, AudioBuffer>()
+  private making = new Map<ReturnBed, ReturnType<typeof generateEffect>>()
+  private effects = new Map<ReturnBed, AudioBuffer>()
   private fetching = new Set<Clip>()
   private retry = new Map<Clip, number>()
   private cancel = new AbortController()
@@ -57,10 +61,18 @@ export class VoyageSound {
       } catch { return }
     }
     const { ctx } = this.bus
+    this.bank.open(ctx)
     this.enabled = true
     if (ctx.state !== 'running') void ctx.resume().catch(() => {})
     this.prepare('hardware')
     this.prepare('cabin')
+  }
+
+  private cache(id: Clip, buffer: AudioBuffer) {
+    if (id === 'engine' && this.bus) buffer = extendNoiseLoop(this.bus.ctx, buffer)
+    if (id === 'cabin') levelAmbience(buffer, .0039)
+    if (id === 'engine' || id === 'ascent') levelAmbience(buffer, .0016, 115)
+    this.clips.set(id, buffer)
   }
 
   private prepare(id: Clip) {
@@ -73,7 +85,7 @@ export class VoyageSound {
         return response.arrayBuffer()
       })
       .then(bytes => ctx.decodeAudioData(bytes))
-      .then(buffer => { if (!signal.aborted) this.clips.set(id, buffer) })
+      .then(buffer => { if (!signal.aborted) this.cache(id, buffer) })
       .catch(() => { if (!signal.aborted) this.retry.set(id, performance.now() + 8000) })
       .finally(() => this.fetching.delete(id))
   }
@@ -95,7 +107,7 @@ export class VoyageSound {
     const { ctx } = this.bus!
     // The site's audio controller can suspend the clock on visibilitychange.
     // Do not leave a fade scheduled to play on top of the next attempt.
-    if (document.hidden || ctx.state !== 'running') {
+    if (!seconds || document.hidden || ctx.state !== 'running') {
       track.level.gain.value = 0
       track.source.stop()
       return
@@ -105,7 +117,7 @@ export class VoyageSound {
     track.source.stop(now + seconds)
   }
 
-  private effect(id: ReturnSound, warm = false) {
+  private effect(id: ReturnBed, warm = false) {
     const made = this.effects.get(id)
     if (made) return made
     if (!this.bus || !this.bus.ctx.createBuffer) return
@@ -119,6 +131,7 @@ export class VoyageSound {
       if (warm && !next.done) return
       while (!next.done) next = build.next()
       this.making.delete(id)
+      levelAmbience(next.value, .0018)
       this.effects.set(id, next.value)
       return next.value
     } catch { return }
@@ -142,7 +155,9 @@ export class VoyageSound {
       this.loops.set(id, loop)
     }
     if (Math.abs(loop.volume - volume) > 0.001) {
-      loop.level.gain.setTargetAtTime(volume, now, id === 'cabin' ? 0.12 : 0.065)
+      // Keep the cabin distinct from the thrust transmitted through the hull.
+      const trim = id === 'cabin' ? 7.1 : id === 'wind' ? 17 : 28
+      loop.level.gain.setTargetAtTime(volume * trim, now, id === 'cabin' ? 0.12 : 0.065)
       loop.volume = volume
     }
     if (Math.abs(loop.rate - rate) > 0.002) {
@@ -152,17 +167,30 @@ export class VoyageSound {
   }
 
   private shot = ([cue, volume, rate = 1, pan]: Cue) => {
-    if (cue === 'contact' || cue === 'latch') haptic(cue === 'contact' ? 'thud' : 'tap', volume + 0.3)
-    const special = cue === 'cloth' || cue === 'water'
-    const data = special ? this.effect(cue) : this.clips.get('hardware')
+    if (cue === 'cloth' || cue === 'water' || cue === 'latch' || cue === 'switch' || cue === 'contact') {
+      if (cue === 'contact' || cue === 'latch') haptic(cue === 'contact' ? 'thud' : 'tap', volume + .3)
+      else haptic(cue === 'water' ? 'thud' : 'tap', volume)
+      if (!this.enabled || !this.bus) return
+      const kind = cue === 'water' ? 'water' : cue === 'cloth' ? 'chute' : 'hatch'
+      const level = cue === 'switch' ? .76 : Math.min(1.03, .74 + volume * .31)
+      this.bank.play(kind, level, rate, 0, kind === 'water' ? 'event' : 'action', { pan: pan ?? 0, hz: 12400 })
+      return
+    }
+    const data = this.clips.get('hardware')
     if (!data || !this.enabled || !this.bus) return
     const now = this.bus.ctx.currentTime
     if (this.last?.scene === 'fly' && (cue === 'valve' || cue === 'puff')) {
       if (now - this.lastTap < 0.11) return
       this.lastTap = now
     }
-    const [at, length] = special ? [0, data.duration] : hardware[cue]
-    const t = this.track(data, volume, pan)
+    if (this.shots.size >= 2) {
+      const first = this.shots.values().next().value!
+      this.fade(first, 0)
+      this.shots.delete(first)
+    }
+    const [at, length] = hardware[cue]
+    const trim = cue === 'puff' || cue === 'close' ? 1.65 : cue === 'jet' || cue === 'light' ? .44 : .7
+    const t = this.track(data, volume * trim, pan)
     this.shots.add(t)
     t.source.onended = () => { this.shots.delete(t) }
     t.source.playbackRate.value = rate
@@ -194,7 +222,7 @@ export class VoyageSound {
     if (!data) { this.prepare(v.id); return }
     if (v.at < 0 || v.at >= data.duration - 0.2) return
     const track = this.track(data, 0)
-    track.level.gain.setTargetAtTime(1, now, 0.012)
+    track.level.gain.setTargetAtTime(.195, now, 0.012)
     track.source.start(now, v.at)
     this.voice = { ...track, id: v.id, begun: now - v.at }
   }
@@ -215,7 +243,7 @@ export class VoyageSound {
     // Prepare short slices on the coast. A deep link directly into
     // reentry still gets its active sound immediately.
     if (m.scene === 'ride' && m.time >= 244) {
-      for (const id of ['pressure', 'wind', 'cloth', 'ocean', 'water'] as const) {
+      for (const id of ['pressure', 'wind'] as const) {
         if (!this.effects.has(id)) { this.effect(id, true); break }
       }
     }
@@ -229,7 +257,7 @@ export class VoyageSound {
     this.bed('engine', m.engine * duck, m.rpm)
     this.bed('pressure', m.pressure ?? 0, .87 + (m.pressure ?? 0) * .25)
     this.bed('wind', m.wind ?? 0, .74 + (m.wind ?? 0) * .64)
-    this.bed('ocean', m.ocean ?? 0, 1)
+    this.bank.bed('ocean', (m.ocean ?? 0) * 1.85, 1, 4700)
     cuesBetween(this.last, m, this.shot)
     this.last = m
   }
@@ -240,10 +268,11 @@ export class VoyageSound {
   }
 
   pause() {
+    this.bank.stop()
     if (!this.last && !this.voice && !this.shots.size && !this.loops.size) return
-    for (const track of this.loops.values()) this.fade(track)
-    for (const track of this.shots) this.fade(track)
-    if (this.voice) this.fade(this.voice)
+    for (const track of this.loops.values()) this.fade(track, 0)
+    for (const track of this.shots) this.fade(track, 0)
+    if (this.voice) this.fade(this.voice, 0)
     this.loops.clear()
     this.shots.clear()
     this.voice = null
@@ -257,6 +286,7 @@ export class VoyageSound {
 
   dispose() {
     this.mute()
+    this.bank.close()
     this.cancel.abort()
     this.clips.clear()
     this.effects.clear()

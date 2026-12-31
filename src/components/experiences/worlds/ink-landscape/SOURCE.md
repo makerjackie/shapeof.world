@@ -27,3 +27,7 @@
 
 - `art/brush.webp` 由 `art/brush.blend.py` 在 Blender 里建模并用 Cycles 渲染，本站自制。
 - 印章“山水”两字是照小篆字形自己画的。
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `ink-landscape`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

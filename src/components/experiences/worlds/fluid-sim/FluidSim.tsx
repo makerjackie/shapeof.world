@@ -1,3 +1,6 @@
+import { haptic } from '~/lib/app-bridge'
+import { useWorldSounds } from '~/lib/use-world-sounds'
+import { recordings } from './recordings'
 import './styles/FluidSim.css'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -67,6 +70,7 @@ export function FluidSim({ controls }: { controls: ExperienceControls }) {
     setWhy(false)
     orders.current.push({ type: 'set', step: next })
   }, [])
+  const sounds = useWorldSounds(recordings)
   const stroke = useCallback((kind: Stroke) => {
     orders.current.push({ type: 'stroke', stroke: kind })
     setDone(true)
@@ -181,6 +185,10 @@ export function FluidSim({ controls }: { controls: ExperienceControls }) {
         const at = strokeAt(demo.stroke, demo.t)
         if (at) {
           if (demo.before) push(at, demo.before, GAIN[demo.stroke], 0)
+          else if (stepRef.current !== 'table') {
+            haptic('tick', .25)
+            sounds.play('stir')
+          }
           demo.before = at
           if (demo.stroke === 'stir') for (let i = 0; i < reach(); i++) cups[i].swirl(STIR_SPIN * dt)
         } else if (demo.t > 0) demo = null
@@ -263,6 +271,8 @@ export function FluidSim({ controls }: { controls: ExperienceControls }) {
       if (far(cup) > 1.2 || (cup === 1 && reach() === 1)) return
       demo = null
       const now = { x: spot.x - middle(cup).x, y: spot.y - middle(cup).y }
+      haptic('tick', .25)
+      sounds.play('stir', 1, cup ? .78 : 1)
       fingers.set(event.pointerId, { cup, now, before: now, far: 0 })
       canvas!.setPointerCapture?.(event.pointerId)
     }
@@ -291,7 +301,7 @@ export function FluidSim({ controls }: { controls: ExperienceControls }) {
       window.removeEventListener('pointerup', up, true)
       window.removeEventListener('pointercancel', up, true)
     }
-  }, [])
+  }, [sounds])
 
   const words: Record<StepId, { chapter: Chapter; title: string; text: string }> = {
     table: {
@@ -346,6 +356,8 @@ export function FluidSim({ controls }: { controls: ExperienceControls }) {
       <Tools>
         <Tool icon={Info} label={tx('为什么会有旋涡')} pressed={why} onClick={() => setWhy(true)} />
         <Tool icon={ArrowsClockwise} label={tx('换两杯新的')} onClick={() => {
+          haptic('tap', .35)
+          sounds.play('cup')
           if (step === 'stir') orders.current.push({ type: 'fresh' })
           else go(step)
         }} />

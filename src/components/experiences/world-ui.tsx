@@ -5,6 +5,7 @@
  * text (GuideTour), so leaving the story moves nothing.
  * Pass text that is already translated: tx('中文').
  */
+import { useWorldCue } from './world-kit/feedback'
 import { Fragment, useEffect, useId, useRef, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { ArrowCounterClockwise, ArrowRight, Pause, Play, X, type Icon } from '@phosphor-icons/react'
 
@@ -136,6 +137,7 @@ export function FilmBar({ label, chapters, chapter, onChapter, playing, ended = 
   /** Small extras after the position, such as the speed. */
   children?: ReactNode
 }) {
+  const cue = useWorldCue()
   const row = useRef<HTMLDivElement>(null)
   // Chapters that do not fit slide sideways; keep the current one in sight.
   useEffect(() => {
@@ -145,7 +147,7 @@ export function FilmBar({ label, chapters, chapter, onChapter, playing, ended = 
   return (
     <nav className="wk-film wk-glass" aria-label={label} data-experience-overlay="true">
       <div className="wk-film-chapters" ref={row}>
-        {chapters.map((name, i) => <button type="button" key={i} aria-current={i === chapter ? 'step' : undefined} onClick={() => onChapter(i)}>{name}</button>)}
+        {chapters.map((name, i) => <button type="button" key={i} aria-current={i === chapter ? 'step' : undefined} onClick={() => { if (i !== chapter) cue('next'); onChapter(i) }}>{name}</button>)}
       </div>
       <div>
         <button type="button" className="wk-round" aria-label={playLabel} title={playLabel} onClick={onPlay}>

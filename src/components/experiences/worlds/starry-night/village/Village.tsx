@@ -3,6 +3,7 @@ import { ArrowLeft } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Freebar } from '~/components/experiences/Freebar'
 import { useExperienceI18n } from '~/i18n/experience'
+import { usePausedAudio } from '~/components/experiences/world-kit'
 import { ScopedWorld } from '~/components/experiences/scoped-world/ScopedWorld'
 import { mount } from './runtime'
 import html from './stage.html?raw'
@@ -10,13 +11,14 @@ import css from './styles/starry-night.css?raw'
 import './styles/flight-controls.css'
 
 const dictionary = {}
-type FlightState = { ready: boolean; mode: string; fly: boolean; lights: boolean; sound: boolean }
+type FlightState = { ready: boolean; mode: string; fly: boolean; lights: boolean; sound: boolean; paused: boolean }
 
 /** The village someone imagined behind the canvas: a place to fly about in, off the main way. */
 export default function Village({ controls, onBack }: { controls: ExperienceControls; onBack: () => void }) {
   const tx = useExperienceI18n()
   const host = useRef<HTMLDivElement>(null)
-  const [flight, setFlight] = useState<FlightState>({ ready: false, mode: 'free', fly: true, lights: true, sound: false })
+  const [flight, setFlight] = useState<FlightState>({ ready: false, mode: 'free', fly: true, lights: true, sound: false, paused: false })
+  usePausedAudio(flight.paused)
   useEffect(() => {
     const element = host.current
     if (!element) return

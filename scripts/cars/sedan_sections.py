@@ -126,7 +126,7 @@ def deck_y(x, t):
     return deck(wrap(x, t)) - 0.023 * q * q + gain * q**6
 
 
-def panel(x, t):
+def flared_panel(x, t):
     """Uncut hood, boot and upper fenders down to the swage line."""
     xx = wrap(x, t)
     a = span(x)
@@ -145,6 +145,38 @@ def panel(x, t):
     dx = -4 * turn(x) * span_t
     dz = derivative(lambda q: land(q, y), x) * dx - TILT * dy
     return xx, hermite(h, y, 0, dy, u), hermite(a * EDGE, width(x), a * span_t, dz, u)
+
+
+# A raised wing at the axle winds down to one continuous transverse
+# section across the header. Match its outboard tangent to the side and
+# borrow that tangent again when rolling the front bumper down.
+def nose_mix(x):
+    return fair(-1.248, FRONT, x)
+
+
+def brow(x):
+    return deck(x) - belt(x) - 0.021
+
+
+BROW_POWER = 16
+
+
+def brow_slope(x):
+    grade = derivative(deck, x)
+    return grade * (-4 * turn(x)) - 0.042 - BROW_POWER * brow(x)
+
+
+def panel(x, t):
+    xx, y, z = flared_panel(x, t)
+    k = nose_mix(x)
+    if k == 0:
+        return xx, y, z
+    a = span(x)
+    drop = width(x) - a
+    tangent = -4 * turn(x) * derivative(lambda q: land(q, belt(x)), x) - TILT * brow_slope(x)
+    front_y = deck(xx) - 0.021 * t**2 - brow(x) * t**BROW_POWER
+    front_z = a * t + drop * t**9 + (tangent - a - 9 * drop) * (t - 1) * t**11
+    return xx, mix(y, front_y, k), mix(z, front_z, k)
 
 
 def skin(x, t):
@@ -176,7 +208,7 @@ def rolled_end(d, t, v):
     top = belt(x)
     height = mix(SILL, top, v)
     dt = -4 * turn(x)
-    dy = (top - shoulder(x)) * 1.62 / (1 - EDGE)
+    dy = mix((top - shoulder(x)) * 1.62 / (1 - EDGE), brow_slope(x), nose_mix(x))
     grade = derivative(lambda u: land(u, height), x) * (dt - 5 * d * push)
     grade += derivative(lambda q: land(x, q), height) * v * dy
     start = derivative(lambda u: land(u, top), x) * dt - TILT * dy
@@ -202,7 +234,9 @@ def end_point(d, t, v):
     # Give the corner a longer run than the central leading edge.
     strip = fair(0.564, 0.992, t)
     q = 1 - v
-    factor = (1 - t) / (1 - t + 0.14 * q) if t < 1.0 else 0.0
+    # Let the front return fold back gradually across the wider radius.
+    corner = 0.74 if d < 0 else 0.14
+    factor = (1 - t) / (1 - t + corner * q) if t < 1.0 else 0.0
     correction = q * v ** (18.0 - 5.0 * strip) * (1.0 + q * (9.0 - 1.5 * strip)) * factor
     return tuple(a + b * correction for a, b in zip(p, n))
 

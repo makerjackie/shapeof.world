@@ -3,7 +3,7 @@
 export const POLE_PAIRS = 4
 export const SLOT_COUNT = 48
 // The SVG scope, ceramic phase collars and moving AC tracers share one key.
-export const PHASE_COLORS = ['#ffab68','#75e8da','#a6baff'] as const
+export const PHASE_COLORS = ['#ce561a','#145b87','#58493e'] as const
 export const MOTOR = {x: 1725, y: 320, z: 20}
 export const AXLE = {x: 1450, y: 360}
 const HELIX = Math.PI / 9
@@ -26,7 +26,7 @@ export type DrivePose = {
 }
 
 /** A visual level, compressed for legibility. Only net chemical input
- * lights the descent probe. A stopped shaft and a full pack are both dark. */
+ * colours the descent probe. A stopped shaft and a full pack show no return. */
 export const recoveryLevel = (kw: number) => Math.sqrt(Math.max(0,Math.min(1,kw/60)))
 
 export function electricalPhase(angle: number, torque: number) {
@@ -39,7 +39,7 @@ export function phaseCurrent(phase: number, leg: number) {
 	return Math.cos(phase - leg * (2 * Math.PI / 3))
 }
 
-/** Compress only the brightness of the field drawing. It must switch off at
+/** Compress only the opacity of the field drawing. It must switch off at
  * zero current but remain legible during the very light load of steady travel.
  * Phase, current ratios, torque and power use the unscaled physical state. */
 export function fieldGain(torque: number) {

@@ -3,6 +3,7 @@
 //
 // The lesson runs through six steps (see STEPS). The song player opens on top of the last one from the menu, and
 // going to any step closes it.
+import { getSiteBgmController } from '~/lib/site-bgm'
 import { worldPrefersReducedMotion } from '~/lib/world-motion'
 
 import { arrange, type Arrangement, type Song } from './ukulele-arranger'
@@ -126,6 +127,7 @@ export class UkuleleController {
   private d: ControllerDeps
   private scene: UkuleleScene
   private player = new UkulelePlayer()
+  private unsubscribe?: () => void
   private songs: Array<Song> = SONGS.slice()
   private arrangements = new Map<string, Arrangement>()
   private line = lineArrangement()
@@ -165,6 +167,14 @@ export class UkuleleController {
       this.loadImports()
       this.player.onEnd = () => this.handleEnd()
       this.set({ look: deps.look, songs: this.songs.slice(), durations: this.songs.map((s) => this.arrangementFor(s).duration) })
+      const settings = getSiteBgmController()
+      const sync = () => {
+        const muted = settings.isMuted()
+        if (muted === this.ui.muted) return
+        this.set({ muted })
+      }
+      this.unsubscribe = settings.subscribe(sync)
+      sync()
       document.addEventListener('visibilitychange', this.onVisibility)
       this.last = performance.now()
       this.now = this.last / 1000
@@ -185,6 +195,7 @@ export class UkuleleController {
     this.cancel()
     this.keep.forEach(clearTimeout)
     if (this.toastTimer) clearTimeout(this.toastTimer)
+    this.unsubscribe?.()
     this.player.dispose()
     this.scene.dispose()
   }
@@ -445,8 +456,7 @@ export class UkuleleController {
 
   toggleMute() {
     this.d.registerInteraction()
-    this.player.setVolume(this.ui.muted ? 0.9 : 0)
-    this.set({ muted: !this.ui.muted })
+    getSiteBgmController().toggleMuted()
   }
 
   setLook(look: ThemeId) {

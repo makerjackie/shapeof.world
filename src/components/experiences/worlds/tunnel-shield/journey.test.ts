@@ -106,9 +106,10 @@ describe('tunnel-shield gestures', () => {
       j.dragPiece(1)
       run(0.316)
       expect(Math.floor(j.time)).toBe(n + 1)
-      expect(cues.filter((c) => c === 'land')).toHaveLength(n + 1)
+      expect(cues).toHaveLength(n + 1)
+      expect(cues[n]).toBe(n === 5 ? 'latch' : 'land')
     }
-    expect(cues.at(-1)).toBe('latch')
+    expect(cues).toEqual(['land', 'land', 'land', 'land', 'land', 'latch'])
     run(1)
     expect(j.time).toBeGreaterThan(6)
     expect(j.time).toBeLessThan(7)

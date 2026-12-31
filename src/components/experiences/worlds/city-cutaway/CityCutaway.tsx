@@ -7,6 +7,7 @@ import { useShareableState } from '~/components/experiences/useShareableState'
 import { Action, Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { Readout } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
+import { markWorldContact } from '~/lib/app-bridge'
 import { useIncomingShareState, useStormJourney } from '~/lib/storm-to-garage/journey'
 import { STORM_SECONDS } from '~/lib/storm-to-garage/rain'
 import { useWorldReducedMotion } from '~/lib/world-motion'
@@ -81,6 +82,7 @@ export function CityCutaway({ controls }: { controls: ExperienceControls }) {
   },[descending,reduced])
 
   const enter=useCallback((id:StepId)=>{
+    if(id==='lamp')markWorldContact()
     sample(waterAtStart(id))
     set(current=>{
       const next=visitStep(id,current)

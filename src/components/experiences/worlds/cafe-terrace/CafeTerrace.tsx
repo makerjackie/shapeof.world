@@ -12,6 +12,9 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { worldPath } from '~/lib/world-urls'
 import { worldPrefersReducedMotion } from '~/lib/world-motion'
 import paintingUrl from './art/painting.webp?url'
+import { haptic } from '~/lib/app-bridge'
+import { useWorldSounds } from '~/lib/use-world-sounds'
+import { recordings } from './recordings'
 import { PLACES, STEPS, chapterOf, drained, readPlace, viewOf, type Chapter, type PlaceId, type StepId } from './model'
 import { mount } from './runtime'
 import html from './stage.html?raw'
@@ -46,6 +49,23 @@ export function CafeTerrace({ controls }: { controls: ExperienceControls }) {
     element.addEventListener('cafe-failed', fail); element.addEventListener('cafe-ready', ready)
     return () => { element.removeEventListener('cafe-failed', fail); element.removeEventListener('cafe-ready', ready) }
   }, [tell])
+  const sound = useWorldSounds(recordings)
+  const previous = useRef<PlaceId | undefined>(undefined)
+  useEffect(() => {
+    if (step !== 'walk' || failed) {
+      previous.current = undefined
+      sound.stop()
+      return
+    }
+    const level = { table: 1, street: .78, lane: .4, roofs: .25 }[spot]
+    sound.bed('terrace', level, 1, 1300 + 7400 * level)
+    if (previous.current !== spot) {
+      haptic('tick', .42)
+      sound.play(spot === 'table' ? 'cup' : 'step', .89)
+      previous.current = spot
+    }
+  }, [sound, step, spot, failed])
+
   // The street follows the page: where to stand, whether the visitor walks, how much yellow is left.
   useEffect(() => { tell('view', { name: viewOf(step, spot) }) }, [step, spot, tell])
   useEffect(() => { tell('walk', { on: step === 'walk' }) }, [step, tell])

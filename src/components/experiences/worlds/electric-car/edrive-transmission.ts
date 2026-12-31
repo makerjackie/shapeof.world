@@ -61,7 +61,7 @@ function gear(m: Machining, stage: Stage, line: number, pinion: boolean) {
 		m.ring(15, rim+.15, z-width/2+1, z+width/2-1, steel,40,1.6)
 		m.ring(14, rim-4, z-width/2-1, z+width/2+1, alloy,40,1)
 		// Enamel witness marks share the shaft transform, never the housing.
-		m.box(0,21,z-width/2-1.6,5,10,1.8,stage===FIRST?0xffa238:0x4e9ce9)
+		m.box(0,21,z-width/2-1.6,5,10,1.8,stage===FIRST?0xffa238:0x2468a1)
 		return
 	}
 	const big = stage === FINAL
@@ -90,7 +90,7 @@ function gear(m: Machining, stage: Stage, line: number, pinion: boolean) {
 	m.ring(hub-3,hub-1,z-width/2-2.3,z-width/2-2,steel,48)
 	m.ring(hub,hub+2,z-9,z-8,bright,64)
 	m.box(hub+5,-1.25,z-9.5,8,2.5,2,copper)
-	m.box(0,rim-5,z-width/2-1.25,8,14,2.7,big?0x37e6be:0x4e9ce9)
+	m.box(0,rim-5,z-width/2-1.25,8,14,2.7,big?0xe87523:0x2468a1)
 }
 
 // Darken the valleys between teeth and the recess behind each boss. The

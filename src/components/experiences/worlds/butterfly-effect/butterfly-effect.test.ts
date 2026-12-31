@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { decimal, solve, STEP, type Run } from './lorenz'
 import { drawn, shapeIn, step, thrown, oldShape } from './old-links'
-import { strike } from './sound'
+import { recordings } from './recordings'
 import { deskPose, HALF, HEAD, kindOf, lift, paperLength, PITCH, PLATES, project, REACH, RISE, ROLL, TOP, WINGS, wingsPose, YAW } from './view'
 import { AHEAD, copied, DAYS, FEWEST, forecast, goOn, KNOWN, LONG, MEMBERS, MORNINGS, MOST, NEAR, partsOn, START } from './weather'
 
@@ -162,11 +162,12 @@ describe('links from before', () => {
 })
 
 describe('the sound of printing', () => {
-  it('strikes at once, stays in range and ends in silence', () => {
-    for (const [voice, seconds] of [['key', .13], ['notch', .07], ['bell', 1.3]] as const) {
-      const out = new Float32Array(Math.ceil(48000 * seconds)); strike(voice, 2, out, 48000)
-      const peak = (from: number, to: number) => out.slice(from, to).reduce((most, v) => Math.max(most, Math.abs(v)), 0)
-      expect(peak(0, out.length), voice).toBeLessThan(2); expect(peak(0, 480), voice).toBeGreaterThan(.1); expect(Math.abs(out.at(-1)!), voice).toBeLessThan(.01)
+  it('cuts individual keys and notches short and lets the return bell decay', () => {
+    for (const voice of [recordings.key, recordings.notch]) {
+      expect(voice).toHaveLength(3)
+      for (const { cut: [start, end] } of voice) expect(end - start).toBeLessThan(.25)
     }
+    const [start, end] = recordings.bell.cut
+    expect(end - start).toBeGreaterThan(.25)
   })
 })

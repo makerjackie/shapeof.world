@@ -4,7 +4,7 @@ import { HospitalSound, type HospitalCue } from '../sound'
 import { LAB } from './path'
 import { beatNumber, pulseRate, vitalTrace } from '../monitor'
 
-/** Exercise the actual synthesized PCM and contact logic without a speaker or a browser. */
+/** Exercise the decoded cuts, ECG tone and contact logic without a speaker or a browser. */
 function fixture() {
   const document = { hidden: false }
   const close = vi.fn(async () => {}), suspend = vi.fn(async () => {}), resume = vi.fn(async () => {})
@@ -19,6 +19,8 @@ function fixture() {
     close = close
     suspend = suspend
     resume = resume
+    decodeAudioData = async () => ({ duration: 31 })
+    createChannelSplitter = () => node()
     createGain = () => ({ ...node(), gain: param() })
     createBufferSource = () => ({ ...node(), start, stop, playbackRate: param() })
     createBiquadFilter = () => ({ ...node(), frequency: param(), Q: param() })
@@ -33,7 +35,11 @@ function fixture() {
   }
   vi.stubGlobal('document', document)
   vi.stubGlobal('window', { AudioContext: Context })
-  return { audio: new HospitalSound(), start, stop, close, suspend, resume, document, buffers }
+  vi.stubGlobal('AudioContext', Context)
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) })))
+  vi.stubGlobal('navigator', { userActivation: { hasBeenActive: true } })
+  const ready = () => new Promise<void>(resolve => setTimeout(resolve, 0))
+  return { ready, audio: new HospitalSound(), start, stop, close, suspend, resume, document, buffers }
 }
 
 afterEach(() => {
@@ -43,21 +49,22 @@ afterEach(() => {
 })
 
 describe('Hospital Foley', () => {
-  it('cuts pending sounds on pause and prevents a jump across a contact from replaying it', () => {
-    const { audio, stop } = fixture()
+  it('cuts pending sounds on pause and prevents a jump across a contact from replaying it', async () => {
+    const { audio, stop, ready } = fixture()
     audio.unlock()
-    audio.cue('vehicle')
+    await ready()
+    audio.cue('door')
     audio.update(0, { zone: 'lab', progress: LAB.read - .001 })
     audio.interrupt()
     audio.interrupt()
-    expect(stop).toHaveBeenCalledOnce()
+    expect(stop).toHaveBeenCalledTimes(2)
     const cue = vi.spyOn(audio, 'cue')
     audio.update(.05, { zone: 'lab', progress: LAB.read })
     expect(cue).not.toHaveBeenCalled()
     audio.close()
   })
 
-  it('waits for sound activation, gates hidden or muted playback, and releases once', () => {
+  it('waits for sound activation, gates hidden or muted playback, and releases once', async () => {
     const f = fixture()
     f.audio.cue('lift')
     f.document.hidden = true
@@ -65,33 +72,37 @@ describe('Hospital Foley', () => {
     expect(f.start).not.toHaveBeenCalled()
     f.document.hidden = false
     f.audio.unlock()
+    await f.ready()
     f.audio.cue('click')
     f.audio.cue('click')
     expect(f.buffers).toHaveLength(1)
     f.document.hidden = true
     f.audio.visibility()
     expect(f.stop).toHaveBeenCalledOnce()
-    expect(f.suspend).toHaveBeenCalledOnce()
+    expect(f.start).toHaveBeenCalledOnce()
     f.document.hidden = false
     f.audio.visibility()
-    expect(f.resume).toHaveBeenCalledOnce()
+    expect(f.start).toHaveBeenCalledOnce()
     setWorldAudioMuted(true)
     f.audio.cue('report')
+    expect(f.start).toHaveBeenCalledOnce()
     expect(f.buffers).toHaveLength(1)
     f.audio.close()
     f.audio.close()
     expect(f.close).toHaveBeenCalledOnce()
   })
 
-  it('ends in-flight effects before closing or reopening the mix', () => {
+  it('ends in-flight effects before closing or reopening the mix', async () => {
     const f = fixture()
     f.audio.unlock()
+    await f.ready()
     f.audio.cue('report')
     f.audio.close()
     f.audio.close()
     expect(f.stop).toHaveBeenCalledOnce()
     expect(f.close).toHaveBeenCalledOnce()
     f.audio.unlock()
+    await f.ready()
     f.audio.cue('click')
     f.audio.close()
     expect(f.stop).toHaveBeenCalledTimes(2)
@@ -123,7 +134,7 @@ describe('Hospital Foley', () => {
     const cue = vi.spyOn(audio, 'cue')
     for (let f = 0; f <= 600; f++) {
       const t = f / 60
-      audio.update(t, { zone: 'ward' })
+      audio.update(t, { zone: 'ward', monitor: true })
       if (f && beatNumber(t) !== beatNumber(t - 1 / 60)) {
         expect(Math.max(vitalTrace(0, t), vitalTrace(0, t - 1 / 60))).toBeGreaterThan(.34)
       }
@@ -131,24 +142,27 @@ describe('Hospital Foley', () => {
     expect(cue).toHaveBeenCalledTimes(pulseRate / 6)
     expect(cue.mock.calls.every(([key]) => key === 'pulse')).toBe(true)
     audio.update(12, { zone: 'ward' })
-    audio.update(12.4, { zone: 'ward', moving: false })
+    audio.update(12.4, { zone: 'ward', monitor: true, moving: false })
+    // The whole ward must not pulse when the monitor is out of focus.
+    for (let i = 1; i <= 50; i++) audio.update(12.4 + i / 10, { zone: 'ward' })
     expect(cue).toHaveBeenCalledTimes(pulseRate / 6)
     audio.close()
   })
 
-  it('synthesizes each mechanical effect with finite, non-clipping levels', () => {
-    const { audio, buffers } = fixture()
-    const cues: HospitalCue[] = ['lift', 'vehicle', 'report', 'arrival', 'door', 'click', 'barcode', 'slice', 'switch', 'pulse']
-    for (const cue of cues) {
-      audio.unlock()
-      audio.cue(cue)
-      audio.close()
-    }
-    expect(buffers).toHaveLength(cues.length)
-    for (const buffer of buffers) {
-      const peak = buffer.reduce((max, value) => Math.max(max, Math.abs(value)), 0)
-      expect(peak).toBeGreaterThan(0.001)
-      expect(peak).toBeLessThan(1)
-    }
+  it('shares the voice limit across clips and an exact 793 Hz ECG marker', async () => {
+    const { audio, buffers, start, ready } = fixture()
+    const cues: HospitalCue[] = ['lift', 'report', 'arrival', 'door', 'click', 'barcode', 'slice', 'switch', 'pulse']
+    audio.unlock()
+    await ready()
+    for (const cue of cues) audio.cue(cue)
+    expect(start).toHaveBeenCalledTimes(cues.length)
+    expect(buffers).toHaveLength(1)
+    const pulse = buffers[0]
+    const peak = pulse.reduce((max, v) => Math.max(max, Math.abs(v)), 0)
+    expect(peak).toBeGreaterThan(.22)
+    expect(peak).toBeLessThan(.3)
+    const cycles = pulse.reduce((n, v, i) => n + Number(v > 0 && pulse[i-1] <= 0), 0)
+    expect(Math.abs(cycles - .091 * 793)).toBeLessThan(1)
+    audio.close()
   })
 })

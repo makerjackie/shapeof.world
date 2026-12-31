@@ -1,4 +1,4 @@
-import { ignitionAdvance, valveLift, wrapDegrees } from './model'
+import { ignitionAdvance, wrapDegrees } from './model'
 import { VEHICLE_SPEC as S, type CylinderNumber, type Gear } from './vehicle-spec'
 import type { ShiftPhase } from './transmission-model'
 
@@ -105,6 +105,16 @@ export function meshPulsePhase(radians: number, teeth: number) {
 	return (radians * teeth) / TAU
 }
 
+function isPanel(e: Pulse) {
+	return e.kind === 'latch' || e.kind === 'clip' || e.kind === 'notch' || e.kind === 'clunk'
+}
+
+export function panelContacts(f: MotorFrame, p: MotorFrame) {
+	const events: Pulse[] = []
+	mechanismEvents(events, f, p, 0)
+	return events.filter(isPanel)
+}
+
 function mechanismEvents(events: Pulse[], f: MotorFrame, p: MotorFrame, dt: number) {
 	const hit = (kind: PulseName, level: number, at = 0.5) => events.push({ kind, level, at })
 	if (p.view !== f.view) return
@@ -119,7 +129,9 @@ function mechanismEvents(events: Pulse[], f: MotorFrame, p: MotorFrame, dt: numb
 			if (!count || count > 80 * dt) return
 			const start = from * Math.sign(to - from)
 			for (let n = Math.floor(start) + 1; n <= start + count; n++) {
-				hit('mesh', level * (1 - clamp((count / dt - 35) / 45)), (n - start) / count)
+				// A lone tooth moved by hand should remain audible. At speed the
+				// continuous mesh takes over before discrete contacts disappear.
+				hit('mesh', level * (f.rpm ? 1 : 2) * (1 - clamp((count / dt - 45) / 35)), (n - start) / count)
 			}
 		}
 		teeth(p.primary, f.primary, 0.33)
@@ -186,9 +198,9 @@ class Mode {
 export class MotorVoice {
 	private clock = new CrankEvents()
 	private previous?: MotorFrame
-	private block = new Mode(107, 0.022)
+	private block = new Mode(107, 0.011)
 	private head = new Mode(284, 0.01)
-	private pipe = new Mode(79, 0.031)
+	private pipe = new Mode(79, 0.007)
 	private manifold = new Mode(191, 0.012)
 	private casing = new Mode(547, 0.008)
 	private valve = new Mode(1670, 0.005)
@@ -201,7 +213,6 @@ export class MotorVoice {
 	private duck = 0
 	private crack = 0
 	private pistonAir = 0
-	private front = 0
 	private seed = 92369
 	private burn = 0
 	private vent = 0
@@ -239,7 +250,7 @@ export class MotorVoice {
 		return fresh
 	}
 
-	render(f: MotorFrame, dt: number, left: Float32Array, right: Float32Array) {
+	render(f: MotorFrame, dt: number, left: Float32Array, right: Float32Array, recorded = false) {
 		const p = this.previous ?? f
 		this.previous = f
 		const events = this.clock.between(f, dt)
@@ -260,21 +271,20 @@ export class MotorVoice {
 			((engine ? 1 : gearbox ? 0.37 : road ? 0.09 : f.view === 'panel' ? 0.06 : 0.78) * load * (1 - 0.76 * opened)) /
 			Math.sqrt(1 + slowRpm / 2500)
 		const slow = engine ? 1 - clamp((slowRpm - 120) / 300) : 0
+		// At ×40 and ×400 each spark is isolated. Keep its short metal
+		// resonances but never retrigger a wash of air or a tyre thud.
+		const normalSpeed = f.slowdown === 1
 		const speed = clamp(Math.sqrt(Math.abs(f.speedKmh) / 90))
 		const tyre = ((wheel ? 0.88 : axle ? 0.38 : road ? 0.61 : gearbox ? 0.16 : 0) * speed) / Math.pow(f.slowdown, 0.2)
 		const rubbing = f.view === 'brake' || overrun ? clamp(f.pressureBar / 95) * speed * f.padContact : 0
 		const travel = Math.abs(f.explode - p.explode) + Math.abs(f.parts - p.parts)
-		const turn = axle || wheel ? Math.abs(f.steerAngle - p.steerAngle) / 3500 : 0
+		const turn = axle || wheel ? Math.abs(f.steerAngle - p.steerAngle) / 36 : 0
 		const movement = f.view === p.view ? clamp((travel + turn) / Math.max(0.001, dt)) : 0
-		const flow = Math.abs(Math.sin((f.angle * Math.PI) / 180))
-		const intake = valveLift(f.angle, 'intake') / E.timing.intake.maxLift
-		const venting = valveLift(f.angle, 'exhaust') / E.timing.exhaust.maxLift
-		const air = overrun ? f.clutch * (0.07 + 0.16 * flow * intake) * clamp(slowRpm / 800)
-			: amplitude * (single && slowRpm < 180 ? 0.012 + flow * (intake * 0.33 + venting * 0.2) : 0.09 + 0.24 * clamp(slowRpm / 2700))
-		// Perspective follows the current part. At the contact patch, suppress
-		// gear chatter and gently modulate tyre noise with the two wheel phases.
-		const tyreL = wheel ? 1 + 0.14 * Math.sin(TAU * f.secondary) : 1
-		const tyreR = wheel ? 1 + 0.14 * Math.sin(TAU * f.primary) : 1
+		// Spreading the simulated stroke over several seconds used to turn
+		// the intake into a loud inhale/exhale. Keep the real valve events
+		// but drive the continuous hiss only by shaft speed, never by phase.
+		const air = overrun ? .11 * f.clutch * clamp(slowRpm / 800)
+			: amplitude * (.09 * clamp(slowRpm / 400) + .24 * clamp(slowRpm / 2700))
 		const mesh = f.view === p.view && (gearbox || axle)
 		const primary = mesh ? f.primary - p.primary : 0
 		const secondary = mesh && p.gear === f.gear ? f.secondary - p.secondary : 0
@@ -297,14 +307,16 @@ export class MotorVoice {
 				bump = 0,
 				arc = 0
 			while (next < events.length && events[next].at <= t) {
-				const { kind, level } = events[next++]
+				const event = events[next++]
+				if (recorded && isPanel(event)) continue
+				const { kind, level } = event
 				const v = level * amplitude
 				switch (kind) {
 					case 'spark':
-						arc += v * (0.26 + slow * (single ? 1.58 : 0.46))
+						arc += v * (0.26 + slow * (single ? 1 : 0.42))
 						break
 					case 'fire':
-						burst += v * (1 + slow * (single ? 0.78 : 0.34))
+						burst += v * (1 + slow * 0.24)
 						break
 					case 'exhaust':
 						exhaust += v * (single ? 0.56 : 1)
@@ -313,7 +325,7 @@ export class MotorVoice {
 						tick += v * (engine ? 0.7 : 0.2)
 						break
 					case 'mesh':
-						tooth += level
+						tooth += level * (f.rpm ? 1 : 5)
 						break
 					case 'notch':
 						notch += level
@@ -325,17 +337,17 @@ export class MotorVoice {
 						bump += level
 						break
 					case 'pedal':
-						this.pistonAir += level
-						tick += 0.34 * level
-						bump += 0.29 * level
+						this.pistonAir += 2.8 * level
+						tick += .94 * level
+						bump += .81 * level
 						break
 					case 'pad':
 						bump += 0.66 * level
 						tooth += 0.82 * level
 						break
 					case 'latch':
-						bump += 0.54 * level
-						clunk += 0.48 * level
+						bump += 0.68 * level
+						clunk += 0.62 * level
 						break
 					case 'clip':
 						tick += 0.65 * level
@@ -348,9 +360,9 @@ export class MotorVoice {
 			this.air += 0.33 * (noise - this.air)
 			this.rumble += 0.064 * (noise - this.rumble)
 			const grit = noise - this.air
-			this.burn = this.burn * 0.993 + burst
-			this.vent = this.vent * 0.996 + exhaust
-			this.snap = this.snap * 0.982 + tick + arc + 0.58 * tooth
+			this.burn = this.burn * 0.993 + (normalSpeed ? burst : 0)
+			this.vent = this.vent * 0.996 + (normalSpeed ? exhaust : 0)
+			this.snap = this.snap * 0.982 + (normalSpeed ? tick + arc + 0.58 * tooth : 0)
 			// A loaded sleeve or latch makes a dry strike, then its spring seats
 			// ~16 ms later. Keep these distinct from ordinary tooth contacts.
 			const rebound = this.latch[(this.tap - 385) & 511]
@@ -358,7 +370,6 @@ export class MotorVoice {
 			this.latch[this.tap] = strike
 			this.crack = this.crack * 0.993 + strike + 0.49 * rebound
 			this.duck = Math.max(this.duck * 0.99939, strike)
-			this.front = this.front * 0.997 + burst * slow
 			tick += arc
 			this.motion += 0.0016 * (movement - this.motion)
 			this.intake += 0.002 * (air - this.intake)
@@ -366,10 +377,10 @@ export class MotorVoice {
 			this.pistonAir *= 0.99948
 			this.rolling += 0.001 * (tyre - this.rolling)
 			this.gain += 0.001 * (0.74 + 0.44 * close - this.gain)
-			const knock = burst + strike * 0.87 + 0.041 * this.burn * noise + 0.053 * this.front * noise
+			const knock = burst + strike * 0.87 + 0.041 * this.burn * noise
 			const blast = exhaust + 0.046 * this.vent * noise
-			const base = 0.24 * this.block.ring(knock) + 0.15 * this.head.ring(knock + 0.24 * tooth)
-			const tail = 0.24 * this.pipe.ring(blast) + 0.14 * this.manifold.ring(blast)
+			const base = 0.24 * this.block.ring(normalSpeed ? knock : 0.34 * knock) + 0.15 * this.head.ring(knock + 0.24 * tooth)
+			const tail = 0.13 * this.pipe.ring(normalSpeed ? blast : 0.25 * blast) + 0.14 * this.manifold.ring(blast)
 			const metal =
 				0.13 * this.casing.ring(0.32 * burst + 0.7 * tooth + clunk + 0.28 * tick) +
 				0.112 * this.valve.ring(0.34 * clunk + tick + tooth + 0.019 * this.brake * grit) +
@@ -383,13 +394,12 @@ export class MotorVoice {
 				0.062 * this.shudder.ring(0.095 * this.brake * grit) +
 				0.28 * this.pistonAir * (this.rumble - 0.5 * this.air)
 			const asphalt =
-				this.rolling * (0.35 * this.rumble + 0.058 * this.air) + 0.49 * this.rubber.ring(bump + 0.72 * strike + 0.62 * slow * burst)
+				this.rolling * (0.35 * this.rumble + 0.058 * this.air) + 0.49 * this.rubber.ring(bump + 0.72 * strike)
 			const dry =
 				base +
 				(1 - 0.44 * this.duck) * gears +
 				metal +
 				contact +
-				0.23 * this.front * this.air +
 				0.11 * this.burn * this.air +
 				0.17 * this.snap * grit +
 				0.065 * this.vent * this.air
@@ -400,8 +410,8 @@ export class MotorVoice {
 			this.tap = (this.tap + 1) & 511
 			const hf = 0.18 + 0.61 * close
 			const body = tail * (1 - 0.42 * this.duck)
-			this.lowL += hf * (dry + asphalt * tyreL + body * 0.88 + airNoise * 1.18 + 0.14 * a - this.lowL)
-			this.lowR += hf * (dry + asphalt * tyreR + body * 1.07 + airNoise * 0.86 + 0.13 * b - this.lowR)
+			this.lowL += hf * (dry + asphalt + body * 0.88 + airNoise * 1.18 + 0.14 * a - this.lowL)
+			this.lowR += hf * (dry + asphalt + body * 1.07 + airNoise * 0.86 + 0.13 * b - this.lowR)
 			this.dcL += 0.006 * (this.lowL - this.dcL)
 			this.dcR += 0.006 * (this.lowR - this.dcR)
 			left[i] = 0.86 * Math.tanh(this.gain * (this.lowL - this.dcL))
