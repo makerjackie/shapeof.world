@@ -27,6 +27,10 @@ describe('world assets from R2', () => {
       expect(bucket.get).not.toHaveBeenCalled()
     },
   )
+  it('serves the calm room of the app, which is no world', async () => {
+    const bucket = bucketWith({ ...stored, body: new Response('song').body! })
+    expect((await handleWorldAsset(new Request('https://shapeof.world/assets/calm/v1/harp-rest.m4a'), bucket)).status).toBe(200)
+  })
   it('answers 304 when the precondition fails and 404 for missing keys', async () => {
     const { body: _body, ...metadataOnly } = stored
     expect((await handleWorldAsset(new Request('https://shapeof.world/assets/car-teardown/v2/car.glb'), bucketWith(metadataOnly))).status).toBe(304)

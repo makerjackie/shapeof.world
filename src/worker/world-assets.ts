@@ -2,6 +2,9 @@ import registered from '../data/generated/world-soundtrack.json'
 
 type AssetBucket = Pick<R2Bucket, 'get'>
 
+/** Rooms of the app that are no worlds and keep their files in the same place. */
+const ROOMS: readonly string[] = ['calm', 'lead']
+
 /**
  * Serves `/assets/<world-id>/v<n>/…` from R2 for paths that are not static files:
  * models, textures, sound. Every world in the catalogue may keep files there.
@@ -14,7 +17,7 @@ export async function handleWorldAsset(request: Request, bucket: AssetBucket | u
   }
   const key = new URL(request.url).pathname.slice('/assets/'.length)
   const world = key.match(/^([a-z0-9-]+)\/v\d+\/[A-Za-z0-9/._-]+$/)?.[1]
-  if (!world || key.includes('..') || !Object.hasOwn(registered.worlds, world)) return fail(404)
+  if (!world || key.includes('..') || !(Object.hasOwn(registered.worlds, world) || ROOMS.includes(world))) return fail(404)
   if (!bucket) return fail(503)
   const partial = request.headers.has('range')
   const object = await bucket.get(key, { onlyIf: request.headers, ...(partial ? { range: request.headers } : {}) })
