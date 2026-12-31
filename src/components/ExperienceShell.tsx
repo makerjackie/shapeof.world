@@ -52,6 +52,7 @@ import { worldThumbnail } from '~/lib/posters'
 import { userFacingSources } from '~/lib/world-sources'
 import { attributedShareUrl } from '~/lib/share-url'
 import { withShareState } from '~/lib/share-state'
+import { clearView, type ClearView } from '~/lib/clear-view'
 import { learnRhythm } from '~/lib/frame-pace'
 import {
   exitMobileBrowserFullscreen,
@@ -61,6 +62,13 @@ import { warmWorldOnIntent, worldIntentHandlers } from '~/lib/world-prefetch'
 import { useAtlas } from '~/state/atlas'
 import { useExploration } from '~/lib/exploration'
 import '~/styles/experience-single-row.css'
+
+/** The clear view stays on from world to world for as long as this visit lasts. */
+const CLEAR = 'sow.clear', CLEAR_TOLD = 'sow.clear-told'
+/** With a finger a world is a picture first, for so long; its words come after it. */
+const PICTURE_MS = 1900
+const remembered = (store: 'sessionStorage' | 'localStorage', key: string) => { try { return window[store].getItem(key) === '1' } catch { return false } }
+const remember = (store: 'sessionStorage' | 'localStorage', key: string, on: boolean) => { try { if (on) window[store].setItem(key, '1'); else window[store].removeItem(key) } catch { /* Then it is chosen again. */ } }
 
 /** The follow prompt waits for the last story step or this long on the page. */
 const FOLLOW_PROMPT_DWELL_MS = 180_000
@@ -174,7 +182,10 @@ function ExperienceShellView({
   const [introOpen, setIntroOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const [morePosition, setMorePosition] = useState({ top: 64, right: 12 })
+  // Chosen with the clear button, and whether the words are away just now: a tap calls them back for a while.
+  const [clearOn, setClearOn] = useState(false)
   const [overlaysHidden, setOverlaysHidden] = useState(false)
+  const [clearTip, setClearTip] = useState(false)
   const [guideAutoplay, setGuideAutoplayPlaying] = useState(false)
   const [essentialChrome, setEssentialChrome] = useState(experiencePolicy.shellMode === 'standard')
   const moreButtonRef = useRef<HTMLButtonElement>(null)
@@ -186,6 +197,8 @@ function ExperienceShellView({
   const sourcesButtonRef = useRef<HTMLButtonElement>(null)
   const compactSourcesButtonRef = useRef<HTMLButtonElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
+  const pageRef = useRef<HTMLElement>(null)
+  const viewRef = useRef<ClearView | null>(null)
   const browserFullscreenOwnedRef = useRef(false)
   const immersiveRequestedRef = useRef(false)
   const { nextIssue, nextKind, nextWorld, pathPosition, worldIssues, films = [] } = navigation
@@ -276,7 +289,39 @@ function ExperienceShellView({
     setOverlaysHidden(captureMode)
     setGuideAutoplayPlaying(false)
     setGuideAutoplay(world.id, false)
+    if (captureMode || !pageRef.current) return
+
+    const byFinger = window.matchMedia('(hover: none) and (pointer: coarse)').matches
+    const view = clearView(pageRef.current, { around: () => {}, bare: setOverlaysHidden }, byFinger ? '.experience-header' : '')
+    const clear = byFinger && remembered('sessionStorage', CLEAR)
+    viewRef.current = view
+    setClearOn(clear)
+    if (byFinger) view.arrive()
+    view.clear(clear)
+    // Its cover gives way once the world draws.
+    const stage = stageRef.current
+    let coming = window.setTimeout(() => view.come(0), 9_000)
+    const watcher = new MutationObserver(() => {
+      if (stage?.querySelector('[data-opening-note], .canvas-loading--poster[data-phase="hold"]') || !stage?.querySelector('.wk, .scoped-world-stage, canvas')) return
+      watcher.disconnect()
+      window.clearTimeout(coming)
+      view.come(PICTURE_MS)
+      coming = window.setTimeout(view.alive, 500)
+    })
+    if (stage) watcher.observe(stage, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-phase'] })
+    return () => {
+      watcher.disconnect()
+      window.clearTimeout(coming)
+      view.stop()
+      viewRef.current = null
+    }
   }, [world.id])
+
+  useEffect(() => {
+    if (!clearTip) return
+    const timer = window.setTimeout(() => setClearTip(false), 2_500)
+    return () => window.clearTimeout(timer)
+  }, [clearTip])
 
   useEffect(() => {
     if (!moreOpen) return
@@ -379,7 +424,7 @@ function ExperienceShellView({
 
   // Escape also brings the controls back after the picture-only view.
   useEffect(() => {
-    if (!overlaysHidden) return
+    if (!clearOn) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return
       event.preventDefault()
@@ -387,7 +432,7 @@ function ExperienceShellView({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [overlaysHidden])
+  }, [clearOn])
 
   // The follow chip sits over the bottom controls, so it waits until the visitor
   // has finished this world's story or has stayed for a few minutes.
@@ -542,8 +587,14 @@ function ExperienceShellView({
   }
 
   function toggleImmersive() {
-    const next = !overlaysHidden
+    const next = !clearOn
     setMoreOpen(false)
+    setClearOn(next)
+    remember('sessionStorage', CLEAR, next)
+    if (next && window.matchMedia('(hover: none) and (pointer: coarse)').matches && !remembered('localStorage', CLEAR_TOLD)) {
+      remember('localStorage', CLEAR_TOLD, true)
+      setClearTip(true)
+    }
     immersiveRequestedRef.current = next
     if (next) {
       setIntroOpen(false)
@@ -559,7 +610,7 @@ function ExperienceShellView({
       browserFullscreenOwnedRef.current = false
       void exitMobileBrowserFullscreen()
     }
-    setOverlaysHidden(next)
+    viewRef.current?.clear(next)
     if (!next) {
       setGuideAutoplay(world.id, false)
       setGuideAutoplayPlaying(false)
@@ -568,7 +619,11 @@ function ExperienceShellView({
 
   function toggleCinemaPlay() {
     const next = !guideAutoplay
-    if (next && !overlaysHidden) setOverlaysHidden(true)
+    setMoreOpen(false)
+    if (next && !clearOn) {
+      setClearOn(true)
+      viewRef.current?.clear(true)
+    }
     setGuideAutoplay(world.id, next)
     setGuideAutoplayPlaying(next)
     trackEvent({
@@ -666,6 +721,16 @@ function ExperienceShellView({
     )
   }
 
+  /** Words and buttons leave; what is left is the picture (src/lib/clear-view.ts). */
+  function renderClearButton() {
+    const label = clearOn ? t('experience.overlays.show') : t('experience.overlays.hide')
+    return (
+      <button type="button" className="experience-header-icon experience-overlay-toggle" onClick={toggleImmersive} aria-pressed={clearOn} title={label} aria-label={label}>
+        {clearOn ? <CornersIn aria-hidden="true" weight="regular" /> : <CornersOut aria-hidden="true" weight="regular" />}
+      </button>
+    )
+  }
+
   /** Opens what this world is about and where its facts and pictures come from. */
   function renderSourcesButton(buttonRef: RefObject<HTMLButtonElement | null>) {
     return (
@@ -753,11 +818,13 @@ function ExperienceShellView({
 
   return (
     <main
+      ref={pageRef}
       className="experience-page"
       data-world-id={world.id}
       data-shell-mode={experiencePolicy.shellMode}
       data-entry-mode={experiencePolicy.entryMode}
       data-essential-chrome={essentialChrome ? 'true' : 'false'}
+      data-clear={clearOn ? 'true' : 'false'}
       data-overlays-hidden={overlaysHidden ? 'true' : 'false'}
       data-guide-autoplay={guideAutoplay ? 'true' : 'false'}
       data-panel-open={introOpen || moreOpen || shareOpen ? 'true' : 'false'}
@@ -791,20 +858,9 @@ function ExperienceShellView({
           {/* What it is and where it comes from stays one tap away, next to
               sharing. Neither belongs behind the More menu. */}
           {renderSourcesButton(sourcesButtonRef)}
-          {renderShareButton()}
           <SiteBgmToggle />
-          <button
-            type="button"
-            className="experience-header-icon experience-overlay-toggle"
-            onClick={toggleImmersive}
-            aria-pressed={overlaysHidden}
-            title={overlaysHidden ? t('experience.overlays.show') : t('experience.overlays.hide')}
-            aria-label={overlaysHidden ? t('experience.overlays.show') : t('experience.overlays.hide')}
-          >
-            {overlaysHidden
-              ? <CornersIn aria-hidden="true" weight="regular" />
-              : <CornersOut aria-hidden="true" weight="regular" />}
-          </button>
+          {renderClearButton()}
+          {renderShareButton()}
           <LocaleToggle compact />
           {renderMoreButton(moreButtonRef, 'experience-more-button')}
           {/* 沉浸角标：播放 = 自动把 GuideTour 整段演完，像动态科普片 */}
@@ -834,13 +890,17 @@ function ExperienceShellView({
 
         <div className="experience-mobile-toolbar">
           {renderSourcesButton(compactSourcesButtonRef)}
-          {renderShareButton(' experience-mobile-share')}
+          {/* The same three, in the same order, as in the app: sound, clear, share. */}
           <SiteBgmToggle className="experience-header-icon experience-mobile-sound" />
+          {renderClearButton()}
+          {renderShareButton(' experience-mobile-share')}
           {renderMoreButton(compactMoreButtonRef, 'experience-mobile-more-button')}
           {explorationActive && renderExplorationNext(true)}
           {!explorationActive && renderNextLink('toolbar')}
         </div>
       </header>
+
+      {clearTip && <p className="experience-clear-tip" role="status">{t('experience.overlays.tip')}</p>}
 
       <div
         className="experience-more-layer"
@@ -874,11 +934,13 @@ function ExperienceShellView({
           </div>
           {!atlas.storageAvailable && <p role="alert">{t('progress.storageError')}</p>}
           <div className="experience-more-actions">
-            {/* Phones keep these two here, so the top row has room to breathe. */}
-            <button type="button" className="experience-more-action experience-more-narrow-only" onClick={toggleImmersive}>
-              <CornersOut aria-hidden="true" weight="regular" />
-              <span>{t('experience.overlays.hide')}</span>
-            </button>
+            {/* Phones keep these here, so the top row has room to breathe. */}
+            {capabilities.hasGuide && (
+              <button type="button" className="experience-more-action experience-more-narrow-only" onClick={toggleCinemaPlay}>
+                {guideAutoplay ? <Pause aria-hidden="true" weight="regular" /> : <Play aria-hidden="true" weight="regular" />}
+                <span>{guideAutoplay ? t('experience.cinema.pause') : t('experience.cinema.play')}</span>
+              </button>
+            )}
             <button type="button" className="experience-more-action experience-more-narrow-only" lang={locale === 'zh' ? 'en' : 'zh-CN'}
               onClick={() => { closeMore(); setLocale(locale === 'zh' ? 'en' : 'zh') }}>
               <Translate aria-hidden="true" weight="regular" />

@@ -17,10 +17,12 @@ type Props = {
   nativeLocale?: boolean
   /** Let the picture run under the site header. Controls then start at --experience-safe-top. */
   fullBleed?: boolean
+  /** What is not picture: titles, bars, buttons. They leave in the clear view (src/lib/clear-view.ts). */
+  words?: string
   dictionary: Record<string, string>
 }
 
-export function ScopedWorld({ id, label, controls, html, css, mount, dictionary, audio = false, nativeLocale = false, fullBleed = false }: Props) {
+export function ScopedWorld({ id, label, controls, html, css, mount, dictionary, audio = false, nativeLocale = false, fullBleed = false, words = '[data-experience-overlay]' }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const interaction = useRef(controls.registerInteraction)
   interaction.current = controls.registerInteraction
@@ -33,7 +35,7 @@ export function ScopedWorld({ id, label, controls, html, css, mount, dictionary,
     const translate = createWorldTranslator(locale, dictionary)
     const root = element.shadowRoot ?? element.attachShadow({ mode: 'open' })
     const style = document.createElement('style')
-    style.textContent = translate(css)
+    style.textContent = `${translate(css)}\n.world-wordless :is(${words}) { opacity: 0 !important; pointer-events: none !important; }`
     const body = document.createElement('div')
     body.className = 'world-document'
     body.lang = locale === 'en' ? 'en' : 'zh-CN'
@@ -41,9 +43,12 @@ export function ScopedWorld({ id, label, controls, html, css, mount, dictionary,
     root.replaceChildren(style, body)
     const runtime = createScopedRuntime(root, body, translate)
     const shell = element.closest('.experience-page')
-    const syncShell = () => { body.classList.toggle('world-immersive', shell?.getAttribute('data-overlays-hidden') === 'true') }
+    const syncShell = () => {
+      body.classList.toggle('world-immersive', shell?.getAttribute('data-overlays-hidden') === 'true')
+      body.classList.toggle('world-wordless', shell?.getAttribute('data-words') === 'away')
+    }
     const observer = new MutationObserver(syncShell)
-    if (shell) observer.observe(shell, { attributes: true, attributeFilter: ['data-overlays-hidden'] })
+    if (shell) observer.observe(shell, { attributes: true, attributeFilter: ['data-overlays-hidden', 'data-words'] })
     syncShell()
     const register = (event: Event) => { if (event.isTrusted) interaction.current() }
     const changeLanguage = (event: Event) => {
@@ -62,9 +67,9 @@ export function ScopedWorld({ id, label, controls, html, css, mount, dictionary,
     }
     try { mount(runtime.environment) } catch (error) { dispose(); throw error }
     return dispose
-  }, [css, html, localeKey, mount, dictionary, setLocale])
+  }, [css, html, localeKey, mount, dictionary, setLocale, words])
   useEffect(() => {
     if (nativeLocale) host.current?.shadowRoot?.dispatchEvent(new CustomEvent('host-language', { detail: locale }))
   }, [nativeLocale, locale])
-  return <div ref={host} className="scoped-world-stage" data-world={id} data-full-bleed={fullBleed || undefined} aria-label={label} />
+  return <div ref={host} className="scoped-world-stage" data-world={id} data-full-bleed={fullBleed || undefined} data-words={words} aria-label={label} />
 }

@@ -232,7 +232,7 @@ describe('experience shell policy', () => {
     expect(shellSource).toContain("data-overlays-hidden={overlaysHidden ? 'true' : 'false'}")
     expect(shellSource).toContain("t('experience.overlays.hide')")
     expect(shellSource).toContain("t('experience.overlays.show')")
-    expect(shellSource).toContain('aria-pressed={overlaysHidden}')
+    expect(shellSource).toContain('aria-pressed={clearOn}')
     // 沉浸查看需一并藏掉引导轨与通用 overlay 标记，只留主体 + 恢复入口
     expect(appStyles).toContain(".experience-page[data-overlays-hidden='true'] .guide-tour")
     expect(appStyles).toContain("[data-experience-overlay='true']")
@@ -241,7 +241,7 @@ describe('experience shell policy', () => {
   it('progressively requests mobile browser fullscreen without replacing shell immersion', () => {
     expect(shellSource).toContain('requestMobileBrowserFullscreen')
     expect(shellSource).toContain('exitMobileBrowserFullscreen')
-    expect(shellSource).toContain('setOverlaysHidden(next)')
+    expect(shellSource).toContain('viewRef.current?.clear(next)')
   })
 
   it('keeps detail numbering synchronized with the dated poster feed', () => {

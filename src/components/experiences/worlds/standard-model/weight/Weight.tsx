@@ -78,12 +78,14 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
     const box = host.current; if (!box) return
     const fit = () => {
       const w = box.clientWidth, h = box.clientHeight, frame = box.getBoundingClientRect(), root = box.parentElement!; if (!w || !h) return
-      const title = root.querySelector('.wk-title')?.getBoundingClientRect(), bar = root.querySelector('.wk-steps')?.getBoundingClientRect(), hold = root.querySelector('.smw-hold')?.getBoundingClientRect()
+      // What is hidden for the picture alone measures nothing, and then the whole page is free.
+      const place = (name: string) => { const at = root.querySelector(name)?.getBoundingClientRect(); return at?.height ? at : undefined }
+      const title = place('.wk-title'), bar = place('.wk-steps'), hold = place('.smw-hold')
       const low = h <= 510 && w > h, upright = !low && (w <= 720 || w / h < 0.9), floor = (hold && upright ? hold.top : bar?.top ?? frame.bottom) - frame.top - (low ? 8 : 18), top = low ? 46 : 76
       sideways.current = low
       const words = title ? title.right - frame.left : 0
       if (step === 'dive') return stage.current?.resize(w, h, upright ? { left: 0, right: w, top: h * 0.32, bottom: floor } : { left: w * 0.3, right: w, top: top * 0.6, bottom: floor })
-      stage.current?.resize(w, h, upright ? { left: w * 0.05, right: w * 0.95, top: (title ? title.bottom - frame.top : 120) + (step === 'take' ? 74 : 34), bottom: floor }
+      stage.current?.resize(w, h, upright ? { left: w * 0.05, right: w * 0.95, top: (title ? title.bottom - frame.top : bar ? 120 : 40) + (step === 'take' ? 74 : 34), bottom: floor }
         : { left: Math.max(step === 'scale' ? w * 0.46 : w * 0.34, low ? words + 14 : 0), right: w * 0.97, top: step === 'take' && !low ? top + 70 : top, bottom: floor })
     }
     fit(); const watch = new ResizeObserver(fit); watch.observe(box); const title = box.parentElement!.querySelector('.wk-title'); if (title) watch.observe(title)

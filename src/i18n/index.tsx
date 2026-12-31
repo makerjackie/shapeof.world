@@ -292,8 +292,9 @@ export const messages: Record<Locale, Record<string, string>> = {
     'experience.closeReveal': 'Continue observing',
     'experience.onboarding.label': 'Try this first',
     'experience.onboarding.dismiss': 'Dismiss hint',
-    'experience.overlays.hide': 'Enter immersive view',
-    'experience.overlays.show': 'Exit immersive view',
+    'experience.overlays.hide': 'Clear the screen',
+    'experience.overlays.show': 'Show words and buttons again',
+    'experience.overlays.tip': 'Tap the picture to bring the buttons back',
     'experience.cinema.play': 'Play story',
     'experience.cinema.pause': 'Pause story',
 
@@ -614,8 +615,9 @@ export const messages: Record<Locale, Record<string, string>> = {
     'experience.onboarding.label': '先试试这个',
     'experience.onboarding.dismiss': '关闭玩法提示',
     'experience.onboarding.replay': '重新显示玩法',
-    'experience.overlays.hide': '进入沉浸查看',
-    'experience.overlays.show': '退出沉浸查看',
+    'experience.overlays.hide': '清屏，只看画面',
+    'experience.overlays.show': '退出清屏',
+    'experience.overlays.tip': '点一下画面，按钮就回来',
     'experience.cinema.play': '播放故事',
     'experience.cinema.pause': '暂停故事',
 

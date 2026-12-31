@@ -1,0 +1,5 @@
+/* While the words are away: src/lib/clear-view.ts. */
+.experience-page[data-words='away']:not([data-guide-autoplay='true']) :is([data-experience-overlay], .wk-title, .wk-steps, .wk-modes, .wk-tools, .wk-hint, .wk-tabs, .wk-film, .wk-readout, .wk-transport, .guide-tour, .guide-replay, .guide-stage-copy, .ghost-hint, .experience-freebar, .wk > [class$='-credit'], .wk-pin, .li-mark, .mp-mark, .se-known, .nt-name, .dt-tag, .hospital-name, .ey-tag, .ey-part, .ss-names, .pe-mark, .ip-part-tag, .wt-pin, .qm-shade, .opening) { opacity: 0 !important; pointer-events: none !important; }
+.experience-page[data-words='away']:not([data-guide-autoplay='true']) :is([data-experience-overlay], .wk-title, .wk-steps, .wk-modes, .wk-tools, .wk-tabs, .wk-film, .wk-readout, .wk-transport, .guide-tour, .experience-freebar) * { pointer-events: none !important; }
+.experience-page[data-words='away'] :is(.wk, .hospital-stage)::before,
+.experience-page[data-words='away'] :is(.va-world, .ts-stage, .fs, .vg-canvas)::after { opacity: 0 !important; }

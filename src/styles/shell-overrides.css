@@ -124,6 +124,32 @@ body.experience-shell-active {
   display: inline-flex;
 }
 
+/* With a finger the clear view leaves nothing but the picture: a tap calls the row back (src/lib/clear-view.ts).
+ * With a mouse the small corner row stays, or nobody would find the way out. */
+@media (hover: none) and (pointer: coarse) {
+  .experience-page[data-clear='true'][data-words='away'] .experience-header {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+  .experience-page[data-clear='true'][data-words='away'] .experience-header * { pointer-events: none !important; }
+}
+
+.experience-clear-tip {
+  position: fixed;
+  z-index: 60;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 40px);
+  left: 0;
+  margin: 0;
+  color: #fff8ee;
+  font-size: var(--fs-support);
+  text-align: center;
+  text-shadow: 0 1px 8px rgb(0 0 0 / .8);
+  pointer-events: none;
+  animation: experience-clear-tip 2.5s ease both;
+}
+@keyframes experience-clear-tip { 0%, 12% { opacity: 0; } 28%, 82% { opacity: 1; } 100% { opacity: 0; } }
+
 .experience-more-layer {
   position: fixed;
   z-index: 70;
@@ -474,6 +500,11 @@ body.experience-shell-active {
     block-size: 44px;
     min-inline-size: 44px;
   }
+}
+
+/* Six things and the mark in one row: on the usual phones there is just room for the word beside the arrow. */
+@media (max-width: 389px) {
+  .experience-mobile-next-link > span { display: none; }
 }
 
 @media (max-width: 359px) {

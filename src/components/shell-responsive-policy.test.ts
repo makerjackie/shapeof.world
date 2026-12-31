@@ -94,7 +94,7 @@ describe('responsive shell policy', () => {
     expect(header.match(/<LocaleToggle compact \/>/g)).toHaveLength(1)
     const more = experienceShellSource.split('className="experience-more-actions"')[1].split('experience-more-random')[0]
     expect(more).toContain('setLocale(')
-    expect(more).toContain('toggleImmersive')
+    expect(more).not.toContain('toggleImmersive')
     expect(shellStyles).not.toContain('.experience-intro-locale')
   })
 
@@ -104,7 +104,7 @@ describe('responsive shell policy', () => {
     expect(desktop).toContain('renderShareButton()')
     expect(experienceShellSource).toContain('experience-header-icon experience-share-button')
     expect(desktop).toContain('<SiteBgmToggle />')
-    expect(desktop).toContain('experience-overlay-toggle')
+    expect(desktop).toMatch(/<SiteBgmToggle \/>\s*\{renderClearButton\(\)\}\s*\{renderShareButton\(\)\}/)
     expect(desktop).toContain('experience-more-button')
     expect(desktop).toContain('renderSourcesButton(sourcesButtonRef)')
     const more = experienceShellSource.split('className="experience-more-actions"')[1].split('experience-more-random')[0]
@@ -143,6 +143,8 @@ describe('responsive shell policy', () => {
     expect(toolbar).toContain('experience-header-icon experience-mobile-sound')
     expect(toolbar).toContain("renderShareButton(' experience-mobile-share')")
     expect(toolbar).toContain('renderSourcesButton(compactSourcesButtonRef)')
+    // Sound, clear, share: always in this order, as in the app.
+    expect(toolbar).toMatch(/experience-mobile-sound" \/>\s*\{renderClearButton\(\)\}\s*\{renderShareButton\(/)
     expect(toolbar).not.toContain('<LocaleToggle')
     expect(toolbar).toContain("renderMoreButton(compactMoreButtonRef, 'experience-mobile-more-button')")
     expect(experienceShellSource).not.toContain('experience-mobile-fullscreen')

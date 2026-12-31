@@ -56,5 +56,5 @@ export function Tiangong({ controls }: { controls: ExperienceControls }) {
   }, [])
   useShareableState({ state: place })
   useShareCapture(useCallback(() => capture.current?.() ?? null, []))
-  return <ScopedWorld id="tiangong" label={tx('中国空间站')} controls={controls} html={html} css={css} mount={start} dictionary={english} fullBleed />
+  return <ScopedWorld id="tiangong" label={tx('中国空间站')} controls={controls} html={html} css={css} mount={start} dictionary={english} fullBleed words="#mast, #intro, #inspect, #payload, #flow, #history, #inside, #anatomy, #shoot, #modes, #guide, #tools, #beacons, #shade" />
 }
