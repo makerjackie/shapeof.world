@@ -1,5 +1,6 @@
 /** Short titles where a full question would cover a small picture: the home page's shelves and the app. The wall keeps full titles. */
 export const shortNames: Readonly<Record<string, { zh: string; en: string }>> = {
+  lightning: { zh: '闪电怎么落地', en: 'How lightning strikes' },
   'bee-swarm': { zh: '蜂群搬家', en: 'A swarm picks a home' },
   'complex-mapping': { zh: '画中画', en: 'A print in a print' },
   'rocket-landing': { zh: '火箭着陆', en: 'Rocket landing' },

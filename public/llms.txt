@@ -57,6 +57,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [How little room does a needle need to turn around? / 一根针掉头，最少需要多大地方？](https://shapeof.world/kakeya-needle): Turning on the spot takes space. Could moving the needle as it turns use less area?
 - [The day the dinosaurs died / 恐龙灭绝那一天](https://shapeof.world/last-day): Start one minute before the asteroid lands: a mountain rises in the crater, rock falls worldwide, then almost two years of darkness.
 - [Why can’t you catch light? / 为什么追不上光？](https://shapeof.world/light-speed): You ride a ship at 99% of light speed and the whole sky crowds ahead. Turn on the headlight: its beam still leaves you at light speed.
+- [How lightning finds the ground / 闪电怎么找到地面](https://shapeof.world/lightning): A tree can reach for the sky with a thread of light.
 - [How does AI know what to say next? / 大模型是怎么接话的？](https://shapeof.world/llm-inside): It only ever guesses the next word. After each one the river divides: the wider the water, the likelier the word.
 - [A lock / 一把锁](https://shapeof.world/lock): Look inside a brass lock as you slide the key home.
 - [A coastline in one equation / 一行公式里的海岸](https://shapeof.world/mandelbrot-zoom): Scatter glass beads and watch an island rise from the sea.

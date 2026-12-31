@@ -1,0 +1,127 @@
+import type { WorldExperience } from '../../types'
+
+export default {
+  id: 'lightning',
+  publication: 'public',
+  audioPolicy: 'world-owned-with-site-mute',
+  title: '闪电怎么找到地面',
+  poster: '/assets/posters/lightning.webp',
+  posterMobile: '/assets/posters/mobile/lightning.webp',
+  posterDesktop: '/assets/posters/desktop/lightning.webp',
+  posterTitle: '闪电怎么找到地面',
+  posterHook: '树梢也会向天上伸出一缕光。',
+  posterSource: '闪电的路径和雷声实时计算',
+  posterPosition: '62% 50%',
+  question: '闪电真的是从天上劈下来的吗？',
+  hook: '村里刚落下几滴雨。捏开云，顺着一缕微光往下看，树梢也悄悄伸出了一缕光。把避雷针挪上屋顶，这次谁先接上？',
+  payoff: '最常见的落地闪电里，探路的光带着负电往下走。两头一接上，最亮的那一下沿原路往上跑。',
+  topicLabel: '闪电',
+  translations: {
+    en: {
+      title: 'How lightning finds the ground',
+      posterTitle: 'How lightning finds the ground',
+      posterHook: 'A tree can reach for the sky with a thread of light.',
+      posterSource: 'Lightning paths and thunder computed live',
+      question: 'Does lightning really strike down?',
+      hook: 'The first drops fall on the village. Open the cloud and follow a faint light down. Another reaches up from a tree. Move the rod onto the roof. Which one will connect first?',
+      payoff:
+        'In the most common kind of lightning that reaches the ground, a faint light carries negative charge down. When the paths meet, the brightest part races back up.',
+      topicLabel: 'lightning',
+    },
+  },
+  primaryCategoryId: 'earth-climate',
+  provenance: { origin: 'ai-prototype', initialModel: 'gpt-6' },
+  runtime: 'scene-3d',
+  difficulty: 'intro',
+  lane: 'time',
+  renderer: 'lightning',
+  experiencePolicy: { entryMode: 'direct', shellMode: 'minimal' },
+  duration: 180,
+  evidence: 'modeled',
+  accent: '#cbd7fb',
+  related: ['typhoon-eye', 'rainbow'],
+  sources: [
+    {
+      label: '美国强风暴实验室 · 雷云里的冰',
+      labelEn: 'NOAA NSSL · Ice in thunderstorms',
+      url: 'https://www.nssl.noaa.gov/education/svrwx101/lightning/faq/',
+      note: '冰晶和霰粒碰撞怎样分开电荷。',
+      noteEn: 'How collisions of ice crystals and graupel separate charge.',
+    },
+    {
+      label: '美国国家气象局 · 负地闪',
+      labelEn: 'NOAA National Weather Service · Negative flashes',
+      url: 'https://www.weather.gov/safety/lightning-science-negative-charged-flash',
+      note: '先导向下，回击向上。',
+      noteEn: 'The leader travels down and the return stroke travels up.',
+    },
+    {
+      label: '拉科夫和尤曼《闪电》表 1.1',
+      labelEn: 'Rakov and Uman · Lightning, Table 1.1',
+      url: 'https://assets.cambridge.org/97805210/35415/excerpt/9780521035415_excerpt.pdf',
+      note: '先导的步长、间隔和回击的速度、温度、半径。',
+      noteEn: 'Step lengths and intervals, return stroke speeds, temperature and radius.',
+    },
+    {
+      label: 'Tran 和 Rakov · 拍下闪电接地的瞬间',
+      labelEn: 'Tran and Rakov · The attachment process',
+      url: 'https://doi.org/10.1038/s41598-017-14842-7',
+      note: '高速摄影记录到接上和没接上的上行先导。',
+      noteEn: 'High-speed images show both connected and unconnected upward leaders.',
+    },
+    {
+      label: 'Niemeyer 等 · 介质击穿模型',
+      labelEn: 'Niemeyer et al. · Dielectric breakdown model',
+      url: 'https://doi.org/10.1103/PhysRevLett.52.1033',
+      note: '每多长一段，就重新算周围的电场。',
+      noteEn: 'The field is updated after each advance.',
+    },
+    {
+      label: '美国国家气象局 · 雷声',
+      labelEn: 'NOAA NWS · Thunder',
+      url: 'https://www.weather.gov/safety/lightning-science-thunder',
+      note: '闪电的每一段都会发出声音。',
+      noteEn: 'Sound comes from every part of the flash.',
+    },
+    {
+      label: '美国国家气象局 · 如何躲避雷电',
+      labelEn: 'NOAA NWS · Lightning safety',
+      url: 'https://www.weather.gov/safety/lightning-tips',
+      note: '听到雷声就进室内，最后一声雷后至少等半小时。',
+      noteEn: 'Go inside at the first thunder. Stay there at least 30 minutes after the last.',
+    },
+  ],
+  fieldNotes: [
+    {
+      label: '哪一种闪电',
+      labelEn: 'Which kind of lightning?',
+      body: '多数闪电留在云里，有的从高塔向上发展。这里看的是最常见的落地情形，向下发展的负地闪。',
+      bodyEn:
+        'Most lightning stays in clouds. Some starts from tall towers. Here we follow the most common kind that reaches the ground, a downward negative flash.',
+    },
+    {
+      label: '哪一段在往上跑',
+      labelEn: 'What goes up?',
+      body: '探路的微光叫梯级先导。它和向上的先导接通后，沿着高温通道向云里跑的亮光叫回击。一次闪电可以有好几次回击。',
+      bodyEn:
+        'The faint pathfinder is a stepped leader. Once it connects to an upward leader, the bright return stroke races up the hot channel. A flash can have several strokes.',
+    },
+    {
+      label: '雷离你多远',
+      labelEn: 'How far away?',
+      body: '按 20 摄氏度、无风估算，声音每秒走约 343 米。最先听到的是离你最近那一段，未必是落点。不要留在室外数雷声。',
+      bodyEn:
+        'At 20 °C in still air, sound travels about 343 metres per second. The closest section may be above the ground. Never stay outdoors to time thunder.',
+    },
+    {
+      label: '村子放大了',
+      labelEn: 'A closer view of the village',
+      body: '这座村子是虚构的。图中压缩了高空的距离，加粗了通道。二维电场决定各方向生长的机会，不能用来预测真实落点或划定安全范围。',
+      bodyEn:
+        'The village is fictional. Distances aloft are compressed and channels widened. A two-dimensional field weights the possible paths. This cannot predict real strikes or identify safe spots.',
+    },
+  ],
+  presentation: 'full-bleed',
+  transferBudgetMb: 4,
+  fallback: 'text',
+} satisfies WorldExperience
