@@ -411,28 +411,28 @@
     "poster": "/assets/posters/strange-attractors.webp",
     "posterMobile": "/assets/posters/mobile/strange-attractors.webp",
     "posterDesktop": "/assets/posters/desktop/strange-attractors.webp",
-    "title": "状态轨迹形成奇异吸引子",
-    "posterTitle": "天气里算出来的一只蝴蝶",
-    "posterHook": "气象学家想弄明白天气为什么难报，三条算式跑出了这个形状。",
-    "question": "这些图形到底是怎么画出来的？",
-    "topicLabel": "混沌",
+    "title": "永远不走老路的一粒灰",
+    "posterTitle": "永远不走老路的一粒灰",
+    "posterHook": "捏起一粒灰，再松手。它下一圈往哪边绕？",
+    "question": "一粒灰的去向很难猜，为什么一屋子灰的形状却猜得中？",
+    "topicLabel": "奇异吸引子",
     "translations": {
       "en": {
-        "title": "State trajectories form strange attractors",
-        "posterTitle": "A butterfly found in the weather",
-        "posterHook": "A meteorologist asked why weather is hard to forecast. Three equations drew this.",
-        "question": "How are these shapes actually drawn?",
-        "topicLabel": "Chaos"
+        "title": "A speck of dust that never retraces its path",
+        "posterTitle": "A speck of dust that never retraces its path",
+        "posterHook": "Pick up a speck and let go. Which way will it loop next?",
+        "question": "How can a whole roomful of dust be easier to predict than one speck?",
+        "topicLabel": "Strange attractors"
       }
     },
     "primaryCategoryId": "fractals-chaos",
     "renderer": "strange-attractors",
-    "runtime": "particle-2d",
+    "runtime": "scene-3d",
     "difficulty": "standard",
-    "duration": 420,
+    "duration": 180,
     "evidence": "modeled",
-    "accent": "#b15cff",
-    "posterPosition": "50% 50%"
+    "accent": "#f8c06b",
+    "posterPosition": "64% 44%"
   },
   {
     "id": "cnn-vision",

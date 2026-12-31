@@ -28,8 +28,17 @@ describe('homepage freshness from first appearances and curated updates', () => 
     expect(firstSeen[id]).toBe('2026-07-20')
     expect(getWorldReleaseDate(id)).toBe('2026-12-31')
   })
+  it('returns strange-attractors to discovery without moving its first public date', () => {
+    const id = 'strange-attractors'
+    const release = changelogReleases.find(entry => entry.id === '2027-01-01-strange-attractors')
+    expect(release?.worldIds).toContain(id)
+    expect(release?.majorUpdateWorldIds).toContain(id)
+    expect(firstSeen[id]).toBe('2026-07-20')
+    expect(getWorldReleaseDate(id)).toBe('2027-01-01')
+    expect(listFreshWorldIds({ now: new Date('2027-01-01T12:00:00Z'), withinDays: 1, limit: 100 })).toContain(id)
+  })
   it('does not refresh dates for poster updates, maintenance, or ordinary log mentions', () => {
-    for (const id of ['double-slit', 'strange-attractors', 'formula-bloom']) {
+    for (const id of ['double-slit', 'formula-bloom']) {
       expect(getWorldReleaseDate(id)).toBe((firstSeen as Record<string, string>)[id])
     }
   })

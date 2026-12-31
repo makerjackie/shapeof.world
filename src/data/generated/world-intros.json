@@ -12143,6 +12143,108 @@
         "origin": "multi-model"
       }
     },
+    "strange-attractors": {
+      "question": {
+        "zh": "一粒灰的去向很难猜，为什么一屋子灰的形状却猜得中？",
+        "en": "How can a whole roomful of dust be easier to predict than one speck?"
+      },
+      "hook": {
+        "zh": "猜一粒灰的下一圈。让一屋子灰照同样的规矩走，搅散那只蝴蝶，再用玻璃切开它。",
+        "en": "Guess where one speck will go. Give the whole room the same rules, stir up the butterfly and slide a sheet of glass through it."
+      },
+      "payoff": {
+        "zh": "洛伦兹方程的每一步都算得出。长久走下去，典型轨迹不重复，却总靠近同一个形状。这就是奇异吸引子。",
+        "en": "Each step follows from the Lorenz equations. A typical path never repeats, yet many paths approach the same shape. That shape is a strange attractor."
+      },
+      "topicLabel": {
+        "zh": "奇异吸引子",
+        "en": "Strange attractors"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "灰代表什么",
+            "en": "What one speck represents"
+          },
+          "body": {
+            "zh": "每粒灰代表一组数。开场的三个数描述受热流体的翻滚。抽屉里装着不同的方程，轨迹都现场计算。圆屋、放大的金灰、光影和铜铃都是示意。",
+            "en": "Each speck stands for three numbers. At first they describe convection in a fluid. The drawers hold different equations. All paths are computed live. The room, enlarged gold dust, lighting and bells are illustrative."
+          }
+        },
+        {
+          "label": {
+            "zh": "玻璃上的点",
+            "en": "Points on the glass"
+          },
+          "body": {
+            "zh": "只取灰向上穿过玻璃的那一刻。放大镜在圆圈处用同一组方程加密取样，分到计算精度所能确认的层次就停。",
+            "en": "The glass records upward crossings. The lens takes finer samples at the ring using the same equations. It stops at the last split the calculation can resolve."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "洛伦兹《确定性非周期流》（1963）",
+            "en": "Lorenz, “Deterministic Nonperiodic Flow” (1963)"
+          },
+          "url": "https://journals.ametsoc.org/view/journals/atsc/20/2/1520-0469_1963_020_0130_dnf_2_0_co_2.xml"
+        },
+        {
+          "label": {
+            "zh": "曼内维尔、波莫《耗散动力系统通往湍流的不同路径》（1980）",
+            "en": "Manneville & Pomeau, “Different ways to turbulence in dissipative dynamical systems” (1980)"
+          },
+          "url": "https://doi.org/10.1016/0167-2789(80)90013-5"
+        },
+        {
+          "label": {
+            "zh": "威斯康星大学麦迪逊分校 Sprott 的混沌系统数值表",
+            "en": "J. C. Sprott, Common Chaotic Systems, University of Wisconsin–Madison"
+          },
+          "url": "https://sprott.physics.wisc.edu/chaos/comchaos.htm"
+        },
+        {
+          "label": {
+            "zh": "维斯瓦纳特《洛伦兹吸引子的分形性质》（2004）",
+            "en": "D. Viswanath, “The fractal property of the Lorenz attractor” (2004)"
+          },
+          "url": "https://doi.org/10.1016/j.physd.2003.10.006"
+        },
+        {
+          "label": {
+            "zh": "勒斯勒《一个连续混沌方程》（1976）",
+            "en": "O. E. Rössler, “An equation for continuous chaos” (1976)"
+          },
+          "url": "https://doi.org/10.1016/0375-9601(76)90101-8"
+        },
+        {
+          "label": {
+            "zh": "松本、蔡少棠、小室《双涡卷》（1985）",
+            "en": "Matsumoto, Chua & Komuro, “The double scroll” (1985)"
+          },
+          "url": "https://doi.org/10.1109/TCS.1985.1085791"
+        },
+        {
+          "label": {
+            "zh": "托马斯从反馈回路研究混沌的论文（1999）",
+            "en": "R. Thomas on deterministic chaos in feedback circuits (1999)"
+          },
+          "url": "https://doi.org/10.1142/S0218127499001383"
+        },
+        {
+          "label": {
+            "zh": "王增会等《三维四翼吸引子及其分析》（2009）",
+            "en": "Wang et al., “A 3-D four-wing attractor and its analysis” (2009)"
+          },
+          "url": "https://www.scielo.br/pdf/bjp/v39n3/07.pdf"
+        }
+      ],
+      "provenance": {
+        "origin": "multi-model"
+      }
+    },
     "ukulele": {
       "question": {
         "zh": "同样四根弦，为什么按在不同的格上，就弹出不同的音？",
@@ -13989,78 +14091,6 @@
       "provenance": {
         "origin": "ai-prototype"
       }
-    },
-    "strange-attractors": {
-      "question": {
-        "zh": "这些图形到底是怎么画出来的？",
-        "en": "How are these shapes actually drawn?"
-      },
-      "hook": {
-        "zh": "光点 = 状态，不是星星。公式没有随机数；切换底部名字换方程，拖动画布旋转，看不同肖像如何长出来。",
-        "en": "Each point is a state, not a star. No randomness in the rules—switch names at the bottom, drag to rotate, and watch different portraits grow."
-      },
-      "payoff": {
-        "zh": "吸引子把轨迹吸在有限区域里却永不闭合。拉伸再折回织出永不重复的形状——规则确定，长期仍难精确预测。",
-        "en": "An attractor traps paths in a bounded region yet never closes them. Stretch and fold weave never-repeating shapes—deterministic rules, still hard to forecast far ahead."
-      },
-      "topicLabel": {
-        "zh": "混沌",
-        "en": "Chaos"
-      },
-      "evidence": "modeled",
-      "fieldNotes": [],
-      "sources": [
-        {
-          "label": {
-            "zh": "奇异吸引子（Wikipedia）",
-            "en": "Strange attractor (Wikipedia)"
-          },
-          "url": "https://zh.wikipedia.org/wiki/吸引子#奇异吸引子"
-        },
-        {
-          "label": {
-            "zh": "洛伦兹《确定性非周期流》（1963）",
-            "en": "Lorenz, “Deterministic Nonperiodic Flow” (1963)"
-          },
-          "url": "https://journals.ametsoc.org/abstract/journals/atsc/20/2/1520-0469_1963_020_0130_dnf_2_0_co_2.xml"
-        },
-        {
-          "label": {
-            "zh": "罗斯勒《连续混沌方程》（1976）",
-            "en": "Rössler, “An Equation for Continuous Chaos” (1976)"
-          },
-          "url": "https://doi.org/10.1016/0375-9601(76)90101-8"
-        },
-        {
-          "label": {
-            "zh": "Sprott《奇异吸引子：在混沌中创造图案》",
-            "en": "Sprott, “Strange Attractors: Creating Patterns in Chaos”"
-          },
-          "url": "https://sprott.physics.wisc.edu/fractals/booktext/SABOOK.HTM"
-        },
-        {
-          "label": {
-            "zh": "Thomas《从反馈回路理解确定性混沌》（1999）",
-            "en": "Thomas, “Deterministic Chaos Seen in Terms of Feedback Circuits” (1999)"
-          },
-          "url": "https://doi.org/10.1142/S0218127499001383"
-        },
-        {
-          "label": {
-            "zh": "AMS《为 3D 打印建立动力系统模型》· 朗福德命名考证",
-            "en": "AMS, “Modeling Dynamical Systems for 3D Printing” · Langford attribution"
-          },
-          "url": "https://www.ams.org/notices/202011/rnoti-p1692.pdf"
-        },
-        {
-          "label": {
-            "zh": "Nik 等《Dadras–Momeni 混沌系统》（2016）",
-            "en": "Nik et al., “The Chaotic Dadras–Momeni System” (2016)"
-          },
-          "url": "https://doi.org/10.1093/imamci/dnu050"
-        }
-      ],
-      "provenance": null
     },
     "three-body": {
       "question": {
