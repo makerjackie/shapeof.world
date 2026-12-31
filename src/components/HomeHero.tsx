@@ -75,9 +75,8 @@ function HeroPicture({ pick, first, onCovered }: { pick: HeroPick; first: boolea
 }
 
 /** One world leads the page, with four more a tap, a swipe or an arrow key away. */
-export function HomeHero({ worldById, total, resumeWorld, onRandom, randomBusy, randomError }: {
+export function HomeHero({ worldById, resumeWorld, onRandom, randomBusy, randomError }: {
   worldById: ReadonlyMap<string, HomeWorld>
-  total: number
   resumeWorld?: HomeWorld
   onRandom: () => void
   randomBusy: boolean
@@ -109,7 +108,7 @@ export function HomeHero({ worldById, total, resumeWorld, onRandom, randomBusy, 
       <SiteHeader />
       <section className="home-section">
         <h1 className="page-title">{t('home.title')}</h1>
-        <Link to="/worlds" className="btn-secondary">{t('home.all', { value: total })}<ArrowRight aria-hidden="true" /></Link>
+        <Link to="/worlds" className="btn-secondary">{t('home.all')}<ArrowRight aria-hidden="true" /></Link>
       </section>
     </>
   )
@@ -149,7 +148,7 @@ export function HomeHero({ worldById, total, resumeWorld, onRandom, randomBusy, 
 
       <div className="home-hero-copy">
         <div>
-          <h1 id="home-hero-title">{t('home.title')} <span>{t('home.hero.count', { value: total })}</span></h1>
+          <h1 id="home-hero-title">{t('home.title')} <span>{t('home.hero.count')}</span></h1>
           <div aria-live="polite" aria-atomic="true">
             <div className="home-hero-world" key={world.id}>
               <h2 id="home-cover-title">{titleOf(world).split(/(?<=,) /u).map((clause, index) => <Fragment key={clause}>{index > 0 && ' '}<span>{clause}</span></Fragment>)}</h2>

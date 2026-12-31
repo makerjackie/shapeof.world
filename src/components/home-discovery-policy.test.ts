@@ -60,7 +60,7 @@ describe('home world directory policy', () => {
     expect(order.every((at, index) => at > (order[index - 1] ?? 0))).toBe(true)
     expect(home).toContain('reverse={index % 2 === 1}')
     expect(home).toContain('<HomeWall worlds={shelf.worlds}')
-    expect(hero).toContain("t('home.hero.count', { value: total })")
+    expect(hero).toContain("t('home.hero.count')")
     expect(hero).toContain('className="home-random"')
     expect(shelf).toContain('search={{ category: id }}')
     expect(shelf).toContain('className="home-tile" {...link(world.id)}')

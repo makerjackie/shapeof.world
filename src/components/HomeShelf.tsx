@@ -156,7 +156,7 @@ export const HomeWall = memo(function HomeWall({ worlds }: { worlds: readonly Ho
   return (
     <section ref={wall} id="home-wall" className="home-section home-wall" aria-labelledby="home-wall-title">
       <header className="home-section-head">
-        <h2 id="home-wall-title">{t('home.wall', { value: worlds.length })}</h2>
+        <h2 id="home-wall-title">{t('home.wall')}</h2>
       </header>
       <div ref={near ? reveal : undefined} className="home-wall-grid" onKeyDown={onKeyDown}
         onPointerOver={(event) => show(event.target as Element)} onPointerLeave={() => show(null)}

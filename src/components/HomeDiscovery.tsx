@@ -41,7 +41,6 @@ export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; film
   const navigate = useNavigate()
   const inChina = useChinaSite()
   const worldById = useMemo(() => new Map(shelf.worlds.map((world) => [world.id, world])), [shelf.worlds])
-  const total = shelf.worlds.length
 
   const { ready: atlasReady, visited, lastVisitedWorldId } = useAtlas()
   const visitedSet = useMemo(() => new Set(atlasReady ? visited : []), [atlasReady, visited])
@@ -87,14 +86,14 @@ export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; film
       if (link && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
         && link.origin === location.origin && !link.hash) saveHomePosition(HOME_RETURN_KEY, '', link)
     }}>
-      <HomeHero worldById={worldById} total={total} resumeWorld={resumeWorld} onRandom={visitRandomWorld}
+      <HomeHero worldById={worldById} resumeWorld={resumeWorld} onRandom={visitRandomWorld}
         randomBusy={!atlasReady || randomBusy} randomError={randomError} />
 
       <section id="home-new" className="home-section home-new" aria-labelledby="home-new-title">
         <header className="home-section-head">
           <h2 id="home-new-title">{t('home.new')}</h2>
           {shelf.release?.ids.length ? <ReleaseLink {...shelf.release} /> :
-            <a className="home-section-more" href="#home-wall">{t('home.all', { value: total })}<ArrowDown aria-hidden="true" /></a>}
+            <a className="home-section-more" href="#home-wall">{t('home.all')}<ArrowDown aria-hidden="true" /></a>}
         </header>
         <NewArrivals ids={shelf.newIds} strip={shelf.newStrip} worldById={worldById} visited={visitedSet} />
       </section>
