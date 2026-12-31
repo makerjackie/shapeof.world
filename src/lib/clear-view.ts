@@ -19,7 +19,10 @@ const WORDS = '[data-experience-overlay], .wk-title, .wk-steps, .wk-modes, .wk-t
 const PINS = '.wk-pin, .li-mark, .mp-mark, .se-known, .nt-name, .dt-tag, .hospital-name, .ey-tag, .ey-part, .ss-names, .pe-mark, .ip-part-tag, .wt-pin'
 /** Shadows under the words. Pseudo-elements cannot be found, only asked for. */
 const SHADES: [string, string?][] = [['.wk', '::before'], ['.hospital-stage', '::before'], ['.va-world', '::after'], ['.ts-stage', '::after'], ['.fs', '::after'], ['.vg-canvas', '::after'], ['.qm-shade']]
-const FADE = 300, FLOAT = 620, LIFT = 16
+const FADE = 300
+/** How the words come: at once for a finger that asks for them, and without any hurry when they come by themselves. */
+const CALLED = { duration: 460, delay: 40, lift: 12, easing: 'cubic-bezier(.22, .7, .25, 1)' }
+const GENTLY = { duration: 1000, delay: 160, lift: 20, easing: 'cubic-bezier(.3, .1, .2, 1)' }
 /** A finger that stays down this long, or goes this far, means the world and not the words. */
 const HOLD = 240, SLIP = 9
 /** So long the words stay after the last touch. */
@@ -42,7 +45,7 @@ export type ClearView = {
 
 type Held = { event: PointerEvent; target: EventTarget; timer: number }
 
-export function clearView(page: HTMLElement, tell: { around: (shown: boolean) => void; bare: (on: boolean) => void }, extra = ''): ClearView {
+export function clearView(page: HTMLElement, tell: { around: (shown: boolean, ms: number) => void; bare: (on: boolean) => void }, extra = ''): ClearView {
   let clear = false, shown = true, reader = false, living = false, bare = false, replaying = false, swallow = 0, leaving = 0, coming = 0, faded = 0
   let held: Held | undefined, fades: Animation[] = [], without = false
   const fingers = new Set<number>()
@@ -69,11 +72,11 @@ export function clearView(page: HTMLElement, tell: { around: (shown: boolean) =>
     without = clear && extra !== ''
     for (const one of [...outermost([WORDS, PINS, without && extra].filter(Boolean).join()), ...inside()]) if (!told || !one.matches(told)) animate(one, gone, away)
     for (const [selector, pseudoElement] of SHADES) for (const one of page.querySelectorAll(selector)) animate(one, gone, { ...away, pseudoElement })
-    tell.around(false)
+    tell.around(false, FADE)
     faded = window.setTimeout(() => { page.dataset.words = 'away'; still(); if (clear && living) setBare(true) }, FADE)
   }
 
-  function show() {
+  function show(way = CALLED) {
     window.clearTimeout(coming)
     if (shown) return rest()
     shown = true
@@ -81,16 +84,16 @@ export function clearView(page: HTMLElement, tell: { around: (shown: boolean) =>
     still()
     setBare(false)
     delete page.dataset.words
-    const float = !calm(), came: KeyframeAnimationOptions = { duration: float ? FLOAT : FADE, easing: 'cubic-bezier(.22, .7, .25, 1)', fill: 'backwards' }, from = [{ opacity: 0, offset: 0 }]
+    const float = !calm(), came: KeyframeAnimationOptions = { duration: float ? way.duration : FADE, easing: way.easing, fill: 'backwards' }, from = [{ opacity: 0, offset: 0 }]
     for (const one of [...outermost([WORDS, without && extra].filter(Boolean).join()), ...inside()]) {
       // The title first, what can be done with it right after.
-      const delay = float && !one.matches('.wk-title, h1, header') ? 70 : 0
+      const delay = float && !one.matches('.wk-title, h1, header') ? way.delay : 0
       animate(one, from, { ...came, delay })
-      if (float) animate(one, { transform: [`translateY(${LIFT}px)`, 'translateY(0)'] }, { ...came, delay, composite: 'add' })
+      if (float) animate(one, { transform: [`translateY(${way.lift}px)`, 'translateY(0)'] }, { ...came, delay, composite: 'add' })
     }
     for (const one of outermost(PINS)) animate(one, from, came)
     for (const [selector, pseudoElement] of SHADES) for (const one of page.querySelectorAll(selector)) animate(one, from, { ...came, pseudoElement })
-    tell.around(true)
+    tell.around(true, came.duration as number)
     rest()
   }
 
@@ -163,11 +166,11 @@ export function clearView(page: HTMLElement, tell: { around: (shown: boolean) =>
       still()
       shown = false
       page.dataset.words = 'away'
-      tell.around(false)
+      tell.around(false, 0)
     },
     come(ms) {
       window.clearTimeout(coming)
-      if (!shown && !clear) coming = window.setTimeout(show, ms)
+      if (!shown && !clear) coming = window.setTimeout(() => show(GENTLY), ms)
     },
     alive() {
       living = true
