@@ -4,6 +4,7 @@
  * words with spaces; both languages are searched on either site.
  */
 export const worldKeywords: Readonly<Record<string, string>> = {
+  lightning: '闪电 打雷 雷电 雷声 雷雨 雷暴 积雨云 冰晶 霰粒 电荷 静电 放电 负地闪 梯级先导 回击 避雷针 防雷 侧闪 地面电流 声速 距离 天气 气象 物理 | lightning thunderstorm thunder cloud charge ice crystals graupel electric field stepped leader return stroke lightning rod ground current side flash safety speed of sound distance weather physics',
   airport: '国际机场 航空 飞机 客机 航班 过站 转机 中转 行李箱 行李分拣 航站楼 登机口 廊桥 机坪 加油 延误 | airport terminal airplane aircraft flight connections transfer baggage luggage handling boarding gate turnaround apron refueling delay',
   aurora: '北极光 南极光 太阳风 磁场 地磁 磁暴 太阳风暴 太阳活动 大气 氧 氮 夜空 挪威 高中地理 高中物理 | northern lights southern lights aurora borealis solar wind solar storm magnetic field night sky oxygen nitrogen Norway',
   'bee-swarm': '蜜蜂 西方蜜蜂 蜂群 分蜂 蜂王 工蜂 侦察蜂 蜜蜂搬家 选址 树洞 蜂舞 八字舞 摇摆舞 集体决策 群体智慧 动物行为 | bee bees honeybee honey bee swarm swarming queen bee worker scout nest site selection hollow tree waggle dance figure eight quorum collective decision making swarm intelligence',

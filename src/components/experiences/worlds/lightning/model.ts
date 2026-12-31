@@ -5,6 +5,7 @@ export type Layout = { rodX: number; rodHeight: number; treeHeight: number; pers
 export type Site = 'tree' | 'tower' | 'rod' | 'person' | 'soil'
 export type Tip = Point & { site: Site }
 export const START: Layout = { rodX: -2, rodHeight: 10, treeHeight: 15, personX: 7 }
+export const UMBRELLA = 2.12
 export const TREE = 21,
   TOWER = -23,
   TANK_TOP = 18,
@@ -50,7 +51,7 @@ export function tips(p: Layout): Tip[] {
     { site: 'tower', x: TOWER, y: TANK_TOP },
     { site: 'rod', x: p.rodX, y: p.rodHeight + (onRoof(p.rodX) ? ROOF : 0) },
     { site: 'tree', x: TREE, y: p.treeHeight },
-    { site: 'person', x: p.personX, y: 1.72 },
+    { site: 'person', x: p.personX, y: UMBRELLA },
   ]
 }
 
@@ -76,6 +77,14 @@ export type Reach = {
   duration: number
 }
 export type Flash = { seed: number; air: Air; reach: Reach }
+
+/** Stop short of the umbrella on screen, also on a shared link or a seek.
+ * This is a staging rule, not a safe distance or a warning interval. */
+export function reachLimit(reach: Reach) {
+  if (reach.joined !== 'person') return 1
+  const stop = reach.down.find((mark) => mark.y <= 32)?.us ?? reach.duration * 0.74
+  return Math.min(0.79, stop / reach.duration)
+}
 
 export const length = (path: readonly Point[]) => path.reduce((s, p, i) => (i ? s + gap(p, path[i - 1]) : 0), 0)
 
@@ -114,5 +123,5 @@ export function exposure(now: number, wanted: number, dt: number, reduced: boole
 
 export function strokeLight(progress: number, hold: number, calm: boolean) {
   const level = smooth(progress / 0.53) * (0.64 + 0.36 * progress)
-  return calm ? level * (1 - 0.94 * smooth((hold - 0.18) / 1.62)) : level
+  return level * (1 - smooth((hold - (calm ? 0.18 : 0.33)) / (calm ? 1.68 : 0.67)))
 }

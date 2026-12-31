@@ -21,6 +21,8 @@ export const SURFACE = {
   window: 8,
   brick: 9,
   terminal: 10,
+  canvas: 11,
+  enamel: 12,
 } as const
 export type Kind = (typeof SURFACE)[keyof typeof SURFACE]
 const { stone, wood, zinc } = SURFACE

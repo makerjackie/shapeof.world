@@ -154,7 +154,7 @@ function ground(field: Field, tips: Tip[]) {
   }
 }
 
-export function growReach(seed: number, head: Mark, layout: Layout): Reach {
+export function growReach(seed: number, head: Mark, layout: Layout, includeWalker = true): Reach {
   const rand = random(seed ^ 0x5b28d029)
   const field = new Field(39, 60)
   let x = unit(head.x),
@@ -163,7 +163,7 @@ export function growReach(seed: number, head: Mark, layout: Layout): Reach {
     us = 0
   const down: Mark[] = [{ x: head.x, y: head.y, us }]
   for (let h = y; h < field.height; h++) field.set(x, h, 0)
-  const groundTips = tips(layout)
+  const groundTips = tips(layout).filter((tip) => includeWalker || tip.site !== 'person')
   ground(field, groundTips)
   field.relax(23)
   const fingers = groundTips.map((tip) => ({

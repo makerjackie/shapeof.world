@@ -2635,8 +2635,37 @@
     "posterPosition": "68% 56%"
   },
   {
-    "id": "wormhole",
+    "id": "lightning",
     "index": "91",
+    "poster": "/assets/posters/lightning.webp",
+    "posterMobile": "/assets/posters/mobile/lightning.webp",
+    "posterDesktop": "/assets/posters/desktop/lightning.webp",
+    "title": "闪电怎么找到地面",
+    "posterTitle": "闪电怎么找到地面",
+    "posterHook": "树梢也会向天上伸出一缕光。",
+    "question": "闪电真的是从天上劈下来的吗？",
+    "topicLabel": "闪电",
+    "translations": {
+      "en": {
+        "title": "How lightning finds the ground",
+        "posterTitle": "How lightning finds the ground",
+        "posterHook": "A tree can reach for the sky with a thread of light.",
+        "question": "Does lightning really strike down?",
+        "topicLabel": "lightning"
+      }
+    },
+    "primaryCategoryId": "earth-climate",
+    "renderer": "lightning",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 180,
+    "evidence": "modeled",
+    "accent": "#cbd7fb",
+    "posterPosition": "62% 50%"
+  },
+  {
+    "id": "wormhole",
+    "index": "92",
     "poster": "/assets/posters/wormhole.webp",
     "posterMobile": "/assets/posters/mobile/wormhole.webp",
     "posterDesktop": "/assets/posters/desktop/wormhole.webp",

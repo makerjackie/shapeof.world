@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {
+  reachLimit,
   AIR_ROWS,
   AIR_STEP,
   clamp,
@@ -17,7 +18,10 @@ import {
   type Point,
   type Reach,
 } from './model'
-import { channel, personScale, type Lens, type SceneId } from './view'
+import type { AcousticMap, Location } from './acoustics'
+import type { Spot } from './places'
+import { pulseAt, shownFlash } from './sequence'
+import { channel, type Lens, type SceneId } from './view'
 
 export type Moment = {
   phase: SceneId
@@ -26,9 +30,26 @@ export type Moment = {
   power: number
   cloudLight: number
   flare: number
+  adaptation: number
+  grip: number
   calm: boolean
   flash: Flash | null
   traces: Reach[]
+  fork: Flash | null
+  inside: number
+  opening: number
+  charged: number
+  current: number
+  updraft: number
+  map: number
+  soundMap: AcousticMap | null
+  elapsed: number
+  previous: Location[]
+  shelter: number
+  spot: Spot
+  actor: Point | null
+  pulse: number
+  clear: number
 }
 
 const MAX = 12288
@@ -132,7 +153,7 @@ export class Channel {
   private camera = new T.Camera()
   private data?: ReturnType<typeof decorate>
   readonly spark = new T.Vector3()
-  private cloudView = ''
+  private pathView = ''
   private count = 0
   private rng = random(174)
   readonly target = new T.WebGLRenderTarget(1, 1, {
@@ -168,7 +189,7 @@ export class Channel {
     this.kink(a, middle, r, k, depth - 1)
     this.kink(middle, b, r * (0.91 + this.rng() * 0.17), k, depth - 1)
   }
-  private cloud(l: Lens) {
+  private cloud(l: Lens, retreat: number) {
     if (!this.data) return
     // A glimpse through a window in the cloud. Project the branching graph
     // almost horizontally, with the far ends obscured by rain and cloud.
@@ -178,7 +199,7 @@ export class Channel {
       const d = (origin.y - p.y) / (AIR_ROWS * AIR_STEP)
       const h = (origin.x - p.x) / (AIR_ROWS * AIR_STEP)
       return {
-        x: l.cx + (-0.425 + d * 0.865 + h * 0.153) * l.skyScale,
+        x: l.cx + (-0.425 - retreat * 0.58 + d * 0.865 + h * 0.153) * l.skyScale,
         y: l.skyBase - (0.677 - d * 0.437 + h * 0.76) * l.skyScale,
       }
     }
@@ -200,7 +221,7 @@ export class Channel {
         q = channel(l, { x: mix(a.x, b.x, step), y: mix(a.y, b.y, step) })
       const fresh = air ? clamp(1 - (us - b.us) / 112) : 0
       const hit = smooth((front - back + (main ? extent : 0) + 14) / 32)
-      const radius = thin * (0.73 + hit * 0.79 + fresh * 0.15) * size
+      const radius = thin * (0.69 + hit * 0.98 + fresh * 0.15) * size
       const power = (0.48 + 0.28 * fresh + hit * (main ? 0.56 : 0.31)) * (0.44 + 0.56 * size)
       this.kink(p, q, radius, power, 2)
       if (main) {
@@ -221,7 +242,7 @@ export class Channel {
     const us = progress * reach.duration,
       thin = l.width < 560 ? 0.8 : 1
     const live = tips(layout)
-    const trace = (path: Mark[], up: boolean, winner: boolean, part: number, person = false) => {
+    const trace = (path: Mark[], up: boolean, winner: boolean, part: number) => {
       if (path.length < 2) return
       // Each finger has its own texture stream so that one growing line
       // never changes an already visible segment of another one.
@@ -232,7 +253,7 @@ export class Channel {
       // Whilst the worker is catching up with a drag, keep the luminous
       // root on the actual tip. The next response replaces the whole path.
       const root = up && !ghost && live[part - 1] ? live[part - 1] : path[0]
-      const start = channel(l, { x: root.x, y: root.y * (person ? personScale(l) : 1) })
+      const start = channel(l, root)
       const vertex = (i: number) => {
         const a = path[i - 1],
           b = path[i],
@@ -259,7 +280,7 @@ export class Channel {
         tip = { x: mix(p.x, end.x, t), y: mix(p.y, end.y, t) }
         back -= remain
         const hit = winner ? smooth((front - back + 4) / 12) : 0
-        const fading = winner ? 1 : 1 - 0.82 * smooth(front / 160)
+        const fading = winner ? 1 : 1 - smooth(front / 160)
         const tipLight = clamp((b.us - us + 26) / 26) * +(front < 0)
         const k = ghost || fading * ((up ? 0.46 : 0.54) + 0.22 * tipLight + 0.59 * hit)
         const r = thin * (ghost ? 0.52 : (up ? 0.67 : 0.84) + 0.12 * tipLight + 0.81 * hit)
@@ -279,7 +300,7 @@ export class Channel {
     }
     trace(reach.down, false, true, 0)
     reach.up.forEach((f, i) => {
-      if (!ghost || f.site === reach.joined) trace(f.path, true, f.site === reach.joined, i + 1, f.site === 'person')
+      if (f.site !== 'person' && (!ghost || f.site === reach.joined)) trace(f.path, true, f.site === reach.joined, i + 1)
     })
     if (progress === 1 && !ghost && front <= 0) {
       const p = channel(l, reach.junction)
@@ -289,21 +310,54 @@ export class Channel {
   }
 
   draw(gl: T.WebGLRenderer, l: Lens, m: Moment, dpr: number, layout: Layout) {
-    // Fade the static, in-cloud channel at composition time. Its texture
-    // and mip levels need rebuilding only if the view or path changes.
-    const view = m.phase === 'cloud' ? [m.flash?.seed, l.width, l.height, l.cx, l.skyBase, l.skyScale, dpr].join('/') : ''
-    if (view && this.cloudView === view) return
-    this.cloudView = view
+    // Fade the channel at composition time. Once the front reaches the
+    // cloud, neither the geometry nor its halo mip levels change with power.
+    const flash = shownFlash(m.phase, m.progress, m.flash, m.fork)
+    const sky = m.phase === 'cloud' || m.phase === 'charge' || m.phase === 'clear'
+    const lighting = m.phase === 'return' || m.phase === 'repeat'
+    const f = m.phase === 'repeat' ? pulseAt(m.progress, m.calm).front : m.progress
+    let view = ''
+    if (sky) view = [m.phase, m.clear, l.width, l.height, l.cx, l.skyBase, l.skyScale, dpr].join('/')
+    if (lighting) {
+      view = [
+        m.phase,
+        m.flash?.seed,
+        m.calm,
+        f,
+        l.width,
+        l.height,
+        dpr,
+        l.cx,
+        l.ground,
+        l.zoom,
+        l.v,
+        l.skyBase,
+        layout.rodX,
+        layout.rodHeight,
+        layout.treeHeight,
+        layout.personX,
+      ].join('/')
+    }
+    if (view && this.pathView === view && this.data?.f === flash) return false
+    this.pathView = view
     this.count = 0
     this.spark.set(0, 0, 0)
-    if (m.flash && this.data?.f !== m.flash) this.data = decorate(m.flash)
-    if (m.phase === 'cloud') this.cloud(l)
-    else if (m.flash && this.data) {
-      const front = m.phase === 'return' ? (m.calm ? this.data.total + 8 : this.data.total * m.progress) : -100
-      this.rng = random(m.flash.seed)
+    if (flash && this.data?.f !== flash) this.data = decorate(flash)
+    if (sky) this.cloud(l, m.clear)
+    else if (flash && this.data && m.phase !== 'shelter' && m.phase !== 'thunder') {
+      const front = lighting && flash.reach.joined !== 'person' ? (m.calm ? this.data.total + 8 : this.data.total * f) : -100
+      this.rng = random(m.flash?.seed ?? flash.seed)
       this.upper(l, m, front)
       if (m.phase !== 'air') {
-        this.lower(l, m.flash.reach, m.phase === 'reach' ? m.progress : 1, front, 0, layout)
+        this.lower(l, flash.reach, Math.min(reachLimit(flash.reach), m.phase === 'reach' ? m.progress : 1), front, 0, layout)
+        if (m.phase === 'repeat' && m.flash && m.flash !== flash) {
+          const source = m.flash
+          this.rng = random(source.seed)
+          for (const { a, b, main } of source.air.edges) {
+            if (main && b.y < 600) this.kink(channel(l, a), channel(l, b), 0.62, 0.239, 2)
+          }
+          this.lower(l, source.reach, 1, -100, 0.236, layout)
+        }
         if (m.phase === 'reach') m.traces.forEach((r, i) => this.lower(l, r, 1, -100, 0.217 - 0.041 * i, layout))
       }
     }
@@ -322,6 +376,7 @@ export class Channel {
     gl.clear()
     if (this.count) gl.render(this.scene, this.camera)
     gl.setRenderTarget(null)
+    return true
   }
   dispose() {
     this.g.dispose()

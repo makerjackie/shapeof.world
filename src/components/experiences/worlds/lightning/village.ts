@@ -1,3 +1,4 @@
+import { roadside } from './roadside'
 import { Batch, SURFACE, tint, type V } from './mesh'
 import { random, ROOF, TANK_TOP, TOWER } from './model'
 
@@ -141,7 +142,7 @@ function tower(b: Batch) {
   }
 }
 
-function house(b: Batch, lights: V[], rand: () => number, x: number, z: number, w: number, h: number, main = false) {
+export function house(b: Batch, lights: V[], rand: () => number, x: number, z: number, w: number, h: number, main = false) {
   const depth = w * (0.42 + 0.14 * rand()),
     eave = h * 0.69,
     lo = x - w / 2,
@@ -191,7 +192,7 @@ function house(b: Batch, lights: V[], rand: () => number, x: number, z: number, 
       ht = eave * (door ? 0.78 : 0.44),
       wd = (w / bays) * (door ? 0.54 : 0.72)
     const y = eave * 0.78 - ht / 2
-    const on = (main && (i === 1 || i === 3)) || rand() > (door ? 0.91 : 0.64)
+    const on = (main && (bays === 3 || i === 1 || i === 3)) || rand() > (door ? 0.91 : 0.64)
     const glow = tint(0xffbf67, main ? 0.96 : warmth[Math.floor(rand() ** 1.8 * 4)])
     b.box([a, y, front + 0.04], [wd + 0.16, ht + 0.17, 0.096], frame, wood)
     b.plane(
@@ -220,6 +221,7 @@ function house(b: Batch, lights: V[], rand: () => number, x: number, z: number, 
       b.pole([a, 0, front + 0.28], [a, eave, front + 0.28], 0.125, 0.096, frame, wood)
     }
   }
+  return depth
 }
 function mixTint(c: V, rand: () => number): V {
   const f = 0.79 + rand() * 0.44
@@ -303,6 +305,7 @@ export function buildings() {
   }
   poles(b)
   laundry(b)
+  roadside(b)
   for (const [x, z, w] of [
     [-29, 8, 6],
     [-19, 4.2, 11],
@@ -351,80 +354,125 @@ export function mast() {
   return b.geometry()
 }
 
-/** A distant standing figure in the field, in a light work shirt. */
-export function farmer() {
+/** A walker seen from behind. The umbrella is a set of individually bowed
+ * gores with raised ribs. The brighter rim keeps the canopy legible in rain. */
+export function farmer(umbrella = true) {
   const b = new Batch(),
-    jacket = tint(0xeadac6),
-    shoe = tint(0x281d18),
-    pants = tint(0x9a9a91),
-    skin = tint(0xac7960)
+    jacket = tint(0xe1c59c),
+    collar = tint(0xc6a67c),
+    boot = tint(0x362820),
+    pants = tint(0x56616a),
+    skin = tint(0xc58a69),
+    fabric = SURFACE.canvas
   b.lathe(
     0,
     0,
     [
-      [0.8, 0.12],
-      [0.84, 0.173],
-      [1.14, 0.137],
-      [1.32, 0.186],
-      [1.39, 0.154],
-      [1.45, 0.069],
+      [0.74, 0.19],
+      [0.765, 0.195],
+      [0.97, 0.15],
+      [1.19, 0.165],
+      [1.37, 0.208],
+      [1.41, 0.171],
+      [1.45, 0.071],
     ],
     jacket,
     linen,
-    10,
+    16,
   )
   b.lathe(
     0,
     0,
     [
-      [1.34, 0.061],
-      [1.47, 0.059],
-      [1.51, 0.088],
-      [1.63, 0.104],
-      [1.69, 0.075],
+      [1.34, 0.069],
+      [1.47, 0.057],
+      [1.51, 0.084],
+      [1.62, 0.103],
+      [1.69, 0.079],
       [1.72, 0],
     ],
     skin,
     stone,
-    10,
+    14,
   )
   b.lathe(
     0,
     0,
     [
-      [1.579, 0.106],
+      [1.51, 0.088],
+      [1.606, 0.109],
       [1.66, 0.11],
-      [1.707, 0.083],
-      [1.72, 0],
+      [1.711, 0.072],
+      [1.728, 0],
     ],
     soot,
     wood,
-    10,
+    14,
   )
-  // Crown of the hat and a fine brim against the light from the window.
   b.lathe(
     0,
     0,
     [
-      [1.603, 0.12],
-      [1.628, 0.188],
-      [1.646, 0.12],
-      [1.712, 0.083],
-      [1.72, 0],
+      [1.394, 0.163],
+      [1.454, 0.113],
+      [1.452, 0.067],
     ],
-    tint(0xe5c48e),
+    collar,
     linen,
-    14,
+    16,
   )
   for (const k of [-1, 1]) {
-    const knee: V = [k * 0.114, 0.49, 0.043],
-      foot: V = [0.156 * k, 0.055, k * 0.123],
-      elbow: V = [k * 0.261, 1.1, k * 0.109]
-    b.pole([0.079 * k, 0.876, 0], knee, 0.097, 0.073, pants)
-    b.pole(knee, foot, 0.076, 0.048, pants)
-    b.box(foot, [0.112, 0.11, 0.22], shoe)
-    b.pole([k * 0.128, 1.358, 0], elbow, 0.078, 0.064, jacket, linen)
-    b.pole(elbow, [k * 0.281, 0.838, k * 0.08 + 0.05], 0.057, 0.03, skin)
+    const knee: V = [k * 0.109, 0.477, 0.045 + k * 0.075],
+      foot: V = [k * 0.139, 0.073, k * 0.166]
+    const shoulder: V = [k * 0.159, 1.349, 0],
+      elbow: V = [k * 0.262, 1.12, k * 0.064]
+    const hand: V = umbrella && k === 1 ? [0.179, 1.31, -0.12] : [k * 0.25, 0.864, -k * 0.125]
+    b.pole([0.099 * k, 0.883, 0], knee, 0.1, 0.076, pants, wood, 9)
+    b.pole(knee, foot, 0.078, 0.051, pants, wood, 9)
+    b.lathe(
+      foot[0],
+      foot[2],
+      [
+        [0, 0.061],
+        [0.074, 0.075],
+        [0.24, 0.079],
+        [0.256, 0.084],
+      ],
+      boot,
+      wood,
+      10,
+    )
+    b.pole(foot, [foot[0], 0.055, foot[2] - 0.134], 0.075, 0.056, boot, wood, 8)
+    b.pole(shoulder, elbow, 0.086, 0.062, jacket, linen, 9)
+    b.pole(elbow, hand, 0.063, 0.043, collar, linen, 8)
+    b.pole(hand, [hand[0] - 0.01, hand[1] + (k === 1 && umbrella ? 0.047 : -0.052), hand[2]], 0.045, 0.032, skin, stone, 8)
+  }
+  if (umbrella) {
+    const tip: V = [0.093, 2.057, -0.048]
+    b.pole([0.204, 1.224, -0.13], tip, 0.014, 0.012, iron, zinc, 7)
+    b.pole(tip, [0.087, 2.12, -0.042], 0.024, 0.014, soot, wood, 7)
+    const at = (a: number, t: number): V => {
+      const r = 0.689 * t * (1 - 0.034 * Math.sin(a * 4) ** 2)
+      return [
+        tip[0] + r * Math.cos(a),
+        tip[1] - 0.32 * t * t - 0.058 * r * Math.cos(a) + 0.047 * t ** 4 * Math.sin(a * 4) ** 2,
+        tip[2] + r * Math.sin(a),
+      ]
+    }
+    for (let g = 0; g < 8; g++) {
+      const color = tint(g % 2 ? 0xdda03d : 0xedb34f)
+      for (let i = 0; i < 6; i++)
+        for (let j = 0; j < 5; j++) {
+          const a = ((g + i / 6) * Math.PI) / 4,
+            d = a + Math.PI / 24,
+            t = j / 5
+          const p = at(a, t),
+            q = at(a, t + 0.2)
+          b.plane(p, at(d, t), at(d, t + 0.2), q, color, fabric, [Math.cos(a) * t, 0.86, Math.sin(a) * t])
+          if (i === 0) b.pole(p, q, 0.006, 0.006, collar, linen, 4)
+          if (j === 4) b.pole(q, at(d, 1), 0.009, 0.009, tint(0xffdaad), fabric, 4)
+        }
+    }
   }
   return b.geometry()
 }

@@ -1,14 +1,19 @@
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
-import far from './art/cloud-field-0.webp?url'
-import mid from './art/cloud-field-1.webp?url'
-import low from './art/cloud-field-2.webp?url'
+import far from './art/cloud-field-0.webp?url&no-inline'
+import mid from './art/cloud-field-1.webp?url&no-inline'
+import low from './art/cloud-field-2.webp?url&no-inline'
+import { Refuge } from './refuge'
+import { Aerial } from './aerial'
+import { aperture } from './charge'
+import { Inside } from './ice'
+import { shownFlash } from './sequence'
 import { Channel, type Moment } from './channel'
 import { vertex, earthVertex, earthFragment, shadowFragment, villageFragment } from './materials'
-import { atFront, onRoof, random, returnPath, ROOF, TREE, smooth, tips, type Layout } from './model'
+import { atFront, onRoof, random, returnPath, ROOF, SLOW, TREE, smooth, tips, type Layout } from './model'
 import { backdropFragment, screenVertex, skyFragment } from './sky'
 import { borders, field, leaves, oldTree } from './trees'
-import { personScale, type Lens } from './view'
+import { personScale, walkerX, walkerZ, type Lens } from './view'
 import { buildings, farmer, mast } from './village'
 import type { V } from './mesh'
 
@@ -88,7 +93,7 @@ function drizzle() {
     `,
     fragmentShader: `
       varying float bright;
-      void main(){gl_FragColor=vec4(.78,.76,1.,bright);}
+      void main(){gl_FragColor=vec4(.88,.94,1.,bright);}
     `,
   })
   const mesh = new T.LineSegments(g, material)
@@ -117,6 +122,9 @@ const plane = (fragmentShader: string, uniforms: Record<string, T.IUniform>) => 
 export class Renderer {
   readonly gl: T.WebGLRenderer
   private air = new Channel()
+  private inside = new Inside()
+  private aerial: Aerial
+  private refuge: Refuge
   private camera = new T.PerspectiveCamera(50, 1, 0.37, 710)
   private screen = new T.Camera()
   private light = new T.PerspectiveCamera(139, 1, 4, 160)
@@ -126,6 +134,11 @@ export class Renderer {
   private u = {
     time: { value: 0 },
     power: { value: 0 },
+    adaptation: { value: 0 },
+    interior: { value: 0 },
+    charge: { value: 0 },
+    aperture: { value: new T.Vector4() },
+    retreat: { value: 0 },
     cloud: { value: 0 },
     opening: { value: 1 },
     flare: { value: 0 },
@@ -184,6 +197,7 @@ export class Renderer {
   private grass = new T.Mesh(field(), this.finish)
   private previousShadow = ''
   private lastReflection = -1
+  private scenePlate?: T.FramebufferTexture
   private skyView = ''
   private skyTime = -1
   private skyLight = -1
@@ -191,6 +205,7 @@ export class Renderer {
   private h = 0
   private ratio = 1
   private dead = false
+  private prepareTimer = 0
   constructor(canvas: HTMLCanvasElement, notify: () => void) {
     const gl = (this.gl = new T.WebGLRenderer({ canvas, alpha: false, antialias: true, powerPreference: 'high-performance' }))
     gl.autoClear = false
@@ -207,6 +222,8 @@ export class Renderer {
     this.u.farCloud.value = load(far)
     this.u.towerCloud.value = load(mid)
     this.u.nearCloud.value = load(low)
+    this.aerial = new Aerial(this.u.grain.value, notify)
+    this.refuge = new Refuge(this.u.grain.value, this.u.foliage.value, this.tree.geometry, this.walker.geometry)
     const village = buildings()
     this.lamps = glints(village.lights)
     this.scene.add(
@@ -218,14 +235,25 @@ export class Renderer {
     )
     this.earth.rotation.x = -Math.PI / 2
     this.earth.position.z = -270
+    const prepare = this.prepare(canvas)
+    const warm = () => {
+      if (!this.dead && !prepare.next().done) this.prepareTimer = window.setTimeout(warm, 24)
+    }
+    this.prepareTimer = window.setTimeout(warm, 240)
+  }
+  private *prepare(canvas: HTMLCanvasElement) {
+    yield* this.inside.prepare(this.gl, this.screen)
+    yield* this.aerial.prepare(this.gl, this.screen)
+    yield* this.refuge.prepare(this.gl, this.screen, canvas)
   }
   private shadow(m: Moment, p: Layout) {
+    const flash = shownFlash(m.phase, m.progress, m.flash, m.fork)
     const key = [
       m.time,
       this.walker.scale.x,
-      m.flash?.seed,
-      m.flash?.reach.junction.x,
-      m.flash?.reach.junction.y,
+      flash?.seed,
+      flash?.reach.junction.x,
+      flash?.reach.junction.y,
       p.treeHeight,
       p.personX,
       p.rodHeight,
@@ -233,8 +261,10 @@ export class Renderer {
     ].join('/')
     if (this.previousShadow === key) return
     const { light, u, scene, gl } = this
-    const j = m.flash ? atFront(returnPath(m.flash), 12) : undefined
-    u.lamp.value.set(j?.x ?? 0, j?.y ?? 38, 0)
+    const j = flash ? atFront(returnPath(flash), 12) : undefined
+    // A compact patch on the lower channel is the shadow key. Extend the
+    // luminous path down towards its foot, keeping a hard, raking light.
+    u.lamp.value.set(j?.x ?? 0, Math.max(21, Math.min(37, (j?.y ?? 52) * 0.66)), -4.5)
     light.position.copy(u.lamp.value)
     light.up.set(0, 0, -1)
     light.lookAt(light.position.x, 0, 0)
@@ -261,6 +291,48 @@ export class Renderer {
       this.lastReflection = -1
     }
     const dpr = this.ratio
+    const descending =
+      m.phase === 'air' &&
+      l.wide === 1 &&
+      l.zoom === 0 &&
+      !m.inside &&
+      !m.clear &&
+      !m.shelter &&
+      !m.map &&
+      !m.power &&
+      !m.flare &&
+      moving
+    // Once the cloud is open the near field moves much faster than
+    // the village. Keep rain, ice, lifted hair and near leaves at full rate.
+    const inCloud =
+      moving &&
+      m.phase === 'charge' &&
+      m.inside === 1 &&
+      m.opening >= 0.39 &&
+      !m.power &&
+      !m.flare &&
+      !m.map &&
+      !m.shelter &&
+      !m.clear &&
+      l.wide === 0 &&
+      l.zoom === 0
+    const layered = descending || inCloud
+    if (
+      this.scenePlate &&
+      (!layered || this.scenePlate.image.width !== gl.domElement.width || this.scenePlate.image.height !== gl.domElement.height)
+    ) {
+      this.scenePlate.dispose()
+      this.scenePlate = undefined
+    }
+    if (m.map + m.shelter >= 0.99999) {
+      gl.setRenderTarget(null)
+      gl.clear()
+      if (m.map > 0) this.aerial.draw(gl, this.screen, l, m, 1)
+      if (m.shelter > 0) this.refuge.draw(gl, this.screen, l, m, dpr)
+      film({ camera, gl, lens: l, moment: m, layout: p })
+      return
+    }
+    const flash = shownFlash(m.phase, m.progress, m.flash, m.fork)
     const eye = (l.ground - l.horizon) / l.v
     camera.position.set(0, eye, l.range)
     camera.fov = T.MathUtils.radToDeg(Math.atan(h / (2 * l.focal)) * 2)
@@ -271,31 +343,51 @@ export class Renderer {
     this.tree.position.x = TREE
     const scale = p.treeHeight / 15
     this.tree.scale.set(Math.sqrt(scale), scale, Math.sqrt(scale))
-    this.walker.position.x = p.personX
-    this.walker.scale.setScalar(personScale(l))
+    this.walker.position.set(walkerX(l, p.personX), 0, walkerZ)
+    this.walker.scale.setScalar(personScale(l) * (1 + 0.085 * m.grip))
+    this.walker.rotation.z = m.grip * 0.08
+    this.walker.visible = m.clear === 0 && m.phase !== 'repeat'
     u.time.value = m.time
+    const hole = aperture(l, m.opening)
+    u.interior.value = m.inside * smooth(m.opening / 0.35)
+    u.charge.value = m.charged
+    u.retreat.value = m.clear
+    u.aperture.value.set(hole.x, hole.y, hole.w, hole.h)
     u.frameRatio.value = dpr
     u.centre.value.set(l.cx, l.horizon)
-    u.strike.value.set(((m.flash?.reach.junction.x ?? 0) * l.v) / h, ((m.flash?.reach.junction.y ?? 0) * l.v) / h)
+    u.strike.value.set(((flash?.reach.junction.x ?? 0) * l.v) / h, ((flash?.reach.junction.y ?? 0) * l.v) / h)
     u.size.value.set(w, h)
-    u.clearance.value = w / h < 0.9 || (w <= 720 && h > 510) ? Math.min(h < 720 ? 212 : 274, 0.43 * h) : 0
+    // Keep the faint upper channel clear of the title and shell buttons.
+    const upright = w / h < 0.9 || (w <= 720 && h > 510)
+    u.clearance.value = upright ? Math.min(h < 720 ? 212 : 274, 0.43 * h) : h <= 510 && m.phase === 'reach' ? 68 : 0
     u.baseline.value = l.skyBase
     u.scale.value = l.skyScale
     u.power.value = m.power
+    u.adaptation.value = m.adaptation
     u.zoom.value = l.zoom
     u.opening.value = 1 - l.wide
     u.cloud.value = m.cloudLight
     u.flare.value = m.flare
-    u.energy.value = m.phase === 'return' ? (m.calm ? 0.22 + 0.77 * m.power : 1.07) : 0.87
-    if (m.phase === 'cloud') u.energy.value *= smooth((m.cloudLight - 0.49) / 0.47)
+    u.energy.value =
+      m.phase === 'return'
+        ? m.calm
+          ? 0.057 + 0.95 * m.power
+          : 0.073 + 0.56 * (1 - smooth((m.progress - 0.003) / 0.47)) + 0.99 * m.power
+        : 0.87
+    if (m.phase === 'cloud' || m.phase === 'clear')
+      u.energy.value *= smooth((m.cloudLight - 0.49) / 0.47) * (1 - m.clear * 0.31)
+    if (m.phase === 'charge') u.energy.value *= 1 - smooth(m.opening / 0.39)
+    if (m.phase === 'repeat') u.energy.value = 0.032 + 1.1 * m.power
+    if (flash?.reach.joined === 'person' && (m.phase === 'return' || m.phase === 'repeat')) u.energy.value = 0
+    this.rain.visible = m.clear < 0.89
     this.rain.material.uniforms.time.value = m.time
     this.rain.material.uniforms.ratio.value = h / w
     this.rain.material.uniforms.power.value = m.power
     if (m.power > 0.001) {
       this.shadow(m, p)
-      const site = tips(p).find((item) => item.site === m.flash?.reach.joined)
+      const site = tips(p).find((item) => item.site === flash?.reach.joined)
       u.foot.value.set(
-        site?.x ?? m.flash?.reach.junction.x ?? 0,
+        site?.x ?? flash?.reach.junction.x ?? 0,
         (site?.y ?? 0) * (site?.site === 'person' ? personScale(l) : 1),
         0,
       )
@@ -303,14 +395,34 @@ export class Renderer {
       this.previousShadow = ''
       u.lamp.value.set(0, 66, -2)
     }
-    this.air.draw(gl, l, m, dpr, p)
-    const k = moving ? Math.min(dpr * 0.73, w < 680 ? 1 : 1.16) : dpr
-    // The cloud volume drifts by less than half a pixel in 32 ms.
-    // Fast changes of light, rain and the discharge still run every frame.
-    const view = [w, h, k, l.cx, l.horizon, l.skyBase, l.skyScale, m.power, m.flare, u.strike.value.x, u.strike.value.y].join(
-      '/',
-    )
-    if (view !== this.skyView || m.time - this.skyTime > 0.032 || Math.abs(m.cloudLight - this.skyLight) > 0.009) {
+    const pathChanged = this.air.draw(gl, l, m, dpr, p)
+    const slowSky = m.inside === 1 && moving
+    const k = moving ? Math.min(dpr * (slowSky ? 0.65 : 0.73), w < 680 ? 1 : 1.16) : dpr
+    // Limit the update interval of slow cloud drift, never that of the
+    // stroke, the brightening of the cloud base or direct manipulation.
+    const view = [
+      w,
+      h,
+      k,
+      l.cx,
+      l.horizon,
+      l.skyBase,
+      l.skyScale,
+      m.power,
+      m.flare,
+      m.adaptation,
+      m.inside,
+      m.opening,
+      slowSky && !m.calm ? 0 : m.charged,
+      m.clear,
+      u.strike.value.x,
+      u.strike.value.y,
+    ].join('/')
+    const refreshSky =
+      view !== this.skyView ||
+      m.time - this.skyTime > (inCloud ? 0.042 : 0.032) ||
+      Math.abs(m.cloudLight - this.skyLight) > (slowSky ? 0.025 : 0.009)
+    if (refreshSky) {
       this.sky.setSize(Math.round(w * k), Math.round(h * k))
       gl.setRenderTarget(this.sky)
       gl.render(this.clouds, this.screen)
@@ -320,10 +432,45 @@ export class Renderer {
     }
     // Only a narrow band above the reflected horizon can appear in the
     // wheel ruts. Give it a generous border for the waves. The camera and
-    // light are almost fixed in the opening. Rain ripples remain full rate.
-    const still = m.phase === 'cloud' && l.wide === 0 && m.power === 0 && moving
-    if (!still || m.time - this.lastReflection > 0.048) {
-      this.lastReflection = still ? m.time : -1
+    // light are almost fixed in the opening.
+    const still =
+      (m.phase === 'cloud' || m.phase === 'charge' || m.phase === 'clear') &&
+      l.wide === 0 &&
+      (m.inside === 1 || m.inside === 0) &&
+      (m.clear === 1 || m.clear === 0) &&
+      m.power === 0 &&
+      moving
+    // The scene clock is frozen during the descent. Use the leader's
+    // own elapsed time for the reflection in the moving wheel-rut water.
+    // After the channel goes dark, only the eye adaptation changes.
+    // The reflected horizon can then vary by at most 2% between samples.
+    // The direct image, an actual flash or a final still always gets a fresh pass.
+    const adapting =
+      moving &&
+      m.phase === 'return' &&
+      m.progress === 1 &&
+      m.power === 0 &&
+      !pathChanged &&
+      l.wide === 1 &&
+      l.zoom === 0 &&
+      !m.map &&
+      !m.shelter
+    let clock = -1
+    if (still) clock = m.time
+    else if (descending && m.flash) clock = m.progress * m.flash.air.duration * SLOW.air * 1e-6
+    else if (adapting) clock = m.adaptation * 1.2
+    const age = Math.abs(clock - this.lastReflection)
+    const reflect =
+      clock < 0 ||
+      this.lastReflection < 0 ||
+      (layered && (refreshSky || !this.scenePlate)) ||
+      age > (descending ? 0.078 : 0.048)
+    // Between strokes the time bar moves over a frozen scene. The
+    // mirrored camera sees the same light until the next front appears.
+    const sameReflection =
+      moving && (m.phase === 'repeat' || m.phase === 'return') && !pathChanged && !refreshSky && l.wide === 1 && l.zoom === 0
+    if (reflect && !sameReflection) {
+      this.lastReflection = clock
       const band = 1 - l.horizon / h
       const y = Math.max(0, Math.floor((band - 0.16) * this.mirror.height))
       const bottom = Math.min(this.mirror.height, Math.ceil((band * 2 + 0.16) * this.mirror.height))
@@ -340,17 +487,39 @@ export class Renderer {
     gl.setRenderTarget(null)
     gl.clear()
     camera.position.y = eye
-    gl.render(this.earth, camera)
-    gl.render(this.scene, camera)
-    gl.render(this.grass, camera)
-    gl.render(this.skyScreen, this.screen)
-    this.lamps.material.uniforms.focus.value = l.focal * dpr
-    gl.render(this.lamps, camera)
+    if (!layered || reflect) {
+      gl.render(this.earth, camera)
+      gl.render(this.scene, camera)
+      gl.render(this.grass, camera)
+      const energy = u.energy.value
+      if (descending) u.energy.value = 0
+      gl.render(this.skyScreen, this.screen)
+      u.energy.value = energy
+      this.lamps.material.uniforms.focus.value = l.focal * dpr
+      gl.render(this.lamps, camera)
+      if (layered) {
+        this.scenePlate ??= new T.FramebufferTexture(gl.domElement.width, gl.domElement.height)
+        gl.copyFramebufferToTexture(this.scenePlate)
+        if (descending) gl.clear()
+      }
+    }
+    // The wide leader never descends below the tallest object here.
+    // In the open cloud there is no visible bolt. In either case the
+    // foreground can be drawn without reading back a depth buffer.
+    if (layered && this.scenePlate && (descending || !reflect)) {
+      u.vault.value = this.scenePlate
+      gl.render(this.skyScreen, this.screen)
+      u.vault.value = this.sky.texture
+    }
     gl.render(this.rain, this.screen)
+    this.inside.draw(gl, this.screen, l, m, dpr)
+    if (m.map > 0) this.aerial.draw(gl, this.screen, l, m, m.map / (1 - m.shelter))
+    if (m.shelter > 0) this.refuge.draw(gl, this.screen, l, m, dpr)
     film({ camera, gl, lens: l, moment: m, layout: p })
   }
   dispose() {
     this.dead = true
+    window.clearTimeout(this.prepareTimer)
     for (const s of [this.clouds, this.skyScreen, this.earth, this.lamps, this.rain]) {
       s.geometry.dispose()
       s.material.dispose()
@@ -359,7 +528,11 @@ export class Renderer {
     this.grass.geometry.dispose()
     this.finish.dispose()
     this.matte.dispose()
+    this.scenePlate?.dispose()
     this.air.dispose()
+    this.inside.dispose()
+    this.aerial.dispose()
+    this.refuge.dispose()
     for (const s of [this.u.farCloud, this.u.towerCloud, this.u.nearCloud, this.u.grain, this.u.foliage]) s.value.dispose()
     this.sky.dispose()
     this.mirror.dispose()

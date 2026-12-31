@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-31-lightning',
+    date: '2026-12-31',
+    title: '闪电落地前，树梢为什么先亮了？',
+    titleEn: 'Why does the treetop light up before lightning strikes?',
+    body: '把夏夜的一道闪电放慢。树梢、水塔、避雷针都伸出一缕光，哪一缕接上了？再到村子上空点三处，听听雷声有多远。',
+    bodyEn: 'Slow down a summer flash. Threads of light reach up from a tree, a water tower and a lightning rod. Which one connects? Tap three places above the village and listen to the distance.',
+    worldIds: ['lightning'],
+  },
+  {
     id: '2026-12-31-typhoon-globe',
     date: '2026-12-31',
     title: '从太空看，台风有多大？',

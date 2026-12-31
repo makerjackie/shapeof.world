@@ -44,7 +44,7 @@ export function Comparison({ detail }: { detail: number }) {
             {tx('光')}
           </text>
           <text x="1" y="65">
-            {tx('回击')}
+            {tx('闪电')}
           </text>
           {[distance, speed].map((d, i) => (
             <g key={i} transform={'translate(59 ' + (23 + 38 * i) + ')'}>
@@ -69,7 +69,7 @@ export function Comparison({ detail }: { detail: number }) {
           <circle cx="239" cy="38" r="31" fill={ref('glow')} />
           <path d="M244 9l-7 12 3 2 -6 9 8 4 -6 6 3 3 -5 13" stroke="white" fill="none" strokeWidth="2.2" />
           <text x="239" y="76" textAnchor="middle">
-            {tx('回击')}
+            {tx('闪电')}
           </text>
         </>
       )}

@@ -102,7 +102,7 @@ export function oldTree() {
   return b.geometry()
 }
 
-function poplar(b: Batch, x: number, z: number, h: number, r: Rand) {
+export function poplar(b: Batch, x: number, z: number, h: number, r: Rand) {
   const bend = (r() - 0.4) * h * 0.09
   b.pole([x, 0, z], [x + bend, h, z], h * 0.015, 0.021, tint(0x908a76), SURFACE.wood, 7)
   const spread = 0.78 + r() * 0.54
