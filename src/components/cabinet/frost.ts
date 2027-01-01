@@ -5,7 +5,24 @@ import { loadBytes } from './stock'
 
 /** The browser adapter asks the same grower as Snowflake for the final
  * hexagonal wedge. No weather, dates or collection go to a server. */
-export async function frost(sky: string, signal: AbortSignal) {
+export type Ice = { thickness: ArrayLike<number>; wide: number }
+const density = (amount: number) => Math.max(1, Math.round((255 * amount) / (amount + 1.2)))
+
+// The finished crystal already lives on the grower's triangular lattice.
+// Repack that same sector for the short trip without launching a worker.
+export function fromCells({ thickness, wide }: Ice) {
+  const radius = wide - 2
+  const mask = new Uint8Array(((radius + 2) ** 2) >> 2)
+  for (let r = 0; r <= radius; r++)
+    for (let j = 0; j <= r >> 1; j++) {
+      const offset = 2 * (j * wide + r)
+      if (thickness[offset + 1] < 1e8) mask[(((r + 1) ** 2) >> 2) + j] = density(thickness[offset])
+    }
+  return mask
+}
+
+export async function frost(sky: string, signal: AbortSignal, ice?: Ice) {
+  if (ice) return negative(fromCells(ice), 384)
   if (import.meta.env.DEV && sky === specimen) {
     const { default: sample } = await import('./art/sample.bin?url')
     return negative(await loadBytes(sample, signal))
@@ -29,7 +46,7 @@ export async function frost(sky: string, signal: AbortSignal) {
       worker.terminate()
       const { cells, ice } = data.parts[0]
       const mask = new Uint8Array(181 * 181)
-      for (let i = 0; i < cells.length; i++) mask[cells[i]] = Math.max(1, Math.round((255 * ice[i]) / (ice[i] + 1.2)))
+      for (let i = 0; i < cells.length; i++) mask[cells[i]] = density(ice[i])
       resolve(negative(mask))
     }
     worker.postMessage({ kind: 'grow', id: 1, skies: [sky], radius: 360, until: 30, once: true } satisfies Order)
@@ -38,7 +55,7 @@ export async function frost(sky: string, signal: AbortSignal) {
 
 // Unfold a twelfth onto the hexagonal lattice. Interpolate occupancy and
 // ice separately, so that an almost transparent, thin arm is never lost.
-function negative(mask: Uint8Array) {
+function negative(mask: Uint8Array, n = 1024) {
   const stride = 960,
     grid = new Uint8Array(stride * stride),
     base = (stride + 1) * (stride / 2)
@@ -56,8 +73,7 @@ function negative(mask: Uint8Array) {
       u = x
     }
   }
-  const n = 1024,
-    raw = new Uint8Array(2 * n * n),
+  const raw = new Uint8Array(2 * n * n),
     pitch = (2.055 * tip) / n
   for (let j = 0; j < n; j++) {
     const y = ((j + 0.5 - n / 2) * pitch * 2) / Math.sqrt(3)

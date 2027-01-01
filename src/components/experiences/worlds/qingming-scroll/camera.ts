@@ -64,6 +64,7 @@ export class Eye {
   private shift = new T.Vector2(); private goal = new T.Vector2(); private told = ''
   constructor(first: Shot, public ground: Ground) { this.shot = first; this.now = this.pose(first); this.aim = copy(this.now) }
 
+  get gliding() { return this.fly !== null }
   get view(): View { return this.aboard !== null ? 'boat' : this.walking ? 'foot' : 'air' }
   /** On foot, on the boat, or on the way there. */
   private get walking(): boolean { return this.foot !== null || this.landing !== null }

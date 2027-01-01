@@ -4,19 +4,23 @@ const HORIZONTAL = 1,
   POST = 2,
   END = 3,
   BACK = 4,
-  BURL = 5,
+  PANEL = 5,
   SMOKED = 6,
   BRASS = 7,
   OLD = 8,
   SLOT = 9,
-  SILL = 10
+  ROUND = 10,
+  VELVET = 16,
+  BINDING = 17,
+  LEAF = 18
 const depth = 165
 
 /** Front meeting faces have a tenth of a millimetre of clearance.
  * The arrises, beads and through tenons are geometry even on a phone. */
 export function joinery({ half: W, top: H, stiles, rails, drawers, doors, moon }) {
-  const stock = new Work(20)
-  const add = stock.add.bind(stock)
+  const parts = { case: new Work(19) }
+  let stock = parts.case
+  const add = (...args) => stock.add(...args)
   const box = (x, y, z, w, h, d, m, b = 1.2) => add(block(w, h, d, b, b < 0.6 ? 1 : 2), m, x, y, z)
   const strip = (x, y, z, w, h, d, m, b = 0.5) => add(block(w, h, d, b, 1), m, x, y, z)
   const stud = (x, y, z, r, m = BRASS) => add(ball(r), m, x, y, z)
@@ -95,8 +99,8 @@ export function joinery({ half: W, top: H, stiles, rails, drawers, doors, moon }
       x = (l + r) / 2,
       y = (b + t) / 2,
       a = door ? 13 : 7.5
-    box(x, y, z - 11, w, h, 19, SMOKED, 1.4)
-    box(x, y, z - 3.1, w - a * 2, h - a * 2, 4.2, BURL, 1.7)
+    box(x, y, z - 11.9, w, h, 15, SMOKED, 1.4)
+    box(x, y, z - 3.1, w - a * 2, h - a * 2, 4.2, door ? LEAF : PANEL, 1.7)
     for (const i of signs) {
       box(x + (i * (w - a)) / 2, y, z - 3, a, h, 6.2, POST, 1.1)
       box(x, y + (i * (h - a)) / 2, z - 3, w - a * 2, a, 6.2, HORIZONTAL, 1.1)
@@ -116,8 +120,26 @@ export function joinery({ half: W, top: H, stiles, rails, drawers, doors, moon }
     for (const s of signs) stud(x + s * 4.4, y - 1.4, z + 7, 1.95, OLD)
   }
   drawers.forEach(([l, r, b, t], j) => {
-    box((l + r) / 2, (b + t) / 2, -70, r - l, t - b, 107, SLOT)
-    const z = j * 1.55 - 1
+    stock = parts['drawer' + j] = new Work(19)
+    const x = (l + r) / 2,
+      y = (b + t) / 2,
+      w = r - l - 4
+    // A dovetailed tray with a thin brass welt at the edge of its lining.
+    box(x, b + 5.5, -82.5, w, 8, 128, HORIZONTAL, 1)
+    for (const k of signs) {
+      box(x + k * (w / 2 - 4), y + 1.5, -82.6, 8, t - b - 11, 127.7, END, 1.3)
+      for (let i = 0; i < 3; i++) box(x + k * (w / 2 - 0.36), b + 17 + i * 17, -24.3, 1.36, 8, 9, POST, 0.48)
+    }
+    box(x, y + 1.5, -142, w - 16, t - b - 11, 9, HORIZONTAL, 1)
+    // A shallow, raised removable insert. Its nap is below the lip,
+    // yet still visible from eye level when the drawer is pulled out.
+    const surface = t - (H > 1000 ? 11 : 16)
+    box(x, surface - 5, -78.5, w - 16, 10, 117.9, VELVET, 1.36)
+    for (const k of signs) {
+      strip(x + k * (w / 2 - 11), surface, -78.5, 2, 1.1, 115, BINDING)
+      strip(x, surface, -78.5 + k * 56, w - 24, 1.1, 2, BINDING)
+    }
+    const z = -0.5
     frame(l + 1.35, r - 1.35, b + 1.4, t - 1.4, z, false)
     handle((l + r) / 2, (b + t) / 2 + 7, z - 0.97, 12)
   })
@@ -125,8 +147,16 @@ export function joinery({ half: W, top: H, stiles, rails, drawers, doors, moon }
     const [l, r, b, t] = doors,
       x = (l + r) / 2,
       y = (b + t) / 2
-    box(x, y, -73, r - l, t - b, 100, SLOT)
+    stock = parts.case
+    box(x, y, -149.5, r - l - 0.5, t - b - 0.5, 6, VELVET, 1.9)
+    box(x, b + 2, -85, r - l - 0.5, 4, 129, VELVET, 1.4)
+    for (const s of signs) {
+      box(x + s * ((r - l) / 2 - 3.4), y, -84, 6.2, t - b - 6, 125, VELVET, 1.47)
+      strip(x + s * ((r - l) / 2 - 7), y, -24, 2.1, t - b - 8, 1.8, BINDING)
+      strip(x, y + s * ((t - b) / 2 - 5), -24, r - l - 16, 1.8, 2.1, BINDING)
+    }
     for (const i of signs) {
+      stock = parts[i === 1 ? 'rightDoor' : 'leftDoor'] = new Work(19)
       frame(i === 1 ? x + 1.3 : l + 1.35, i === 1 ? r - 1.35 : x - 1.3, b + 1.3, t - 1.3, 0, true)
       const edge = x + i * ((r - l) / 2 - 3)
       for (const dy of [-0.284, 0.284]) {
@@ -184,9 +214,15 @@ export function joinery({ half: W, top: H, stiles, rails, drawers, doors, moon }
       }
       handle(x + i * 12.7, y + 9, 2.26, 9.85)
       box(x + 5.4 * i, y + 22, 3.35, 6.8, 6.5, 4, BRASS, 0.8)
+      const inner = x + (i * (r - l)) / 4
+      box(inner, y, -20.36, (r - l) / 2 - 16, t - b - 14, 2.1, VELVET, 0.94)
+      for (const s of signs) {
+        strip(inner + s * ((r - l) / 4 - 9.48), y, -21.565, 1.7, t - b - 17, 1.27, BINDING)
+        strip(inner, y + s * ((t - b) / 2 - 9), -21.565, (r - l) / 2 - 19, 1.7, 1.27, BINDING)
+      }
       boss(x + 5.4 * i, y + 22, 5.6, 1.6, 1.4, OLD)
     }
-    box(x, y + 22, 6.38, 24, 2.6, 2.2, BRASS, 0.82)
+    stock = parts.case
   }
   // Recessed round window and mortised fret brackets.
   const [l, r, b, t] = moon,
@@ -211,14 +247,14 @@ export function joinery({ half: W, top: H, stiles, rails, drawers, doors, moon }
       ],
       180,
     ),
-    HORIZONTAL,
+    ROUND,
     x,
     y,
     -14,
   )
   for (const [r, a, z, m] of [
-    [2.65, 1.64, 5.2, HORIZONTAL],
-    [9, 1.43, 5.22, HORIZONTAL],
+    [2.65, 1.64, 5.2, ROUND],
+    [9, 1.43, 5.22, ROUND],
     [5.88, 0.65, 5.46, OLD],
   ])
     rim(x, y, -z, R - r, a, m, 180)
@@ -247,5 +283,5 @@ export function joinery({ half: W, top: H, stiles, rails, drawers, doors, moon }
       boss(u - s * 19 * k, v - up * 19 * k, -5.96, 1.74, 1.44, BRASS)
     }
   }
-  return stock
+  return parts
 }

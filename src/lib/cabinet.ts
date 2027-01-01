@@ -1,7 +1,8 @@
 export const pieces = ['lock', 'snowflake', 'watch-movement', 'qingming-scroll', 'typhoon-eye'] as const
 export type Piece = (typeof pieces)[number]
-export type Keepsake = { id: Exclude<Piece, 'snowflake'>; day: string } | { id: 'snowflake'; day: string; sky: string }
-export type Collection = Partial<Record<Piece, Keepsake>>
+export type Slide = { id: 'snowflake'; day: string; sky: string }
+export type Keepsake = { id: Exclude<Piece, 'snowflake'>; day: string } | Slide
+export type Collection = Partial<Record<Piece, Keepsake>> & { nextSnowflake?: Slide }
 
 export const cabinetKey = 'oneworld.cabinet.v1'
 export const specimen = 'vsvtvttrsrsrvrvrwrwPwVwWtjs9s7trtLtPtIuxvuuvtwtwtKtNuOsQsQti'
@@ -16,6 +17,16 @@ function isDay(day: unknown): day is string {
   return Number.isFinite(date.getTime()) && date.toISOString().startsWith(day)
 }
 
+function readSlide(item: Partial<Slide> | undefined): Slide | undefined {
+  if (
+    item?.id === 'snowflake' &&
+    isDay(item.day) &&
+    typeof item.sky === 'string' &&
+    /^(?:[0-9a-zA-Z_-]{2}){1,30}$/.test(item.sky)
+  )
+    return { id: 'snowflake', day: item.day, sky: item.sky }
+}
+
 export function unpack(raw: string | null): Collection {
   const out: Collection = {}
   if (!raw) return out
@@ -25,8 +36,11 @@ export function unpack(raw: string | null): Collection {
       const item = obj?.[id]
       if (item?.id !== id || !isDay(item.day)) continue
       if (id === 'snowflake') {
-        if (typeof item.sky === 'string' && /^(?:[0-9a-zA-Z_-]{2}){1,30}$/.test(item.sky))
-          out[id] = { id, day: item.day, sky: item.sky }
+        const slide = readSlide(item)
+        if (!slide) continue
+        out[id] = slide
+        const next = readSlide(obj.nextSnowflake)
+        if (next && slide.sky !== next.sky) out.nextSnowflake = next
       } else out[id] = { id, day: item.day }
     }
   } catch {

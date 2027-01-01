@@ -5,15 +5,18 @@ import rooms from './setting.json'
 import { finish, loadStock } from './stock'
 import { vertex, surfaceNoise } from './material'
 import { bamboo, wood } from './wood'
-import { framing, lightAt, openings, type Room } from './model'
-import { inspectShelf } from '~/lib/cabinet-storage'
-import { pieces, type Piece, type Collection } from '~/lib/cabinet'
+import { traceSize, traces } from './traces'
+import { framing, lightAt, openings, smooth, type Room } from './model'
+import { inspectShelf, receiveAtShelf } from '~/lib/cabinet-storage'
+import { pieces, type Piece, type Collection, type Slide } from '~/lib/cabinet'
 import { assemble, type Exhibit } from './objects'
 import { itemVertex, mount } from './jewels'
 import { poses } from './placement'
 import { Hand, project } from './Hand'
 import { handle } from './Handling'
+import { Furniture } from './Furniture'
 import { CabinetSound } from './sound'
+import { worldPrefersReducedMotion } from '~/lib/world-motion'
 import { film } from '~/components/experiences/world-kit/film'
 
 const screenVertex = /* glsl */ `
@@ -23,11 +26,45 @@ const lens = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D uImage;
 uniform float uScroll,uFraction,uLift;
+uniform sampler2D uShelfDepth,uShutter;
+uniform mat4 uFromEye;
+uniform vec4 uBounds;
+uniform float uTravel;
+
+float movingShade(vec2 p){
+  // Reproject the actual shelf, walls and desktop into the window. The
+  // only occluders in this depth map are moving drawer boxes and doors.
+  float z=texture2D(uShelfDepth,p).r;
+  vec4 q=uFromEye*vec4(vec3(p,z)*2.-1.,1.);
+  vec3 at=q.xyz/q.w*.5+.5;
+  if (at.x<uBounds.x||at.y<uBounds.y||at.x>uBounds.z||at.y>uBounds.w||at.z>1.)return 0.;
+  float front=texture2D(uShutter,at.xy).r;
+  float gap=at.z-front;
+  float blur=gap<0.?.0019:clamp(gap*uTravel,.00072,.0098);
+  float shade=0.;
+  vec2 v=vec2(.72,.69);
+  const mat2 golden=mat2(-.73737,.67549,-.67549,-.73737);
+  for(int i=0;i<14;i++){
+    vec2 offset=v*sqrt((float(i)+.5)/14.)*blur;
+    float blocker=texture2D(uShutter,at.xy+offset).r;
+    shade+=step(blocker,at.z-.00002);
+    v=golden*v;
+  }
+  return shade/14.;
+}
 void main(){
   vec2 p=(vUv-.5)*(1.+uLift*.078)+.5;
   p.y=1.-uScroll-(1.-p.y)*uFraction;
-  float lod=4.38*sqrt(uLift);
-  vec3 c=textureLod(uImage,p,lod).rgb;
+  vec4 raw=textureLod(uImage,p,0.);
+  vec2 pixels=vec2(textureSize(uImage,0));
+  float farBlur=(1.-raw.a)*max(2.4,log2(pixels.x*.007));
+  float lod=max(farBlur,4.38*sqrt(uLift));
+  vec3 c=lod>.01?textureLod(uImage,p,lod).rgb:raw.rgb;
+  if(farBlur>.28&&uLift<.26){
+    vec2 delta=vec2(exp2(lod)*.52)/pixels;
+    c=(c*2.+textureLod(uImage,p+delta,lod).rgb+textureLod(uImage,p-delta,lod).rgb
+       +textureLod(uImage,p+vec2(-delta.x,delta.y),lod).rgb+textureLod(uImage,p+vec2(delta.x,-delta.y),lod).rgb)/6.;
+  }
   if(uLift>.02){
     vec2 blur=uLift*9.5/vec2(textureSize(uImage,0));
     c=(c*2.+textureLod(uImage,p+blur,lod).rgb+textureLod(uImage,p-blur,lod).rgb
@@ -35,6 +72,7 @@ void main(){
       +textureLod(uImage,p+vec2(-blur.x,blur.y),lod).rgb)/6.;
     c*=1.-uLift*(.36+.34*(1.-smoothstep(.12,.38,vUv.y)));
   }
+  if(uTravel>0.)c*=1.-movingShade(p)*(.155+.36*smoothstep(.12,.44,c.r));
   float edge=length((vUv-.5)*vec2(1.25,1.05));
   c*=1.-.36*smoothstep(.38,.87,edge);
   gl_FragColor=vec4(c,1.);
@@ -51,7 +89,10 @@ export class Cabinet {
   private ground: T.Mesh
   private wall: T.Mesh
   private shade = new T.MeshBasicMaterial()
-  private shadows = new T.WebGLRenderTarget(2048, 2048, { depthTexture: new T.DepthTexture(2048, 2048, T.UnsignedIntType) })
+  private sourceCamera = new T.PerspectiveCamera()
+  private shadows = new T.WebGLRenderTarget(2048, 2048, {
+    depthTexture: new T.DepthTexture(2048, 2048, T.UnsignedIntType),
+  })
   private close = new T.WebGLRenderTarget(1280, 1280, { depthTexture: new T.DepthTexture(1280, 1280, T.UnsignedIntType) })
   private beam = new T.OrthographicCamera()
   private cast = new T.ShaderMaterial({
@@ -60,13 +101,29 @@ export class Cabinet {
     side: T.DoubleSide,
     uniforms: { uAngle: { value: 0 } },
   })
-  private image = new T.WebGLRenderTarget(1, 1, { samples: 4, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter })
+  private image = new T.WebGLRenderTarget(1, 1, {
+    samples: 4,
+    depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
+  })
   private noise = surfaceNoise()
   private leaves = bamboo()
+  private marks = traces()
   private glass = new T.ShaderMaterial({
     vertexShader: screenVertex,
     fragmentShader: lens,
-    uniforms: { uImage: { value: this.image.texture }, uScroll: { value: 0 }, uFraction: { value: 1 }, uLift: { value: 0 } },
+    uniforms: {
+      uShelfDepth: { value: this.image.depthTexture },
+      uShutter: { value: this.close.depthTexture },
+      uFromEye: { value: new T.Matrix4() },
+      uBounds: { value: new T.Vector4() },
+      uTravel: { value: 0 },
+      uImage: { value: this.image.texture },
+      uScroll: { value: 0 },
+      uFraction: { value: 1 },
+      uLift: { value: 0 },
+    },
     depthWrite: false,
     depthTest: false,
   })
@@ -74,6 +131,10 @@ export class Cabinet {
   private look = {
     uNoise: { value: this.noise },
     uBamboo: { value: this.leaves },
+    uTraces: { value: this.marks },
+    uMoon: { value: new T.Vector2() },
+    uPen: { value: new T.Vector3() },
+    uCup: { value: new T.Vector2() },
     uShadow: { value: this.shadows.depthTexture },
     uLightMatrix: { value: new T.Matrix4() },
     uLamp: { value: new T.Vector3() },
@@ -85,6 +146,7 @@ export class Cabinet {
     uClose: { value: 0 },
     uSource: { value: new T.Vector4() },
     uStands: { value: [] as T.Vector4[] },
+    uTraceSize: { value: [] as T.Vector2[] },
     uPresent: { value: new Float32Array(5) },
     uAngle: { value: 0 },
     uHand: { value: 0 },
@@ -100,7 +162,11 @@ export class Cabinet {
   private collection: Collection = {}
   private exhibits = new Map<Piece, Exhibit>()
   private mounts = new Map<Piece, T.Mesh>()
+  private furniture?: Furniture
   private hand?: Hand
+  private alternate?: Exhibit
+  private handoffRead = false
+  private delivery?: { exhibit: Exhibit; layer: T.Scene; start: number }
   private restoreFocus = false
   private itemsReady = false
   private pending = new AbortController()
@@ -119,6 +185,7 @@ export class Cabinet {
     private spacer: HTMLDivElement,
     private report: (id: Piece | null) => void,
     private failed: () => void,
+    private offer: (slide: Slide | undefined) => void,
   ) {
     this.gl = new T.WebGLRenderer({ canvas, alpha: false, antialias: true, powerPreference: 'high-performance' })
     this.sound = new CabinetSound(this.stop.signal)
@@ -126,6 +193,7 @@ export class Cabinet {
     this.gl.info.autoReset = false
     this.gl.outputColorSpace = T.LinearSRGBColorSpace
     this.display.add(this.panel)
+    this.camera.layers.enable(1) // occlusion by the case in the moving layer
     this.caseMesh = new T.Mesh(new T.BufferGeometry(), this.finish)
     this.ground = new T.Mesh(finish(new T.PlaneGeometry(19000, 6000).rotateX(-Math.PI / 2), 11), this.finish)
     this.wall = new T.Mesh(finish(new T.PlaneGeometry(19000, 9000), 12), this.finish)
@@ -162,30 +230,64 @@ export class Cabinet {
       this.stop.signal,
     )
   }
+  /** One exact crystal feeds both the comparison and the new slide. It
+   * stays off the shelf, unmounted, until its owner accepts the exchange. */
+  prepare = async (slide: Slide, signal: AbortSignal) => {
+    if (!this.alternate) {
+      const exhibit = await assemble(slide, this.look, signal)
+      if (signal.aborted || this.stop.signal.aborted || this.collection.nextSnowflake?.sky !== slide.sky) {
+        exhibit.dispose()
+        return
+      }
+      this.alternate = exhibit
+    }
+    return this.alternate.impression?.image
+  }
   private async populate(items: Collection) {
     if (JSON.stringify(items) === JSON.stringify(this.collection) && this.itemsReady) return
     this.pending.abort()
     this.pending = new AbortController()
     const { signal } = this.pending
     this.collection = items
+    if (
+      this.alternate &&
+      JSON.stringify(this.alternate.item) !== JSON.stringify(items.nextSnowflake) &&
+      JSON.stringify(this.alternate.item) !== JSON.stringify(items.snowflake)
+    ) {
+      this.alternate.dispose()
+      this.alternate = undefined
+    }
+    this.offer(items.nextSnowflake)
     this.itemsReady = false
     for (const [id, exhibit] of this.exhibits) {
       if (JSON.stringify(exhibit.item) === JSON.stringify(items[id])) continue
+      if (this.hand?.id === id && items[id]) continue
       if (this.hand?.id === id) this.finishReturn(false)
+      if (this.delivery?.exhibit === exhibit) this.settle()
       exhibit.dispose()
       this.exhibits.delete(id)
     }
     const putOnShelf = async (id: Piece) => {
       const item = items[id]
-      if (!item || this.exhibits.has(id)) return
+      const previous = this.exhibits.get(id)
+      if (!item || JSON.stringify(previous?.item) === JSON.stringify(item)) return
       try {
-        const exhibit = await assemble(item, this.look, signal)
+        const exhibit =
+          this.alternate && JSON.stringify(this.alternate.item) === JSON.stringify(item)
+            ? this.alternate
+            : await assemble(item, this.look, signal)
+        if (exhibit === this.alternate) this.alternate = undefined
         if (signal.aborted) {
           exhibit.dispose()
           return
         }
+        previous?.dispose()
         this.exhibits.set(id, exhibit)
-        this.scene.add(exhibit.object)
+        if (this.hand?.id === id) {
+          this.hand.exhibit = exhibit
+          this.hand.scene.add(exhibit.object)
+          this.sound.play(id)
+        } else this.scene.add(exhibit.object)
       } catch {
         if (!signal.aborted) this.failed()
       }
@@ -212,6 +314,7 @@ export class Cabinet {
   }
   private arrange() {
     if (!this.format || !this.body) return
+    this.furniture?.arrange()
     for (const [i, id] of pieces.entries()) {
       const exhibit = this.exhibits.get(id),
         button = this.button(id)
@@ -222,6 +325,10 @@ export class Cabinet {
       const placed = rooms[this.format].places[id]
       if (this.hand?.id !== id) exhibit.place(placed)
       const { x, y, size } = this.spot(id)
+      if (id === 'snowflake') {
+        this.spacer.style.setProperty('--glass-x', x + 'px')
+        this.spacer.style.setProperty('--glass-y', y + size * 0.312 + 'px')
+      }
       Object.assign(button.style, {
         left: x + 'px',
         top: y + 'px',
@@ -229,13 +336,58 @@ export class Cabinet {
         height: Math.max(44, size * (id === 'snowflake' ? 0.468 : id === 'lock' ? 0.788 : 1.04)) + 'px',
       })
     }
+    if (this.itemsReady && !this.handoffRead) {
+      this.handoffRead = true
+      const id = receiveAtShelf()
+      const exhibit = id && this.exhibits.get(id)
+      if (id && exhibit && !this.hand) this.receive(exhibit)
+    }
     this.dirty = true
+    this.request()
+  }
+  private receive(exhibit: Exhibit) {
+    const id = exhibit.item.id
+    const spot = this.spot(id)
+    this.scroll.scrollTop = spot.y - this.h * 0.48
+    if (worldPrefersReducedMotion()) return
+    const layer = new T.Scene()
+    layer.add(exhibit.object)
+    this.delivery = { exhibit, layer, start: 0 }
+  }
+  private settle() {
+    if (!this.delivery) return
+    const { exhibit } = this.delivery
+    this.scene.add(exhibit.object)
+    exhibit.place(rooms[this.format!].places[exhibit.item.id])
+    this.delivery = undefined
+    this.dirty = true
+  }
+  private rock(now: number) {
+    const delivery = this.delivery!
+    if (!delivery.start) delivery.start = now
+    const t = (now - delivery.start) / 1000
+    if (t >= 1.13) {
+      this.settle()
+      return
+    }
+    const { exhibit } = delivery,
+      id = exhibit.item.id
+    const dim = rooms[this.format!].places[id]
+    exhibit.place(dim)
+    // Pivot about the support. Only the sonde is suspended from above.
+    const angle = 0.105 * Math.cos(16 * t) * Math.exp(-3.96 * t)
+    const point = dim[3] * (id === 'typhoon-eye' ? 0.5 : id === 'snowflake' ? -0.12 : -0.39)
+    const body = exhibit.object
+    body.position.x += point * Math.sin(angle)
+    body.position.y += point * (1 - Math.cos(angle)) + dim[3] * 0.04 * Math.exp(-t * 12)
+    body.rotation.z += angle
     this.request()
   }
   wake = () => this.sound.wake()
   take = (id: Piece, restoreFocus = false) => {
     const exhibit = this.exhibits.get(id)
-    if (this.hand || !exhibit || !this.body) return
+    if (this.hand || this.furniture?.moving || !exhibit || !this.body) return
+    this.settle()
     this.sound.wake()
     this.hand = new Hand(exhibit)
     this.restoreFocus = restoreFocus
@@ -308,7 +460,12 @@ export class Cabinet {
     this.camera.updateMatrixWorld()
     this.look.uBox.value = openings(format).map(q => new T.Vector4().fromArray(q))
     this.look.uTop.value = setup.top
+    const [l, r, b, t] = setup.moon
+    this.look.uMoon.value.set((l + r) / 2, (b + t) / 2)
+    this.look.uPen.value.fromArray(setup.pencil)
+    this.look.uCup.value.set(setup.cup[0] ?? -30000, setup.cup[1] ?? 0)
     this.look.uHalf.value = setup.half
+    this.look.uTraceSize.value = pieces.map(id => traceSize(id, setup.places[id][3]))
     this.look.uStands.value = pieces.map(id => {
       const [x, low, , size] = setup.places[id]
       const [, depth] = poses[id]
@@ -319,6 +476,8 @@ export class Cabinet {
     this.dirty = true
     if (this.format !== format) {
       this.format = format
+      this.furniture?.dispose()
+      this.furniture = undefined
       this.body?.dispose()
       for (const m of this.mounts.values()) {
         m.removeFromParent()
@@ -333,6 +492,14 @@ export class Cabinet {
             return
           }
           this.body = this.caseMesh.geometry = stock.case
+          this.furniture = new Furniture(this.scene, format, stock, this.finish, this.spacer, this.sound, {
+            request: this.request,
+            backdrop: () => {
+              this.dirty = true
+            },
+            view: () => this.view,
+            holding: () => !!this.hand,
+          })
           for (const id of pieces) {
             const mesh = new T.Mesh(stock[id], this.stand)
             this.mounts.set(id, mesh)
@@ -354,22 +521,35 @@ export class Cabinet {
     const tall = this.format === 'tall'
     const lamp = new T.Vector3(-look.uHalf.value * 0.862, look.uTop.value * 0.81, tall ? 672 : 524)
     const source = look.uLamp.value
-    source.set(-0.828, 0.678, 1.22).normalize().multiplyScalar(11500).add(target)
+    const sunset = smooth((look.uWarm.value - 0.08) / 0.73) * (1 - night)
+    source
+      .set(-0.828 - 0.37 * sunset, 0.678 - 0.31 * sunset, 1.22)
+      .normalize()
+      .multiplyScalar(11500)
+      .add(target)
     // Interpolate in inverse distance. The same light casts long window
     // shadows at dawn and fans out from a nearby lamp at night.
     const k = (night * 11500) / (lamp.distanceTo(target) * (1 - night) + 11500 * night)
     source.lerp(lamp, k)
     const distance = source.distanceTo(target)
-    const aperture = (tall ? 1130 : 948) * (1 + night * 0.204)
+    const aperture = (tall ? 1130 : 948) * (1 + night * 0.204 + sunset * 0.09)
     const near = Math.max(145, distance - 2100),
       far = distance + 2400
-    const sun = new T.PerspectiveCamera((360 / Math.PI) * Math.atan(aperture / distance), 1, near, far)
+    const sun = this.sourceCamera
+    sun.fov = (360 / Math.PI) * Math.atan(aperture / distance)
+    sun.near = near
+    sun.far = far
+    sun.updateProjectionMatrix()
     sun.position.copy(source)
     const emitter = distance * (0.079 + 0.059 * night)
     look.uSource.value.set(near, far, (emitter * 1024 * distance) / aperture, distance)
     sun.lookAt(target)
     sun.updateMatrixWorld()
     look.uLightMatrix.value.multiplyMatrices(sun.projectionMatrix, sun.matrixWorldInverse)
+    this.glass.uniforms.uFromEye.value
+      .copy(look.uLightMatrix.value)
+      .multiply(this.camera.matrixWorld)
+      .multiply(this.camera.projectionMatrixInverse)
     look.uHand.value = look.uClose.value = 0
     const glass = this.exhibits.get('snowflake')?.object
     glass?.children.forEach(child => {
@@ -397,7 +577,12 @@ export class Cabinet {
     beam.near = span * 0.25
     beam.far = span * 2.25
     beam.updateProjectionMatrix()
-    const direction = look.uLamp.value.clone().sub(object.position).normalize().lerp(look.uFront.value, hand.lift).normalize()
+    const direction = look.uLamp.value
+      .clone()
+      .sub(object.position)
+      .normalize()
+      .lerp(look.uFront.value, hand.lift)
+      .normalize()
     beam.position.copy(object.position).addScaledVector(direction, span * 1.25)
     beam.lookAt(object.position)
     beam.updateMatrixWorld()
@@ -420,16 +605,41 @@ export class Cabinet {
     if (!this.body) return
     const { gl } = this
     gl.info.reset()
+    if (this.delivery) this.rock(now)
     if (this.hand?.advance(now)) this.finishReturn(true)
+    if (this.furniture?.advance(now)) this.request()
     const refresh = this.dirty
     if (this.dirty) {
       this.photograph()
       this.dirty = false
     }
+    // The close-up and a moving drawer are mutually exclusive. Reuse
+    // the same shadow target, without re-shading the entire still life.
+    if (this.furniture?.moving) {
+      const layer = this.furniture.foreground
+      this.furniture.shadowBounds(this.look.uLightMatrix.value, this.glass.uniforms.uBounds.value)
+      layer.overrideMaterial = this.shade
+      gl.setRenderTarget(this.close)
+      gl.clear()
+      gl.render(layer, this.sourceCamera)
+      gl.setRenderTarget(null)
+      layer.overrideMaterial = null
+      const { x: near, y: far, z: penumbra } = this.look.uSource.value
+      this.glass.uniforms.uTravel.value = ((1 / near - 1 / far) * penumbra) / 2048
+    } else this.glass.uniforms.uTravel.value = 0
     this.glass.uniforms.uLift.value = this.hand?.lift ?? 0
     this.glass.uniforms.uScroll.value = this.scroll.scrollTop / this.total
     gl.clear()
     gl.render(this.display, this.screen)
+    // While a drawer travels, only that tray and the cabinet's depth
+    // mask need to be drawn. Re-bake its soft shadows at the end stops.
+    if (this.furniture?.moving || this.delivery) {
+      gl.clearDepth()
+      gl.setViewport(0, this.scroll.scrollTop + this.h - this.total, this.w, this.total)
+      if (this.furniture?.moving) gl.render(this.furniture.foreground, this.camera)
+      if (this.delivery) gl.render(this.delivery.layer, this.camera)
+      gl.setViewport(0, 0, this.w, this.h)
+    }
     const hand = this.hand
     if (hand) {
       this.scroll.toggleAttribute('data-near', hand.zoom > 1.052)
@@ -441,19 +651,30 @@ export class Cabinet {
       if (hand.moving) this.request()
     }
     if (refresh) this.canvas.dataset.ready = this.itemsReady ? 'true' : 'opening'
-    film({ ...gl.info.render, refresh, selected: hand?.id, lift: hand?.lift, zoom: hand?.zoom })
+    film({
+      ...gl.info.render,
+      refresh,
+      arriving: this.delivery?.exhibit.item.id,
+      fronts: this.furniture?.opened,
+      moving: this.furniture?.moving,
+      selected: hand?.id,
+      lift: hand?.lift,
+      zoom: hand?.zoom,
+    })
   }
   dispose() {
     this.stop.abort()
     this.unsubscribe()
     this.pending.abort()
     this.sound.dispose()
+    this.alternate?.dispose()
     for (const exhibit of this.exhibits.values()) exhibit.dispose()
     for (const m of this.mounts.values()) m.geometry.dispose()
     this.stand.dispose()
     window.clearInterval(this.timer)
     cancelAnimationFrame(this.frame)
     this.watch.disconnect()
+    this.furniture?.dispose()
     this.body?.dispose()
     this.ground.geometry.dispose()
     this.wall.geometry.dispose()
@@ -467,6 +688,7 @@ export class Cabinet {
     this.image.dispose()
     this.noise.dispose()
     this.leaves.dispose()
+    this.marks.dispose()
     this.gl.dispose()
   }
 }

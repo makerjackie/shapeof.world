@@ -87,7 +87,7 @@ vec3 surface(vec3 N,vec3 V,vec3 metal,float rough,float polish,float light,float
   float highlight=pow(sat(dot(R,L)),min(480.,2./pow(rough,4.)));
   vec3 lit=lightColor()*(light*max(.0,dot(N,L)));
   vec3 shade=mix(vec3(.179,.151,.124),vec3(.138,.157,.19),uHand);
-  float size=vKind<19.?196.:vKind<21.?52.55:vKind<29.?9.8:vKind<39.?34.3:vKind<50.?485.:76.;
+  float size=vKind<19.?196.:vKind<21.?60.:vKind<29.?9.8:vKind<39.?35.:vKind<50.?485.:76.;
   vec3 env=reflected(R,rough,vOffset/size);
   env*=mix(.435,1.,sat(light+.156));
   vec3 spec=env+highlight*(1.56+1.18*polish)*lightColor()*light;
@@ -120,9 +120,9 @@ float punch(vec2 p){
 vec3 bow(vec3 N,vec3 V,float light){
   vec2 p=vRaw.xy+vec2(.015,.26)*vRaw.z;
   float broad=smoothstep(.85,.98,abs(vFace.z));
-  float blade=smoothstep(-1.,1.,p.x);
-  float thumb=exp(-sq((p.x+12.8)*.126)-sq((p.y+.52)*.165));
-  float contact=exp(-sq((p.x+20.1)*.25)-sq((p.y-4.38)*.35));
+  float blade=smoothstep(2.2,4.2,p.x);
+  float thumb=exp(-sq((p.x+15.05)*.126)-sq((p.y+.52)*.165));
+  float contact=exp(-sq((p.x+23.47)*.25)-sq((p.y-4.38)*.35));
   float worn=sat(vWear+.55*thumb+.44*contact+.32*blade);
   float soft=clouds(p*.68),scab=clouds(p*3.2+6.);
   vec4 nick=texture2D(uNoise,p/20.56);
@@ -133,7 +133,7 @@ vec3 bow(vec3 N,vec3 V,float light){
   float tooth=blade*(1.-broad);
   float lip=1.-smoothstep(.0,.19,abs(vRaw.y+6.32));
   float dirty=smoothstep(.318,.708,soft*.53+scab*.31+speck*.14+.184*(1.-worn)-.145*worn);
-  float d=punch(vec2(vRaw.x+12.14,vRaw.y+.72)/3.69);
+  float d=punch(vec2(vRaw.x+14.39,vRaw.y+.72)/3.69);
   float fw=max(.007,fwidth(d)*.58);
   float struck=(1.-smoothstep(-fw,fw,d))*broad;
   float h=(.006*scratch+.005*(scab-.5)+.0017*(speck-.5)+.003*(strokes-.5)*blade-.0021*scar);
@@ -143,7 +143,7 @@ vec3 bow(vec3 N,vec3 V,float light){
   N=normalBump(vP,N,h*vUnit);
   float rough=clamp(.306+.23*dirty-.129*worn-.078*tooth+.075*(speck-.5)-.08*lip,.105,.58);
   vec3 base=mix(vec3(.686,.342,.103),vec3(.123,.054,.016),dirty*.86);
-  float edge=smoothstep(6.7,9.3,max(abs((vRaw.x+15.3)*.85),abs(vRaw.y+.77)));
+  float edge=smoothstep(6.7,9.3,max(abs((vRaw.x+17.94)*.85),abs(vRaw.y+.77)));
   base*=1.-.5*edge*(1.-blade)*broad;
   base*=1.-.57*(1.-blade)*smoothstep(-8.,-6.,p.x)*smoothstep(.0,1.,soft);
   base=mix(base,vec3(.965,.681,.303),sat(.64*worn+.53*tooth+.25*lip));

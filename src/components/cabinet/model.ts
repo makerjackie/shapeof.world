@@ -38,3 +38,6 @@ export function framing(w: number, h: number) {
   const total = Math.max(h, Math.round(height * scale))
   return { format, total, scale } as const
 }
+
+export const fronts = ['drawer0', 'drawer1', 'drawer2', 'leftDoor', 'rightDoor'] as const
+export type Front = (typeof fronts)[number]

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { SpeakerHigh, SpeakerSlash, X } from '@phosphor-icons/react'
-import { Tool, Action } from '~/components/experiences/world-kit'
-import { useSiteBgm, useSoundTurnedOn } from '~/lib/site-bgm'
-import { pieces, type Piece } from '~/lib/cabinet'
+import { Header } from './Header'
+import { Exchange } from './Exchange'
+import { fronts } from './model'
+import { Action } from '~/components/experiences/world-kit'
+import { useSoundTurnedOn } from '~/lib/site-bgm'
+import { pieces, type Piece, type Slide } from '~/lib/cabinet'
 import { worldRoute } from '~/lib/world-urls'
 import { useI18n } from '~/i18n'
 import type { Cabinet } from './Room'
@@ -21,26 +23,22 @@ const visits = {
 }
 const labels = {
   zh: {
-    lock: ['黄铜钥匙', '你把五对弹子的接缝排齐，拧开了锁。', '钥匙放大示意'],
-    snowflake: ['雪花玻片', '这片雪花是你亲手养出来的。', '雪晶放大示意'],
-    'watch-movement': ['摆轮和游丝', '你让擒纵轮跟着摆轮，一停一走。', '摆轮放大，摆动示意'],
-    'qingming-scroll': ['崇宁通宝', '你走上了虹桥。这是差不多那时候的钱。', '崇宁通宝放大示意'],
-    'typhoon-eye': ['下投式探空仪', '你在眼墙里找到了风最猛的地方。', '探空仪缩小示意'],
+    lock: ['黄铜钥匙', '你把五对弹子的接缝排齐，拧开了锁。', ''],
+    snowflake: ['雪花玻片', '这片雪花是你亲手养出来的。', ''],
+    'watch-movement': ['摆轮和游丝', '你让擒纵轮跟着摆轮，一停一走。', '摆轮放大模型'],
+    'qingming-scroll': ['崇宁通宝', '你走上了虹桥。这是差不多那时候的钱。', ''],
+    'typhoon-eye': ['下投式探空仪', '你在眼墙里找到了风最猛的地方。', '探空仪缩小模型'],
   },
   en: {
-    lock: ['Brass key', 'You lined up five pairs of pins and turned the lock.', 'Enlarged key'],
-    snowflake: ['Snow crystal slide', 'This is the snowflake you grew.', 'Magnified snow crystal'],
+    lock: ['Brass key', 'You lined up five pairs of pins and turned the lock.', ''],
+    snowflake: ['Snow crystal slide', 'This is the snowflake you grew.', ''],
     'watch-movement': [
       'Balance and hairspring',
       'You set the balance swinging and let the escape wheel step forward.',
-      'Simulated balance motion',
+      'Enlarged balance, motion simulated',
     ],
-    'qingming-scroll': [
-      'Chongning Tongbao',
-      'You stepped onto Rainbow Bridge. This coin dates from around then.',
-      'Chongning Tongbao, enlarged',
-    ],
-    'typhoon-eye': ['Dropsonde', 'You found the strongest winds in the eyewall.', 'Scale model'],
+    'qingming-scroll': ['Chongning Tongbao', 'You stepped onto Rainbow Bridge. This coin dates from around then.', ''],
+    'typhoon-eye': ['Dropsonde', 'You found the strongest winds in the eyewall.', 'Miniature dropsonde'],
   },
 }
 
@@ -48,12 +46,12 @@ export function CabinetPage() {
   const canvas = useRef<HTMLCanvasElement>(null),
     scroll = useRef<HTMLDivElement>(null),
     spacer = useRef<HTMLDivElement>(null)
-  const { locale } = useI18n(),
-    { muted, toggleMuted } = useSiteBgm()
+  const { locale } = useI18n()
   const navigate = useNavigate()
   const zh = locale === 'zh',
     words = zh ? labels.zh : labels.en
   const [held, setHeld] = useState<Piece | null>(null)
+  const [offer, setOffer] = useState<Slide>()
   const [unavailable, setUnavailable] = useState(false)
   const room = useRef<Cabinet | null>(null)
   useSoundTurnedOn(() => room.current?.wake())
@@ -66,7 +64,8 @@ export function CabinetPage() {
     canvas.current!.toggleAttribute('data-lamp', hour < 6 || hour >= 19)
     void import('./Room')
       .then(({ Cabinet }) => {
-        if (!gone) room.current = new Cabinet(canvas.current!, scroll.current!, spacer.current!, setHeld, failed)
+        if (!gone)
+          room.current = new Cabinet(canvas.current!, scroll.current!, spacer.current!, setHeld, failed, setOffer)
       })
       .catch(failed)
     return () => {
@@ -75,19 +74,13 @@ export function CabinetPage() {
       room.current = null
     }
   }, [])
-  const sound = (
-    <Tool
-      icon={muted ? SpeakerSlash : SpeakerHigh}
-      label={muted ? (zh ? '打开声音' : 'Turn sound on') : zh ? '静音' : 'Mute'}
-      onClick={toggleMuted}
-    />
-  )
   return (
-    <main className="cabinet wk" aria-label={zh ? '多宝格' : 'Curio cabinet'}>
+    <main className="cabinet wk experience-page" aria-label={zh ? '多宝格' : 'Curio cabinet'}>
+      <Header put={held ? () => room.current?.put() : undefined} />
       <canvas ref={canvas} aria-hidden />
       <picture className="cabinet-first" aria-hidden>
         <source media="(aspect-ratio < 23/25)" srcSet={upright} />
-        <source media="(max-aspect-ratio: 145/103)" srcSet={square} />
+        <source media="(max-aspect-ratio: 145/108)" srcSet={square} />
         <img alt="" src={landscape} fetchPriority="high" />
       </picture>
       <div ref={scroll} className="cabinet-walk">
@@ -104,8 +97,30 @@ export function CabinetPage() {
               }}
             />
           ))}
-          {!held && sound}
-          <p>
+          {offer && (
+            <button
+              type="button"
+              data-new-ice
+              data-experience-overlay
+              onClick={() => room.current?.take('snowflake', true)}
+            >
+              {zh ? '换片？' : 'New slide?'}
+            </button>
+          )}
+          {fronts.map((name, i) => (
+            <button
+              key={name}
+              type="button"
+              data-front={name}
+              hidden
+              aria-label={
+                (zh
+                  ? ['左边抽屉', '右边抽屉', '底下抽屉', '左边小门', '右边小门']
+                  : ['Left drawer', 'Right drawer', 'Bottom drawer', 'Left door', 'Right door'])[i]
+              }
+            />
+          ))}
+          <p data-experience-overlay>
             {zh
               ? '只存在这台设备上，清除网站数据后就没了。'
               : 'Saved on this device only. Clearing site data empties the cabinet.'}
@@ -122,17 +137,23 @@ export function CabinetPage() {
       )}
       {held && (
         <div className="cabinet-closeup" aria-label={words[held][0]}>
-          <div className="cabinet-audio">{sound}</div>
-          <Tool icon={X} label={zh ? '放回去' : 'Put back'} onClick={() => room.current?.put()} />
-          <div className="cabinet-memory" aria-live="polite">
-            {words[held][2] && <small>{words[held][2]}</small>}
-            <p>{words[held][1]}</p>
-            <Action
-              primary
-              onClick={() => void navigate({ to: worldRoute, params: { worldId: held }, search: { s: visits[held] } })}
-            >
-              {zh ? '回到那里' : 'Go back there'}
-            </Action>
+          <div data-experience-overlay className="cabinet-memory" aria-live="polite">
+            {held === 'snowflake' && offer && room.current ? (
+              <Exchange key={offer.sky} prepare={room.current.prepare} slide={offer} zh={zh} />
+            ) : (
+              <>
+                {words[held][2] && <small>{words[held][2]}</small>}
+                <p>{words[held][1]}</p>
+                <Action
+                  primary
+                  onClick={() =>
+                    void navigate({ to: worldRoute, params: { worldId: held }, search: { s: visits[held] } })
+                  }
+                >
+                  {zh ? '回到那里' : 'Go back there'}
+                </Action>
+              </>
+            )}
           </div>
         </div>
       )}

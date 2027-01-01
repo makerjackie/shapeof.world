@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowClockwise, ArrowsClockwise, CloudSnow, HandPointing, Hexagon, Plant, Play, Question, ShareNetwork, Snowflake as Flakes, Star, X } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -23,7 +24,7 @@ const MODES = ['watch', 'grow', 'inside', 'arms', 'fall'] as const, ARMS = ['sam
 const WATCH = 2.1, RAISE = 0.72, REPLAY = 4.2
 type Fact = [name: string, value: string | number, unit: string]
 type Sheet = { of: 'why' | 'alike' | 'six'; at: number } | null
-type Raise = { sky: Sky; clock: number; on: boolean; given: boolean; wind: Sky | null }
+type Raise = { sky: Sky; clock: number; on: boolean; given: boolean; wind: Sky | null; weather?: 'set' | 'sampled' | 'automatic' }
 
 export function Snowflake({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(), english = useI18n().locale === 'en', incoming = useIncomingShareState(), arrived = useArrivedFromShare(), calm = useWorldReducedMotion()
@@ -66,6 +67,7 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
     t.twin = mode === 'arms' && which === 'real' && number % realWords.length === 2
   }, [])
 
+  const collector = useCollector()
   const told = useRef(0)
   const tick = useCallback((delta: number) => {
     const l = live.current, t = theatre.current, r = raise.current; if (!t) return
@@ -75,15 +77,28 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
         const last = Math.floor(r.clock); r.clock = Math.min(LIFE, f.ready, r.clock + delta * (r.given ? REPLAY : RAISE)); l.age = r.clock
         if (r.wind && !r.given) { const w = r.wind[Math.min(LIFE - 1, Math.floor(r.clock + 0.3))]; padNow.current = { temp: padNow.current.temp + (w.temp - padNow.current.temp) * Math.min(1, delta * 4), wet: padNow.current.wet + (w.wet - padNow.current.wet) * Math.min(1, delta * 4) }; setPad(padNow.current) }
         // Each minute the weather on the map is written down; the crystal then grows through it.
-        if (!r.given && r.sky.length < LIFE && r.clock + 0.3 >= r.sky.length) { r.sky = [...r.sky, settle(padNow.current)]; f.feed(r.sky, r.sky.length); setTrail(r.sky) }
+        if (!r.given && r.sky.length < LIFE && r.clock + 0.3 >= r.sky.length) {
+          if (r.weather === 'set') {
+            const now = settle(padNow.current), prior = r.sky[r.sky.length - 1]
+            r.weather = prior.temp !== now.temp || prior.wet !== now.wet ? 'sampled' : undefined
+          }
+          r.sky = [...r.sky, settle(padNow.current)]; f.feed(r.sky, r.sky.length); setTrail(r.sky)
+        }
         if (Math.floor(r.clock) !== last) { haptic('tick', 0.5); const w = weatherAt(r.sky, r.clock); sound.current?.chime(w.temp, w.wet); if (r.given) { padNow.current = w; setPad(w) } }
-        if (r.clock >= LIFE) { r.on = false; show({ ...l }) }
+        if (r.clock >= LIFE) {
+          r.on = false; show({ ...l })
+          if (r.weather === 'sampled' && !r.given && !r.wind) {
+            void collector.give({ id: 'snowflake', crystal: {
+              sky: encodeSky(r.sky), thickness: f.cells.texture.image.data!, wide: f.cells.wide,
+            } })
+          }
+        }
       }
     } else if (l.mode === 'inside') { if (l.playing) { l.deep = Math.min(1, l.deep + delta / 6.5); if (l.deep >= 1) l.playing = false } }
     else if (l.mode === 'arms' || l.mode === 'watch') { if (l.playing) { const was = Math.floor(l.age); l.age = Math.min(LIFE, l.age + delta * (l.mode === 'arms' ? 3.2 : WATCH) * (l.age < 4 ? 0.8 : 1), Math.max(l.age, t.shown?.ready ?? 0)); if (Math.floor(l.age) !== was && l.mode === 'watch') { const w = weatherAt(decodeSky(HERO), l.age); sound.current?.chime(w.temp, w.wet) } if (l.age >= LIFE) l.playing = false } }
     sound.current?.update(l.mode === 'fall' ? 1 : 0.55); told.current += delta
     if (told.current > 0.1) { told.current = 0; show(old => (old.age === l.age && old.playing === l.playing && old.deep === l.deep && old.picked === l.picked ? old : { ...l })); if (l.mode === 'fall') setGrown(t.storm.grown); const { across, along } = t; setSize(old => (Math.abs(old.across - across) + Math.abs(old.along - along) < 0.005 ? old : { across, along })) }
-  }, [])
+  }, [collector])
 
   useEffect(() => {
     let t: Theatre
@@ -119,7 +134,7 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
   }
   const watch = (open: boolean) => { enter('watch'); setOpening(open); theatre.current?.forget(); change({ age: calm ? LIFE : open ? 2 : 0, playing: !calm, hand: still() }) }
   /** A new speck of ice, starting in the weather the dot is on. */
-  const again = (wind = false) => { raise.current = { sky: [settle(padNow.current)], clock: 0, on: true, given: false, wind: wind ? chance(Math.floor(Math.random() * 1e6), -14, 4.5) : null }; setTrail(raise.current.sky); theatre.current?.forget(); change({ mode: 'grow', age: 0, hand: still(), picked: -1 }); stage('grow', arms, real, true) }
+  const again = (wind = false) => { raise.current = { sky: [settle(padNow.current)], clock: 0, on: true, given: false, weather: wind ? 'automatic' : undefined, wind: wind ? chance(Math.floor(Math.random() * 1e6), -14, 4.5) : null }; setTrail(raise.current.sky); theatre.current?.forget(); change({ mode: 'grow', age: 0, hand: still(), picked: -1 }); stage('grow', arms, real, true) }
   const tab = (which: Arms) => { enter('arms'); setArms(which); theatre.current?.forget(); change({ age: calm ? LIFE : 2, playing: !calm }); stage('arms', which, real) }
   const another = () => { const n = real + 1; setReal(n); theatre.current?.forget(); change({ age: calm ? LIFE : 6, playing: !calm }); stage('arms', 'real', n) }
   const share = () => host.current?.closest('.experience-page')?.querySelector<HTMLButtonElement>('.experience-share-button')?.click()
@@ -183,7 +198,17 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
           {r.given && <Action outline icon={ArrowsClockwise} onClick={() => again()}>{tx('养一片你自己的')}</Action>}
           {!r.given && <Action icon={Question} onClick={() => setSheet({ of: 'why', at: 0 })}>{tx('为什么会变')}</Action>}
         </WorldTitle>
-        <SkyPad value={pad} trail={trail} age={ui.age} playing={r.on} blowing={!!r.wind} asking={!r.given && !steered} onChange={w => { setSteered(true); padNow.current = w; setPad(w); r.wind = null; if (r.given || r.clock >= LIFE) again() }} done={done} onPlay={() => { if (r.clock >= LIFE) again(); else { r.on = !r.on; show({ ...live.current }) } }} onWind={() => { setSteered(true); if (r.given || r.clock >= LIFE) again(true); else { r.wind = r.wind ? null : chance(Math.floor(Math.random() * 1e6), -14, 4.5); show({ ...live.current }) } }} />
+        <SkyPad value={pad} trail={trail} age={ui.age} playing={r.on} blowing={!!r.wind} asking={!r.given && !steered} onChange={w => {
+          const previous = settle(padNow.current), next = settle(w)
+          setSteered(true); padNow.current = w; setPad(w); r.wind = null
+          const fresh = r.given || r.clock >= LIFE
+          if (fresh) again()
+          // A pointer just after the last sample cannot claim that crystal.
+          const growth = raise.current
+          if (!collector.manual || growth.weather === 'automatic' || growth.weather === 'sampled') return
+          if (fresh && (next.temp !== previous.temp || next.wet !== previous.wet)) growth.weather = 'sampled'
+          else if (growth.sky.length < LIFE) growth.weather = 'set'
+        }} done={done} onPlay={() => { if (r.clock >= LIFE) again(); else { r.on = !r.on; show({ ...live.current }) } }} onWind={() => { setSteered(true); if (r.given || r.clock >= LIFE) again(true); else { r.weather = 'automatic'; r.wind = r.wind ? null : chance(Math.floor(Math.random() * 1e6), -14, 4.5); show({ ...live.current }) } }} />
       </>
     )
   }

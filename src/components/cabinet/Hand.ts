@@ -71,7 +71,7 @@ export class Hand {
   lift = 0
   returning = false
   zoom = 1
-  constructor(readonly exhibit: Exhibit) {
+  constructor(public exhibit: Exhibit) {
     this.id = exhibit.item.id
     this.scene.add(exhibit.object)
   }
@@ -96,7 +96,7 @@ export class Hand {
       return ray.intersectsBox(new T.Box3(max.clone().negate(), max))
     }
     if (this.id === 'snowflake') return box(38, 13, 1.52)
-    if (this.id === 'lock') return box(26.78, 9.89, 1.16)
+    if (this.id === 'lock') return box(30, 9.89, 1.16)
     const r = poses[this.id][0] * 0.5
     return box(r, r, this.id === 'watch-movement' ? 3.24 : 1.4) && ray.distanceToPoint(new T.Vector3()) < r + pad
   }

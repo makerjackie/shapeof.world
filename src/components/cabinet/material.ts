@@ -40,9 +40,10 @@ export function surfaceNoise() {
 
 export const vertex = /* glsl */ `
 attribute float wear,finish;
-varying vec3 vP,vRaw,vN;
+varying vec3 vP,vRaw,vN,vBoardN;
 varying float vKind,vWear;
 void main(){
+  vBoardN=normal;
   vKind=finish;
   vWear=wear;
   vRaw=position;
@@ -134,7 +135,10 @@ float shadow(vec3 n){
     lit+=step(z-bias+dot(off,slope),sampleZ);
     v=golden*v;
   }
-  return lit/42.;
+  // Ease out at the perimeter of the light map. The desk can
+  // extend past the lamp frustum on a very wide screen.
+  float edge=min(.5-abs(uv.x-.5),.5-abs(uv.y-.5));
+  return mix(1.,lit/42.,smoothstep(.002,.053,edge));
 }
 vec3 hue(){return mix(vec3(1.1,.981,.844),vec3(1.31,.705,.281),uWarm);}
 vec3 grade(vec3 c){

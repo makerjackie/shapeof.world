@@ -99,13 +99,13 @@ export function mounts(setting) {
     if (id === 'lock') {
       // The tall pin passes through the key-ring hole. A shorter rest
       // supports the uncut side of the blade.
-      const a = mm(-20.13, 3.79, -1.78),
-        b = mm(-20.13, 3.79, 1.52)
+      const a = mm(-23.50, 3.79, -1.78),
+        b = mm(-23.50, 3.79, 1.52)
       ferrule(a[0], a[2], height, 4.1)
       upright(a[0], a[2], low + height, a[1], 1.63)
       thread([a, b], 1.6, bead, 1)
       add(ball(2.7), bead, ...b)
-      hook(15, -6.62, 1.56, 1.31)
+      hook(18.2, -6.62, 1.56, 1.31)
     } else if (id === 'snowflake') {
       for (const s of [-1, 1]) hook(17 * s, -13.51, 1.81, 1.5)
     } else {

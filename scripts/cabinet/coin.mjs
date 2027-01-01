@@ -70,7 +70,7 @@ const left = [
   [[53,74,.4],[62,77,3.3],[70,85,4.2],[81,94,.5]],
 ]
 
-const r = 34.3 / 2
+const r = 35 / 2
 function cast(n) {
   const grid = new Float32Array(n * n),
     cell = (2 * r) / (n - 1)

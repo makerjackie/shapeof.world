@@ -6,14 +6,14 @@ import coin from './art/coin.bin?url'
 import sonde from './art/sonde.bin?url'
 import { itemVertex, metals, parachute, specimenGlass } from './jewels'
 import { finish, loadStock } from './stock'
-import { frost, handwriting } from './frost'
+import { frost, handwriting, type Ice } from './frost'
 import { seat } from './placement'
 import type { Keepsake } from '~/lib/cabinet'
 
 const stock = { lock: key, snowflake: slide, 'watch-movement': watch, 'qingming-scroll': coin, 'typhoon-eye': sonde }
 export type Uniforms = Record<string, T.IUniform>
 
-export async function assemble(item: Keepsake, lighting: Uniforms, signal: AbortSignal) {
+export async function assemble(item: Keepsake, lighting: Uniforms, signal: AbortSignal, liveIce?: Ice) {
   const id = item.id
   const geometry = await loadStock(stock[id], signal)
   const object = new T.Group(),
@@ -27,9 +27,11 @@ export async function assemble(item: Keepsake, lighting: Uniforms, signal: Abort
     return mat
   }
   let wheel: T.Mesh | undefined
+  let impression: T.DataTexture | undefined
   if (item.id === 'snowflake') {
-    const snow = await frost(item.sky, signal),
+    const snow = await frost(item.sky, signal, liveIce),
       label = handwriting(item.day)
+    impression = snow
     textures.push(label, snow)
     const maps = { ...uniforms, uInk: { value: label }, uSnow: { value: snow } }
     const solid = material(specimenGlass, { uniforms: maps })
@@ -54,6 +56,7 @@ export async function assemble(item: Keepsake, lighting: Uniforms, signal: Abort
     item,
     object,
     angle,
+    impression,
     turn(v: number) {
       if (!wheel) return
       angle.value = v

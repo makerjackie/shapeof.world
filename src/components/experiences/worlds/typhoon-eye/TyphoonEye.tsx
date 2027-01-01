@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { markWorldContact } from '~/lib/app-bridge'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AirplaneTilt, ArrowCounterClockwise, ArrowDown, ArrowUp, GlobeHemisphereEast, Knife, Pause, Planet, Play, ThermometerHot, Wind } from '@phosphor-icons/react'
@@ -129,7 +130,18 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
     live.current.ambient = next
     setPlaying(next)
   }
+  const collector = useCollector()
+  const reached = useRef(false)
+  // Crossing the circle between samples still counts for the lesson. The
+  // paper instrument waits for an actual reading at the wind maximum.
+  useEffect(() => {
+    if (mode === 'wind' && probe.radius === megi.windRadius && reached.current) {
+      reached.current = false
+      void collector.give({ id: 'typhoon-eye' })
+    }
+  }, [collector, mode, probe])
   const measure = (next: Probe, crossed = false) => {
+    reached.current = next.radius === megi.windRadius && live.current.probe.radius !== next.radius && collector.manual
     live.current.probe = next
     setProbe(next)
     if (crossed || next.radius === megi.windRadius) setFound(true)

@@ -5,6 +5,12 @@ import { Stock } from '../lock/solid.mjs'
 import { BLADE, MOUTH, STOCK, bladeEnd } from '../../src/components/experiences/worlds/lock/model.ts'
 import { Work } from './stock.mjs'
 
+// Keep the shoulder and the five cuts fixed relative to one another. The
+// keepsake has a longer neck and a wider grip, giving 60 mm tip to heel.
+// Re-centre this blank only. The working key in the lock is untouched.
+function handle(x) {
+  return x + 3.2 - (x < -4.34 ? 5.45 : 0) + Math.min(0, x + 13) * 2 / 12.75
+}
 export function key() {
   const [lo, hi, bed] = MOUTH
   const tool = [[lo, STOCK], ...BLADE.filter(([x]) => x > lo && x < hi), [hi, bladeEnd(hi)]]
@@ -28,7 +34,7 @@ export function key() {
   const batch = new Work(1000)
   for (const { vertices, faces } of [parts.key, bit]) {
     const ids = vertices.map(([x, y, z, , u, v, w, polish]) =>
-      batch.point(x / 1000, y / 1000, z / 1000, u / 8192, v / 8192, w / 8192, 20, polish / 1000),
+      batch.point(handle(x / 1000), y / 1000, z / 1000, u / 8192, v / 8192, w / 8192, 20, polish / 1000),
     )
     for (const i of faces) batch.index.push(ids[i])
   }

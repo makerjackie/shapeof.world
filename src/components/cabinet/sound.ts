@@ -12,6 +12,10 @@ const modes = {
   'watch-movement': [3848, 5012, 7154, 0.017, 0.163, 0.136, 0.006, 0.118],
   'qingming-scroll': [1762, 2540, 4413, 0.059, 0.267, 0.38, 0.009, 0.151],
   'typhoon-eye': [317, 565, 826, 0.032, 0.084, 0.18, 0.033, 0.128],
+  runner: [292, 548, 806, 0.069, 0.028, 0.026, 0.11, 0.049],
+  hinge: [346, 697, 1067, 0.052, 0.108, 0.06, 0.057, 0.045],
+  shut: [850, 1407, 3238, 0.018, 0.096, 0.425, 0.007, 0.146],
+  catch: [475, 1335, 2280, 0.023, 0.106, 0.33, 0.007, 0.099],
   tick: [3370, 4520, 7938, 0.005, 0.2, 0, 0.002, 0.047],
   tock: [2240, 4680, 6915, 0.006, 0.218, 0, 0.0023, 0.05],
 }
@@ -31,6 +35,20 @@ const settling: Record<Impact, [number, number][]> = {
     [0.038, 0.41],
     [0.082, 0.22],
   ],
+  runner: [
+    [0.044, 0.49],
+    [0.114, 0.52],
+    [0.193, 0.45],
+    [0.221, 0.42],
+    [0.286, 0.17],
+  ],
+  hinge: [
+    [0.047, 0.29],
+    [0.115, 0.37],
+    [0.146, 0.13],
+  ],
+  shut: [[0.025, 0.39]],
+  catch: [[0.021, 0.21]],
   tick: [[0.004, 0.32]],
   tock: [[0.005, 0.39]],
 }
@@ -63,9 +81,10 @@ function tap(ctx: AudioContext, kind: Impact) {
         ring *
         ((0.64 * Math.sin(w * a) + 0.4 * Math.sin(w * (a + 23))) * Math.exp(-t / life) +
           (0.73 * Math.sin(w * b) + 0.28 * Math.sin(w * c)) * Math.exp((-2.1 * t) / life))
-      const rustle = kind === 'typhoon-eye' ? low * 1.5 + 0.26 * mid : mid + 0.43 * noise
+      const rustle =
+        kind === 'typhoon-eye' || kind === 'runner' || kind === 'hinge' ? low * 1.5 + 0.26 * mid : mid + 0.43 * noise
       const grain = rustle * Math.exp(-t / friction)
-      wave[i] += Math.min(1, t * 3700) * (wood + hit + grain) * gain * intensity
+      wave[i] += Math.min(1, (n - i) / 500, t * (kind === 'runner' ? 80 : 3700)) * (wood + hit + grain) * gain * intensity
     }
   }
   excite(0, 1)

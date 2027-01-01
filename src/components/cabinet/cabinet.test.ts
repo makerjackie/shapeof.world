@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cabinetKey, localDay, pieces, preview, specimen, unpack } from '~/lib/cabinet'
-import { inspectShelf, keep } from '~/lib/cabinet-storage'
+import { chooseSlide, inspectShelf, keep, receiveAtShelf, sendToShelf } from '~/lib/cabinet-storage'
 import { createSafeStorage } from '~/lib/storage'
 import { framing, lightAt, openings } from './model'
 import { frameFor } from './Hand'
@@ -9,6 +9,8 @@ const day = '2026-12-31'
 const key = { id: 'lock', day } as const
 
 afterEach(() => {
+  vi.useRealTimers()
+  sessionStorage.removeItem('sow.cabinet.arriving')
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   window.history.replaceState(null, '', '/')
@@ -46,7 +48,10 @@ describe('a collection on one device', () => {
     expect(localDay(new Date(2026, 11, 31, 23, 58))).toBe(day)
     expect(localDay(new Date(2027, 0, 1, 0, 1))).toBe('2027-01-01')
     const slide = { id: 'snowflake', day: '2024-02-29', sky: 'uHkK' }
-    expect(unpack(JSON.stringify({ snowflake: slide, lock: { ...key, unknown: 1 } }))).toEqual({ snowflake: slide, lock: key })
+    expect(unpack(JSON.stringify({ snowflake: slide, lock: { ...key, unknown: 1 } }))).toEqual({
+      snowflake: slide,
+      lock: key,
+    })
     for (const bad of ['', '*-', '123', 'uH'.repeat(31), null]) {
       expect(unpack(JSON.stringify({ snowflake: { ...slide, sky: bad }, lock: key }))).toEqual({ lock: key })
     }
@@ -65,6 +70,52 @@ describe('a collection on one device', () => {
     expect(await keep({ ...key, day: '2027-01-01' })).toBe(false)
     expect(request).toHaveBeenCalledWith(cabinetKey, { mode: 'exclusive' }, expect.any(Function))
     expect(unpack(localStorage.getItem(cabinetKey))).toEqual({ lock: key, snowflake: ice })
+  })
+
+  it('changes a slide only on confirmation and never accepts a different, newer offer by mistake', async () => {
+    vi.stubGlobal('navigator', { locks: { request: async (_: string, _options: unknown, op: () => unknown) => op() } })
+    const original = { id: 'snowflake', day, sky: specimen } as const
+    const fresh = { ...original, day: '2027-01-01', sky: 'rR'.repeat(30) }
+    const another = { ...fresh, sky: 'cF'.repeat(30) }
+    const read = () => unpack(localStorage.getItem(cabinetKey))
+    expect(await keep(original)).toBe(true)
+    expect(await keep({ ...original, day: fresh.day })).toBe(false)
+    expect(read()).toEqual({ snowflake: original })
+    expect(await keep(fresh)).toBe(false)
+    expect(read()).toEqual({ snowflake: original, nextSnowflake: fresh })
+    expect(await keep(another)).toBe(false)
+    expect(await chooseSlide(fresh, true)).toBe(false)
+    expect(read()).toEqual({ snowflake: original, nextSnowflake: another })
+    expect(await chooseSlide({ ...another, day }, false)).toBe(false)
+    expect(await chooseSlide(another, false)).toBe(true)
+    expect(read()).toEqual({ snowflake: original })
+    await keep(fresh)
+    expect(await chooseSlide(fresh, true)).toBe(true)
+    expect(read()).toEqual({ snowflake: fresh })
+    expect(await chooseSlide(fresh, false)).toBe(false)
+  })
+
+  it('only offers a different, well-formed crystal if an original exists', () => {
+    const slide = { id: 'snowflake', day, sky: specimen }
+    expect(unpack(JSON.stringify({ nextSnowflake: slide }))).toEqual({})
+    for (const nextSnowflake of [slide, { ...slide, day: 'bad' }, key, { ...slide, sky: '*' }]) {
+      expect(unpack(JSON.stringify({ snowflake: slide, nextSnowflake }))).toEqual({ snowflake: slide })
+    }
+  })
+
+  it('hands a recent placement to the cabinet once, without adding it to the URL or the collection', () => {
+    const url = window.location.href
+    vi.useFakeTimers()
+    sendToShelf('typhoon-eye')
+    expect(receiveAtShelf()).toBe('typhoon-eye')
+    expect(receiveAtShelf()).toBeUndefined()
+    sendToShelf('snowflake')
+    vi.advanceTimersByTime(31000)
+    expect(receiveAtShelf()).toBeUndefined()
+    sessionStorage.setItem('sow.cabinet.arriving', '{')
+    expect(receiveAtShelf()).toBeUndefined()
+    expect(window.location.href).toEqual(url)
+    expect(localStorage.getItem(cabinetKey)).toBeNull()
   })
 
   it('does not pretend to save if shared storage is unavailable', async () => {
@@ -107,7 +158,8 @@ describe('one piece of furniture', () => {
     expect(boxes).toHaveLength(pieces.length + 7)
     for (const [i, [x, y, w, h]] of boxes.entries()) {
       expect(Math.min(w, h)).toBeGreaterThan(0)
-      for (const [u, v, a, b] of boxes.slice(0, i)) expect(Math.abs(u - x) >= w + a || Math.abs(v - y) >= h + b).toBe(true)
+      for (const [u, v, a, b] of boxes.slice(0, i))
+        expect(Math.abs(u - x) >= w + a || Math.abs(v - y) >= h + b).toBe(true)
     }
   })
   it('lights by local clock time, including either side of midnight', () => {
