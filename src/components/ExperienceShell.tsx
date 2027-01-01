@@ -10,6 +10,7 @@ import {
   CornersOut,
   DiceFive,
   DotsThree,
+  Dresser,
   Pause,
   Play,
   ShareNetwork,
@@ -946,6 +947,9 @@ function ExperienceShellView({
               <Translate aria-hidden="true" weight="regular" />
               <span>{locale === 'zh' ? 'English' : '简体中文'}</span>
             </button>
+            <Link to="/cabinet" className="experience-more-action" onClick={closeMore}>
+              <Dresser aria-hidden="true" /><span>{t('nav.cabinet')}</span>
+            </Link>
             <Link to="/feedback" search={{ world: world.id, kind: 'problem' }} className="experience-more-action" onClick={closeMore}>
               <ChatCircleDots aria-hidden="true" /><span>{t('feedback.world')}</span>
             </Link>

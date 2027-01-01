@@ -1,3 +1,5 @@
+import { useIgnition } from '~/components/cabinet/ignition'
+import { sparkIntensity } from './model'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useIncomingShareState } from '~/components/experiences/useShareableState'
 import { haptic, markWorldContact } from '~/lib/app-bridge'
@@ -45,6 +47,7 @@ export function useDrive() {
 	const m = useMechanisms(s, restart, initial.pose)
 	const angleRef = useRef(s.crank),
 		unwrappedAngleRef = useRef((initial.pose.drive.inputAngle * 180) / Math.PI)
+	const ignition = useIgnition(s.place === 'spark' && !capture, angleRef)
 	const transmissionRef = useRef(initial.pose.drive)
 	const pausedRef = useRef(s.paused),
 		interactionRef = useRef(false),
@@ -174,6 +177,7 @@ export function useDrive() {
 			// the playback ratio or opening a part card must preserve the trajectory.
 			if (moving.current.some((key) => key in patch)) cancel()
 			const old = latest.current
+			if (old.place === 'spark') ignition(patch, sparkIntensity(patch.crank ?? 0, old.rpm))
 			if (patch.gear !== undefined && patch.gear !== old.gear) haptic('tap')
 			if (patch.crank !== undefined) {
 				const angle = patch.crank
@@ -190,7 +194,7 @@ export function useDrive() {
 			if (experiment && journey[old.place].after) patch.shown = true
 			set((prev) => ({ ...prev, ...patch }))
 		},
-		[cancel],
+		[cancel, ignition],
 	)
 
 	const show = useCallback(() => {

@@ -32,6 +32,8 @@ import { hollow, Walk } from './walk'
 
 type Drag = Point & { id: number }
 type Output = {
+  manual?: () => boolean
+  measured?: () => void
   publish: (view: View) => void
   listen: (sound: SoundFrame) => void
   fail: () => void
@@ -60,6 +62,7 @@ export class Orchard {
   private focus = { x: 0, y: 0 }
   private pan = { x: 0, y: 0 }
   private walk: Walk
+  private ownTrail = false
   private reveal = 0
   private direction = 0.67
   private guide = -1
@@ -79,6 +82,7 @@ export class Orchard {
     this.v = { ...view }
     this.current = aim(view.site)
     this.walk = new Walk(view.trail, view.revealed)
+    this.ownTrail = !view.trail && !view.revealed
     this.reveal = Number(this.walk.reveal)
     this.direction = this.walk.angle
     this.vote = new Caucus(view.better, view.votes)
@@ -170,6 +174,7 @@ export class Orchard {
     this.v = { ...v, shot, shown: false, time: 0, steer: 0, trail: '', revealed: false, votes: '' }
     if (shot === 'measure') {
       this.walk = new Walk()
+      this.ownTrail = true
       this.direction = this.walk.angle
       this.reveal = 0
     }
@@ -194,6 +199,7 @@ export class Orchard {
       }
       this.v.shown = true
     } else if (shot === 'measure') {
+      this.ownTrail = false
       if (this.calm || this.guide >= 0 || this.walk.reveal) {
         this.walk.complete()
         this.reveal = 1
@@ -254,10 +260,16 @@ export class Orchard {
     this.dirty = true
     this.wake()
   }
+  private follow(x: number, y: number) {
+    if (this.walk.reveal) return
+    this.ownTrail &&= !!this.output.manual?.()
+    this.walk.visit(x, y)
+    if (this.ownTrail && this.walk.reveal) this.output.measured?.()
+  }
   private step(x: number, y: number) {
     if (this.walk.reveal) return
     const area = hollow(this.frame, this.reveal, this.pan)
-    this.walk.visit(
+    this.follow(
       0.5 + (x - area.x + this.pan.x * 0.17) / area.width,
       0.5 + (y - area.y + this.pan.y * 0.17) / area.height,
     )
@@ -410,7 +422,7 @@ export class Orchard {
         this.update({ metres: clamp(v.site.metres - 50 * dy, NEAR, FAR), bearing: wrap(v.site.bearing + dx * 5 * DEG) })
       } else if (v.shot === 'measure') {
         this.guide = -1
-        this.walk.visit(this.walk.point.x + dx * 0.083, this.walk.point.y + dy * 0.056)
+        this.follow(this.walk.point.x + dx * 0.083, this.walk.point.y + dy * 0.056)
         this.movedAt = this.now
       } else if (v.shot === 'scout' && dx) this.steer = clamp(this.steer + dx * 0.36, -1, 1)
       else return

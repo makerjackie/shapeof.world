@@ -1,3 +1,4 @@
+import { Collector } from '~/components/cabinet/collect'
 import { worldPrefersReducedMotion } from '~/lib/world-motion'
 import { aligned, canTurn, clamp, ease, GOAL, PITCH, REST, STATIONS, STEP, supported, TRAVEL } from './model'
 import type { Bench } from './scene'
@@ -38,6 +39,9 @@ export class Workshop {
   readonly pose: Pose
   sound = new Sound()
   change = () => {}
+  // Never infer an individual action from an incoming pose or the demo.
+  private byHand = new Set<number>()
+  private collector = new Collector()
   private demo = false
   private queued = false
   private stopped = false
@@ -168,7 +172,7 @@ export class Workshop {
     p.travel = to
     this.pins(supported(to))
   }
-  private twist(angle: number) {
+  private twist(angle: number, byVisitor = this.collector.manual) {
     const p = this.pose
     if (!canTurn(p.heights) || (this.chapter === 'turn' && p.travel < TRAVEL)) return
     const value = clamp(angle, 0, this.limit)
@@ -176,6 +180,18 @@ export class Workshop {
     if (value > 0 && p.angle === 0) this.pins([...GOAL])
     if (value === this.limit && p.angle < this.limit) {
       this.sound.hit('latch')
+      if (byVisitor && this.chapter === 'line' && !this.demo && this.byHand.size === GOAL.length) {
+        this.byHand.clear()
+        const bench = this.stage
+        void this.collector.give({
+          id: 'lock',
+          onKey: () => {
+            if (!bench || this.stage !== bench || this.chapter !== 'line') return false
+            bench.keepKey()
+            return true
+          },
+        })
+      }
       if (!worldPrefersReducedMotion()) this.stage?.impact()
     }
     p.angle = value
@@ -196,6 +212,7 @@ export class Workshop {
   }
 
   go = (step: Chapter) => {
+    this.byHand.clear()
     const p = this.pose,
       old = this.chapter,
       previous = { ...p }
@@ -263,6 +280,7 @@ export class Workshop {
   }
   /** The step bar will operate the same mechanism if the visitor opts to watch. */
   show = () => {
+    this.byHand.clear()
     if (!original(this.chapter)) {
       this.neutral()
       this.demo = !done(this.pose)
@@ -326,23 +344,29 @@ export class Workshop {
     } else {
       const from = p.angle,
         to = from > this.limit * 0.95 ? 0 : this.limit
-      this.move(0.83, t => this.twist(mix(from, to, t)))
+      const byVisitor = this.collector.manual
+      this.move(0.83, t => this.twist(mix(from, to, t), byVisitor))
     }
     this.tell(true)
   }
-  private lift(i: number, y: number) {
+  private lift(i: number, y: number, byVisitor = this.collector.manual) {
     const p = this.pose
     if (p.angle !== 0) return
     const old = p.on[i]
     p.heights[i] = Math.abs(y - GOAL[i]) < STEP * 0.71 ? GOAL[i] : clamp(y, REST, GOAL[i] + STEP * 2)
     p.on[i] = Number(aligned(i, p.heights[i]))
-    if (!old && p.on[i]) this.sound.play(false, i)
+    if (!p.on[i]) this.byHand.delete(i)
+    if (!old && p.on[i]) {
+      if (byVisitor) this.byHand.add(i)
+      this.sound.play(false, i)
+    }
   }
   private tapPin(i: number) {
     const p = this.pose,
       from = p.heights[i],
       to = p.on[i] ? REST : GOAL[i]
-    this.move(0.31, t => this.lift(i, mix(from, to, t)))
+    const byVisitor = this.collector.manual
+    this.move(0.31, t => this.lift(i, mix(from, to, t), byVisitor))
   }
   private distance() {
     const [a, b] = [...this.hand.values()]
@@ -474,7 +498,8 @@ export class Workshop {
       else this.show()
     } else if (p.angle > 0 && p.angle < this.limit) {
       const a = p.angle
-      this.move(0.25, t => this.twist(mix(a, a > this.limit * 0.45 ? this.limit : 0, t)))
+      const byVisitor = this.collector.manual
+      this.move(0.25, t => this.twist(mix(a, a > this.limit * 0.45 ? this.limit : 0, t), byVisitor))
     }
     this.request()
   }
@@ -531,6 +556,7 @@ export class Workshop {
     this.request()
   }
   mount(canvas: HTMLCanvasElement, stage: Bench) {
+    const endCollection = this.collector.listen()
     this.stage = stage
     const resize = () => {
       if (!canvas.clientWidth || !canvas.clientHeight) return
@@ -572,6 +598,7 @@ export class Workshop {
     window.addEventListener('keydown', this.sound.wake, { ...opts, capture: true })
     document.addEventListener('visibilitychange', this.visible, opts)
     return () => {
+      endCollection()
       controller.abort()
       size.disconnect()
       cancelAnimationFrame(this.frame)

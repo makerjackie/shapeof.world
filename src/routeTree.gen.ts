@@ -21,6 +21,7 @@ import { Route as FeedbackRouteImport } from './routes/feedback'
 import { Route as FailuresRouteImport } from './routes/failures'
 import { Route as CollaborateRouteImport } from './routes/collaborate'
 import { Route as ChangelogRouteImport } from './routes/changelog'
+import { Route as CabinetRouteImport } from './routes/cabinet'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as WorldIdRouteImport } from './routes/$worldId'
 import { Route as IndexRouteImport } from './routes/index'
@@ -96,6 +97,11 @@ const CollaborateRoute = CollaborateRouteImport.update({
 const ChangelogRoute = ChangelogRouteImport.update({
   id: '/changelog',
   path: '/changelog',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CabinetRoute = CabinetRouteImport.update({
+  id: '/cabinet',
+  path: '/cabinet',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AboutRoute = AboutRouteImport.update({
@@ -183,6 +189,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$worldId': typeof WorldIdRoute
   '/about': typeof AboutRoute
+  '/cabinet': typeof CabinetRoute
   '/changelog': typeof ChangelogRoute
   '/collaborate': typeof CollaborateRoute
   '/failures': typeof FailuresRoute
@@ -213,6 +220,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$worldId': typeof WorldIdRoute
   '/about': typeof AboutRoute
+  '/cabinet': typeof CabinetRoute
   '/changelog': typeof ChangelogRoute
   '/collaborate': typeof CollaborateRoute
   '/failures': typeof FailuresRoute
@@ -242,6 +250,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/$worldId': typeof WorldIdRoute
   '/about': typeof AboutRoute
+  '/cabinet': typeof CabinetRoute
   '/changelog': typeof ChangelogRoute
   '/collaborate': typeof CollaborateRoute
   '/failures': typeof FailuresRoute
@@ -274,6 +283,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$worldId'
     | '/about'
+    | '/cabinet'
     | '/changelog'
     | '/collaborate'
     | '/failures'
@@ -304,6 +314,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$worldId'
     | '/about'
+    | '/cabinet'
     | '/changelog'
     | '/collaborate'
     | '/failures'
@@ -332,6 +343,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$worldId'
     | '/about'
+    | '/cabinet'
     | '/changelog'
     | '/collaborate'
     | '/failures'
@@ -363,6 +375,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   WorldIdRoute: typeof WorldIdRoute
   AboutRoute: typeof AboutRoute
+  CabinetRoute: typeof CabinetRoute
   ChangelogRoute: typeof ChangelogRoute
   CollaborateRoute: typeof CollaborateRoute
   FailuresRoute: typeof FailuresRoute
@@ -470,6 +483,13 @@ declare module '@tanstack/react-router' {
       path: '/changelog'
       fullPath: '/changelog'
       preLoaderRoute: typeof ChangelogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cabinet': {
+      id: '/cabinet'
+      path: '/cabinet'
+      fullPath: '/cabinet'
+      preLoaderRoute: typeof CabinetRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/about': {
@@ -616,6 +636,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   WorldIdRoute: WorldIdRoute,
   AboutRoute: AboutRoute,
+  CabinetRoute: CabinetRoute,
   ChangelogRoute: ChangelogRoute,
   CollaborateRoute: CollaborateRoute,
   FailuresRoute: FailuresRoute,

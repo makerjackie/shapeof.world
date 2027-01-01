@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { markWorldSound } from '~/lib/app-bridge'
 import { ArrowCounterClockwise, ArrowsClockwise, CaretLeft, CaretRight, GearSix, Play, Wrench, Eye, Stack, Watch as WatchIcon, X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -32,6 +33,8 @@ const SHOWN_PIECE: PieceId = 'balance'
 
 export function WatchMovement({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(), incoming = useIncomingShareState()
+  const collector = useCollector()
+  const escapement = useRef(0)
   const [entry] = useState(() => readTrial(incoming))
   const [initial] = useState(() => restore(entry ? { mode: 'whole', on: 'no' } : incoming, worldPrefersReducedMotion()))
   const [mode, setMode] = useState(initial.mode), [worn, setWorn] = useState(initial.worn)
@@ -132,6 +135,11 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
   const stop = () => { ticker.quiet(); if (act.current?.kind === 'run' || act.current?.kind === 'loose') state.current = settle(state.current); if (act.current?.kind === 'run') setLoose(false); act.current = null; hold.current = null; setBusy(false) }
   /** What every step begins with: nothing picked, nothing running that should not, and the watch wound. */
   const clear = (next: string) => {
+    // Count the four close-ups only when the visitor actually enters them.
+    // A restored pose and StepBar's clock have no input event.
+    const path = ['gate', 'push', 'kick', 'lock']
+    escapement.current = !collector.manual ? 0 : next === 'gate' ? 1
+      : next === path[escapement.current] ? escapement.current + 1 : 0
     work.leave(); stop(); setPiece(null); setHover(null); setFocus(null); setLoose(false); setRate(0); bearing.current = null; view.current.settings = DEFAULT_SETTINGS; setDone(d => d.filter(x => x !== next))
     if (state.current.reserve < .3) state.current = { ...state.current, reserve: .76 }
   }
@@ -243,6 +251,11 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
     ...DIAL.map(mechanism),
   ]} />
   const toggle = () => {
+    if (film && step === 'lock' && focus?.step === 'lock' && !running && hold.current === null &&
+        escapement.current === 4 && collector.manual) {
+      escapement.current = 0
+      void collector.give({ id: 'watch-movement' })
+    }
     if (running) ticker.quiet()
     if (!running && hold.current === null) setFocus(null)
     setRunning(!running)

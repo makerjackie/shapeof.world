@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { ArrowCounterClockwise, ArrowUUpLeft, Bird, Bridge, FrameCorners, Moon, PersonSimpleWalk, Play, Scroll, Sun, SunHorizon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -108,7 +109,22 @@ export function QingmingScroll({ controls }: { controls: ExperienceControls }) {
   const time = (h: number) => { setHour(h); if (engine.current) engine.current.hour = h }
   /** Everything another chapter may have left on the table, put away. Someone who chose the hour keeps it within a chapter. */
   const clear = (next: ModeId) => { if (current.current !== next && current.current !== 'scroll') time(MORNING); current.current = next; setFrom(null); setNote(null); setOriginal(false); setPlaying(false); setMode(next) }
-  const move = (id: StopId | 'cover') => { clear('scroll'); setStop(id); if (engine.current) visit(engine.current, id) }
+  const collector = useCollector()
+  const crossing = useRef(false)
+  const move = (id: StopId | 'cover') => {
+    crossing.current = mode === 'scroll' && stop !== 'bridge' && id === 'bridge' && !!engine.current && collector.manual
+    clear('scroll'); setStop(id); if (engine.current) visit(engine.current, id)
+  }
+  const frame = () => {
+    const w = engine.current
+    air.current?.frame(w)
+    if (!crossing.current || !w) return
+    if (current.current !== 'scroll' || w.eye.free) crossing.current = false
+    else if (!w.eye.gliding && stop === 'bridge') {
+      crossing.current = false
+      void collector.give({ id: 'qingming-scroll' })
+    }
+  }
   const open = (step: StepId) => { clear('bridge'); setHour(MORNING); setLesson(step); setTried(false); if (engine.current) teach(engine.current, step) }
   const watch = (id: HourId) => { const w = engine.current; if (w && current.current !== 'day') { w.setLab('off'); w.eye.go(DAY_SHOT, 3); w.bloom(0, 0, 700, 46, 3) } clear('day'); time(HOURS[id]); if (id === 'dawn') setPlaying(!still) }
   /** Back to the picture the words are about. */
@@ -158,7 +174,7 @@ export function QingmingScroll({ controls }: { controls: ExperienceControls }) {
 
   return (
     <WorldStage id="qingming-scroll" label={tx('走进清明上河图')} controls={controls} shade="none">
-      <Scene first={mode === 'bridge' ? LAB_SHOT : mode === 'day' ? DAY_SHOT : here?.shot ?? COVER} engine={engine} marks={marks} near={mode !== 'walk' ? 1e9 : seen.view === 'air' ? 130 : 34} onReady={begin} onTap={tap} onTwice={twice} onMoved={moved} onPin={pin} onFrame={() => air.current?.frame(engine.current)} />
+      <Scene first={mode === 'bridge' ? LAB_SHOT : mode === 'day' ? DAY_SHOT : here?.shot ?? COVER} engine={engine} marks={marks} near={mode !== 'walk' ? 1e9 : seen.view === 'air' ? 130 : 34} onReady={begin} onTap={tap} onTwice={twice} onMoved={moved} onPin={pin} onFrame={frame} />
       <div className="qm-shade" data-view={mode === 'scroll' && stop === 'cover' ? 'cover' : mode} data-dark={dark || undefined} data-ready={ready || undefined} aria-hidden="true" />
       {mode === 'scroll' && stop === 'cover' && (
         <WorldTitle opening={!seen.free} kicker={tx('北宋 张择端')} title={tx('走进清明上河图')} text={tx('九百年前的汴京，画在一卷五米多长的绢上。现在，走进去。')}>

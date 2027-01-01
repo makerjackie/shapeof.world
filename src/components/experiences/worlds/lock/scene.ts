@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { pocket } from './pocket'
 import { film } from '~/components/experiences/world-kit/film'
 import { bolt, finish, loadStock, makeStacks, pin } from './hardware'
 import { fragments, grain, lens, vertex } from './light'
@@ -523,6 +524,11 @@ export class Bench {
       { duration: 116, easing: 'linear' },
     )
   }
+  private putAway?: () => void
+  keepKey() {
+    this.putAway?.()
+    this.putAway = pocket(this.gl, this.rig, () => this.present())
+  }
   present() {
     this.gl.render(this.screen, this.lensCamera)
   }
@@ -531,6 +537,7 @@ export class Bench {
     return this.gl.domElement.toDataURL('image/jpeg', 0.92)
   }
   dispose() {
+    this.putAway?.()
     this.recoil?.cancel()
     const all = new Set<T.BufferGeometry>()
     for (const root of [this.world, this.screen])

@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowCounterClockwise,
@@ -199,6 +200,7 @@ function Story({ view, choose }: { view: View; choose: (n: Quorum) => void }) {
 function BeeSwarm({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
   const incoming = useIncomingShareState()
+  const collector = useCollector()
   const [view, setView] = useState(() => readView(incoming))
   const [broken, setBroken] = useState(false)
   const [notes, setNotes] = useState(false)
@@ -211,6 +213,8 @@ function BeeSwarm({ controls }: { controls: ExperienceControls }) {
     try {
       scene.current = new Orchard(canvas.current!, initial.current, {
         publish: setView,
+        manual: () => collector.manual,
+        measured: () => void collector.give({ id: 'bee-swarm' }),
         listen: sound.update,
         fail() {
           setBroken(true)
@@ -224,7 +228,7 @@ function BeeSwarm({ controls }: { controls: ExperienceControls }) {
       scene.current = null
       sound.dispose()
     }
-  }, [])
+  }, [collector])
   useEffect(() => {
     if (!notes) return
     const root = canvas.current?.closest<HTMLElement>('.wk')

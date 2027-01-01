@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { useEffect, useImperativeHandle, useRef, useState, type RefObject } from 'react'
 import { ArrowCounterClockwise, Info, Pause, Play } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -223,6 +224,7 @@ export function FireScene({ step, done, home, actions, onStep, onDone, controls,
     else engine?.look(nextMain ?? 'watch')
   }
   /** The one thing to do at this step. The button under the title, a tap on the fire and 「下一步」 all come here. */
+  const collector = useCollector()
   function act(byBar = false) {
     const engine = runtime.current
     if (!engine || stage !== 3) return
@@ -235,7 +237,10 @@ export function FireScene({ step, done, home, actions, onStep, onDone, controls,
       const on = !done || undone
       engine.hold(step === 'soot' ? { soot: !on } : { lid: on })
       setUndone(!on)
-    } else if (step === 'wind') engine.gust()
+    } else if (step === 'wind') {
+      engine.gust()
+      if (!byBar && collector.manual) void collector.give({ id: 'campfire' })
+    }
     else if (step === 'water') {
       if (mood === 'out') { engine.relight(); engine.look('water'); onDone(false); return }
       engine.pour(byBar ? 2 : 1)

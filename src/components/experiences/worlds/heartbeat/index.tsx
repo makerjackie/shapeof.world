@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { ArrowCounterClockwise, ArrowsClockwise, CircleHalf, Drop, Heart as HeartIcon, Heartbeat as Pulse, Lightning } from '@phosphor-icons/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -108,11 +109,17 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
     setRate(next)
   }, [])
 
+  const collector = useCollector(), held = useRef<SoundId | null>(null), heard = useRef(new Set<SoundId>())
   const record = useCallback((id: SoundId) => {
+    if (held.current === id) {
+      held.current = null
+      heard.current.add(id)
+      if (heard.current.size === 2) void collector.give({ id: 'heartbeat' })
+    }
     pending.current = null
     setMarks(old => addMark(old, id))
     setTried(true)
-  }, [])
+  }, [collector])
   const tick = useCallback((dt: number) => {
     const v = view.current, p = trip.current
     if ((v.open || v.tracking) && !v.ready) { v.step = 0; return }
@@ -266,6 +273,7 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
     setNow(n => ({ ...n, part: value }))
   }, [player, setRunning])
   const check = (id: SoundId, gesture: SoundGesture) => {
+    if (gesture !== 'release') held.current = gesture !== 'cancel' && collector.manual ? id : null
     if (gesture === 'cancel' || gesture === 'release') {
       // We may already have reached the valve, or left this step.
       if (pending.current !== id) return
