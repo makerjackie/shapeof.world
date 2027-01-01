@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
+import { createClientOnlyFn } from '@tanstack/react-start'
 import { Header } from './Header'
 import { Exchange } from './Exchange'
 import { fronts } from './model'
@@ -16,6 +17,9 @@ import landscape from './art/case.webp'
 import square from './art/square.webp'
 import upright from './art/upright.webp'
 import './cabinet.css'
+
+/** three.js and the models stay out of the server bundle. */
+const openRoom = createClientOnlyFn(() => import('./Room'))
 
 export function CabinetPage() {
   useLocalizedRouteSeo('cabinet')
@@ -42,7 +46,7 @@ export function CabinetPage() {
     }
     const hour = new Date().getHours()
     canvas.current!.toggleAttribute('data-lamp', hour < 6 || hour >= 19)
-    void import('./Room')
+    void openRoom()
       .then(({ Cabinet }) => {
         if (!gone)
           room.current = new Cabinet(
