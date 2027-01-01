@@ -322,7 +322,7 @@ describe('Freebar', () => {
     expect(source).not.toMatch(/<Freebar(?:Tabs)?\b/)
     expect(source).toContain('<StepBar world={WORLD_ID}')
     expect(source).toContain('{inDrop(step) && (')
-    expect(source).toContain('onChange={applyImpact}')
+    expect(source).toContain('onChange={moveBeam}')
     expect(source).toContain('onChange={applySun}')
     expect(source).toContain('applySize(Number')
     expect(source).toContain('role="group" aria-label={tx(\'走动\')}')
