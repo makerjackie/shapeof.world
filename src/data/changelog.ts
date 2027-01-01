@@ -24,12 +24,12 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
-    id: '2027-01-05-cabinet',
-    date: '2027-01-05',
-    title: '把你养的那片雪花带回来',
-    titleEn: 'Bring home the snowflake you grew',
-    body: '打开右上角的「我的小箱子」，把那片雪花举到窗前。玻片上写着你养出它的日子。拨响音叉，推开火柴盒。哪个格子里只剩一道影子，就点一下，去看看它从哪里来。箱子只留在这台设备上。',
-    bodyEn: 'Open “My cabinet” in the top right and hold your snowflake up to the window. The slide bears the date you grew it. Sound the tuning fork or slide open the matchbox. Tap a shadow to visit the world it came from. Your cabinet stays on this device.',
+    id: '2027-01-01-cabinet',
+    date: '2027-01-01',
+    title: '弄懂一件事，就带走一样东西',
+    titleEn: 'Figure something out, take a keepsake with you',
+    body: '亲手打开一把锁，钥匙归你。养出一片雪花，它会封进玻片，写上当天的日期。一共二十件，放在两只小木箱里，拿起来能转、能敲、能推开。去右上角的「…」里找「我的小箱子」。箱子只留在这台设备上。',
+    bodyEn: 'Open a lock by hand and the key is yours. Grow a snowflake and it goes onto a glass slide marked with the date. There are twenty things to find, kept in two small wooden cabinets, and you can pick up every one to turn it, strike it or slide it open. Look for “My cabinet” under … at the top right. It stays on this device.',
   },
   {
     id: '2027-01-01-car-free',
