@@ -24,8 +24,8 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
-    id: '2027-01-02-car-free',
-    date: '2027-01-02',
+    id: '2027-01-01-car-free',
+    date: '2027-01-01',
     title: '一辆车，能摆满多大一块地？',
     titleEn: 'How much floor space does a car take up in pieces?',
     body: '拧下螺母，拔出车轮，看看后面藏着什么。把车一直拆到只剩骨架，给满地零件拍张俯视照。再点一下，看发动机落座、车轮转回去，听车门咔哒合上。',

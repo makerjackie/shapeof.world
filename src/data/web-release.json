@@ -1,9 +1,7 @@
 {
-  "version": "2026.12.31.8",
-  "date": "2026-12-31",
+  "version": "2027.01.01.1",
+  "date": "2027-01-01",
   "changelogIds": [
-    "2026-12-31-strange-attractors",
-    "2026-12-31-roller-coaster",
-    "2026-12-31-clear-view"
+    "2027-01-01-car-free"
   ]
 }
