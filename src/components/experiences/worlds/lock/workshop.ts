@@ -1,3 +1,5 @@
+import { localDay } from '~/lib/cabinet'
+import { keep } from '~/lib/cabinet-storage'
 import { worldPrefersReducedMotion } from '~/lib/world-motion'
 import { aligned, canTurn, clamp, ease, GOAL, PITCH, REST, STATIONS, STEP, supported, TRAVEL } from './model'
 import type { Bench } from './scene'
@@ -38,6 +40,8 @@ export class Workshop {
   readonly pose: Pose
   sound = new Sound()
   change = () => {}
+  // Never infer an individual action from an incoming pose or the demo.
+  private byHand = new Set<number>()
   private demo = false
   private queued = false
   private stopped = false
@@ -176,6 +180,13 @@ export class Workshop {
     if (value > 0 && p.angle === 0) this.pins([...GOAL])
     if (value === this.limit && p.angle < this.limit) {
       this.sound.hit('latch')
+      if (this.chapter === 'line' && !this.demo && this.byHand.size === GOAL.length) {
+        this.byHand.clear()
+        const bench = this.stage
+        void keep({ id: 'lock', day: localDay(new Date()) }).then(saved => {
+          if (saved && this.stage === bench && this.chapter === 'line') bench?.keepKey()
+        })
+      }
       if (!worldPrefersReducedMotion()) this.stage?.impact()
     }
     p.angle = value
@@ -196,6 +207,7 @@ export class Workshop {
   }
 
   go = (step: Chapter) => {
+    this.byHand.clear()
     const p = this.pose,
       old = this.chapter,
       previous = { ...p }
@@ -263,6 +275,7 @@ export class Workshop {
   }
   /** The step bar will operate the same mechanism if the visitor opts to watch. */
   show = () => {
+    this.byHand.clear()
     if (!original(this.chapter)) {
       this.neutral()
       this.demo = !done(this.pose)
@@ -336,7 +349,11 @@ export class Workshop {
     const old = p.on[i]
     p.heights[i] = Math.abs(y - GOAL[i]) < STEP * 0.71 ? GOAL[i] : clamp(y, REST, GOAL[i] + STEP * 2)
     p.on[i] = Number(aligned(i, p.heights[i]))
-    if (!old && p.on[i]) this.sound.play(false, i)
+    if (!p.on[i]) this.byHand.delete(i)
+    if (!old && p.on[i]) {
+      this.byHand.add(i)
+      this.sound.play(false, i)
+    }
   }
   private tapPin(i: number) {
     const p = this.pose,

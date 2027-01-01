@@ -1,0 +1,195 @@
+main.cabinet.wk {
+  position: fixed;
+  inset: 0;
+  background: #311b0e;
+  color: #fff1d4;
+  --wk-accent: #efc18b;
+}
+.cabinet canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cabinet-first {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: #291508;
+  transition:
+    opacity 0.29s,
+    visibility 0.29s;
+}
+.cabinet-first img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(3.5px) brightness(0.89);
+}
+.cabinet canvas[data-lamp] + .cabinet-first img {
+  filter: blur(3.5px) brightness(0.68) sepia(0.26);
+}
+.cabinet canvas[data-ready] + .cabinet-first {
+  opacity: 0;
+  visibility: hidden;
+}
+.cabinet-failure {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: max(20px, env(safe-area-inset-top));
+  background: #23170fe6;
+  padding: 10px 14px;
+  color: #fff4de;
+  font-size: 14px;
+  width: max-content;
+  max-width: 90%;
+}
+.cabinet-failure button {
+  text-decoration: underline;
+  cursor: pointer;
+}
+@media (aspect-ratio < 23/25) {
+  .cabinet-first img {
+    object-position: 50% 0%;
+  }
+}
+.cabinet-walk {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  touch-action: pan-y;
+}
+.cabinet-space {
+  position: relative;
+}
+.cabinet-space p {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - 116px), 570px);
+  text-wrap: balance;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  text-align: center;
+  font: 400 12px/1.5 var(--wk-font);
+  color: #ffeeccba;
+  text-shadow: 0 1px 4px #170901;
+}
+.cabinet-audio > .wk-round,
+.cabinet-space > .wk-round {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  color: #fff2d4dc;
+  filter: drop-shadow(0 1px 3px #1a0b04);
+}
+.cabinet.wk [data-piece] {
+  position: absolute;
+  translate: -50% -50%;
+  cursor: grab;
+  border-radius: 24%;
+  touch-action: pan-y;
+}
+.cabinet.wk [data-piece][hidden] {
+  display: none;
+}
+.cabinet-walk[data-holding] {
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+.cabinet-walk[data-holding]:active {
+  cursor: grabbing;
+}
+.cabinet-walk[data-holding] .cabinet-space {
+  visibility: hidden;
+}
+.cabinet-closeup {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: cabinet-show 0.35s ease 0.41s both;
+}
+.cabinet-closeup button {
+  pointer-events: auto;
+}
+.cabinet-closeup > .wk-round {
+  position: absolute;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+}
+.cabinet-memory {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  bottom: max(5.4%, env(safe-area-inset-bottom));
+  text-align: center;
+  color: #fff4de;
+  font-size: clamp(16px, 1.36vw, 22px);
+  line-height: 1.55;
+  text-wrap: balance;
+  padding-inline: 8%;
+  text-shadow: 0 1px 10px #180b02;
+  transition: opacity 0.12s;
+}
+.cabinet-walk[data-near] + .cabinet-closeup .cabinet-memory {
+  opacity: 0;
+  visibility: hidden;
+}
+.cabinet-memory small {
+  font-size: 12px;
+  opacity: 0.74;
+  line-height: 2.3;
+}
+.cabinet-memory .wk-action {
+  margin-top: 18px;
+}
+.cabinet-walk[data-put] + .cabinet-closeup {
+  opacity: 0;
+  animation: none;
+  transition: opacity 0.23s;
+  pointer-events: none;
+}
+.cabinet-walk[data-put] + .cabinet-closeup button {
+  pointer-events: none;
+}
+@keyframes cabinet-show {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (max-height: 500px) {
+  .cabinet-space p {
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .cabinet-memory {
+    bottom: 12px;
+    font-size: 14px;
+    padding-inline: 4%;
+  }
+  .cabinet-memory .wk-action {
+    margin-top: 9px;
+    height: 38px;
+  }
+  .cabinet-memory small {
+    float: right;
+    position: absolute;
+    left: 20px;
+    bottom: 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cabinet-closeup {
+    animation: none;
+  }
+  .cabinet-first {
+    transition: none;
+  }
+}

@@ -1,0 +1,135 @@
+import { getSiteBgmController } from '~/lib/site-bgm'
+import type { Piece } from '~/lib/cabinet'
+import { balanceHz } from './model'
+
+// Each seating is a short series of contacts. The key touches at the bow
+// and the blade in turn. The two glass edges settle almost together. A
+// softer, longer burst through the tube accounts for the paper and cloth.
+const modes = {
+  // Three inharmonic resonances in Hz, decay in seconds, ring, wood, friction and output gain.
+  lock: [1368, 3830, 5516, 0.033, 0.23, 0.34, 0.008, 0.151],
+  snowflake: [3132, 5169, 7605, 0.068, 0.238, 0.156, 0.004, 0.135],
+  'watch-movement': [3848, 5012, 7154, 0.017, 0.163, 0.136, 0.006, 0.118],
+  'qingming-scroll': [1762, 2540, 4413, 0.059, 0.267, 0.38, 0.009, 0.151],
+  'typhoon-eye': [317, 565, 826, 0.032, 0.084, 0.18, 0.033, 0.128],
+  tick: [3370, 4520, 7938, 0.005, 0.2, 0, 0.002, 0.047],
+  tock: [2240, 4680, 6915, 0.006, 0.218, 0, 0.0023, 0.05],
+}
+type Impact = keyof typeof modes
+const settling: Record<Impact, [number, number][]> = {
+  lock: [
+    [0.024, 0.68],
+    [0.043, 0.145],
+  ],
+  snowflake: [[0.0075, 0.4]],
+  'watch-movement': [[0.014, 0.31]],
+  'qingming-scroll': [
+    [0.032, 0.39],
+    [0.046, 0.168],
+  ],
+  'typhoon-eye': [
+    [0.038, 0.41],
+    [0.082, 0.22],
+  ],
+  tick: [[0.004, 0.32]],
+  tock: [[0.005, 0.39]],
+}
+
+function tap(ctx: AudioContext, kind: Impact) {
+  const tick = kind === 'tick' || kind === 'tock'
+  const [a, b, c, life, ring, weight, friction, gain] = modes[kind]
+  const rate = ctx.sampleRate
+  const n = Math.round(rate * (tick ? 0.065 : 0.46))
+  const sound = ctx.createBuffer(1, n, rate)
+  const wave = sound.getChannelData(0)
+  let seed = Math.round(a * 239)
+  function excite(at: number, intensity: number) {
+    const start = Math.round(at * rate)
+    const end = Math.min(n, start + Math.ceil(rate * Math.max(0.082, life * 7, friction * 7)))
+    let mid = 0,
+      low = 0
+    for (let i = start; i < end; i++) {
+      const t = (i - start) / rate,
+        w = t * Math.PI * 2
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+      const noise = seed / 2147483648 - 1
+      mid += 0.56 * (noise - mid)
+      low += 0.19 * (mid - low)
+      const wood =
+        weight *
+        ((Math.sin(w * 182) + 0.56 * Math.sin(w * 317)) * Math.exp(-t / 0.019) +
+          (0.62 * Math.sin(w * 489) + 0.43 * Math.sin(w * 927)) * Math.exp(-t / 0.009))
+      const hit =
+        ring *
+        ((0.64 * Math.sin(w * a) + 0.4 * Math.sin(w * (a + 23))) * Math.exp(-t / life) +
+          (0.73 * Math.sin(w * b) + 0.28 * Math.sin(w * c)) * Math.exp((-2.1 * t) / life))
+      const rustle = kind === 'typhoon-eye' ? low * 1.5 + 0.26 * mid : mid + 0.43 * noise
+      const grain = rustle * Math.exp(-t / friction)
+      wave[i] += Math.min(1, t * 3700) * (wood + hit + grain) * gain * intensity
+    }
+  }
+  excite(0, 1)
+  for (const [start, level] of settling[kind]) excite(start, level)
+  return sound
+}
+
+export class CabinetSound {
+  private ctx?: AudioContext
+  private active = new Set<AudioBufferSourceNode>()
+  private buffers = new Map<Impact, AudioBuffer>()
+  private next = 0
+  private odd = false
+  private timer = 0
+  private master = getSiteBgmController()
+  private unsubscribe = this.master.subscribe(() => this.quiet())
+  constructor(signal: AbortSignal) {
+    document.addEventListener('visibilitychange', this.quiet, { signal })
+  }
+  wake = () => {
+    if (this.master.isMuted() || document.hidden || typeof AudioContext === 'undefined') return
+    try {
+      this.ctx ??= new AudioContext()
+      if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {})
+    } catch {
+      /* Browsers may disable Web Audio independently of storage. */
+    }
+  }
+  private quiet = () => {
+    if (document.hidden || this.master.isMuted()) {
+      this.next = 0
+      for (const node of this.active) node.stop()
+      this.active.clear()
+      void this.ctx?.suspend().catch(() => {})
+    } else if (this.ctx && this.timer) this.wake()
+  }
+  play(kind: Impact, time = 0) {
+    const ctx = this.ctx
+    if (!ctx || document.hidden || this.master.isMuted()) return
+    if (!this.buffers.has(kind)) this.buffers.set(kind, tap(ctx, kind))
+    const node = ctx.createBufferSource()
+    node.buffer = this.buffers.get(kind)!
+    node.connect(ctx.destination)
+    this.active.add(node)
+    node.onended = () => this.active.delete(node)
+    node.start(time)
+  }
+  private beat = () => {
+    const ctx = this.ctx
+    if (!ctx || ctx.state !== 'running' || document.hidden || this.master.isMuted()) return
+    if (this.next < ctx.currentTime) this.next = ctx.currentTime + 0.014
+    if (this.next > ctx.currentTime + 0.045) return
+    this.play(this.odd ? 'tick' : 'tock', this.next)
+    this.next += 0.5 / balanceHz
+    this.odd = !this.odd
+  }
+  run(on: boolean) {
+    window.clearInterval(this.timer)
+    this.next = this.timer = 0
+    if (on) this.timer = window.setInterval(this.beat, 31)
+  }
+  dispose() {
+    this.unsubscribe()
+    this.run(false)
+    void this.ctx?.close().catch(() => {})
+  }
+}
