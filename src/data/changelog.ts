@@ -24,6 +24,16 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2027-01-02-car-free',
+    date: '2027-01-02',
+    title: '一辆车，能摆满多大一块地？',
+    titleEn: 'How much floor space does a car take up in pieces?',
+    body: '拧下螺母，拔出车轮，看看后面藏着什么。把车一直拆到只剩骨架，给满地零件拍张俯视照。再点一下，看发动机落座、车轮转回去，听车门咔哒合上。',
+    bodyEn: 'Undo the lug nuts and pull off a wheel to see what’s behind it. Strip the car down to its frame and take a photo of all the parts from above. Tap once to watch the engine settle in, the wheels spin into place and the doors click shut.',
+    worldIds: ['car-teardown'],
+    majorUpdateWorldIds: ['car-teardown'],
+  },
+  {
     id: '2026-12-31-strange-attractors',
     date: '2026-12-31',
     title: '一屋子灰，为什么总聚成一只蝴蝶？',

@@ -141,6 +141,13 @@ export const journey = {
 		'点一个零件，看它和谁配合。零件间距已放大。',
 		40,
 	),
+	free: shot(
+		'strip',
+		null,
+		'随便拆',
+		'把零件拖到地上。拖回原位，就装上了。',
+		1,
+	),
 	restore: shot(
 		'strip',
 		null,

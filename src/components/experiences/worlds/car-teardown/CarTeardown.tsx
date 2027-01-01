@@ -4,6 +4,9 @@ import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useShareCapture, useShareableState, type ShareableStateInput } from '~/components/experiences/useShareableState'
 import { Action, Hint, MoreSteps, StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
+import { FreeControls } from './free/Controls'
+import { useFreeSession } from './free/session'
+import { publish } from './free/codec'
 import { initialAssets, trackAssets } from './asset-config'
 import { CarScene, type AnchorMap } from './Scene'
 import type { PartHit } from './part-hit'
@@ -72,6 +75,7 @@ function Arrival({ ready }: { ready: boolean }) {
 export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 	const tx = useExperienceI18n()
 	const drive = useDrive()
+	const session = useFreeSession(drive.source)
 	const { s, enter, update, capture, reduced } = drive
 	const panChapters = useChapterPan(reduced)
 	const translate = usePartText(),
@@ -99,6 +103,7 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 		shot = journey[place]
 	const loadMessage = assets.body === 'loading' ? t('载入汽车…', 'Loading car…') : t('载入发动机…', 'Loading engine…')
 	const opening = place === 'whole' || place === 'restore'
+	const free = place === 'free'
 	const bench = place === 'workshop'
 	const assembly = bench ? assemblyFor(selected, s.assembly) : undefined
 	const partAnchorsRef = useRef<PartAnchors>({}),
@@ -203,6 +208,8 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 		const sep = ' · '
 		const rpm = Math.round(s.rpm) + ' rpm'
 		switch (place) {
+			case 'free':
+				return session.layout.arranged ? tx('一地零件') : title
 			case 'whole':
 				return t('2.5 L 直列四缸 · 后轮驱动', '2.5 L inline four · Rear-wheel drive')
 			case 'restore':
@@ -246,7 +253,7 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 
 	return (
 		<WorldStage id="car-teardown" controls={controls} label={tx(journey.whole.title)} shade="none">
-			<ShareSnapshot drive={drive} state={{ ...publishSetup(s), ...pose }} summary={shareSummary()} question={tx(journey.whole.text)} />
+			<ShareSnapshot drive={drive} state={free ? publish(session.layout) : { ...publishSetup(s), ...pose }} summary={shareSummary()} question={free ? tx(journey.whole.title) : tx(journey.whole.text)} />
 			<div
 				className="ct-world"
 				data-car-paper=""
@@ -254,6 +261,8 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 				data-ready={ready}
 				data-frame={first}
 				data-step={place}
+				data-loose={free ? Object.keys(session.layout.floor).length : undefined}
+				data-laid={free ? session.layout.arranged : undefined}
 				data-capture={capture}
 				data-selected={selected ?? 'car'}
 				data-assembly={assembly?.id ?? s.assembly}
@@ -270,6 +279,7 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 				<SceneBoundary error={error}>
 					<CarScene
 						place={place}
+						session={free ? session : undefined}
 						descent={drive.descent}
 						descentView={drive.descentView}
 						descentPins={descentPins}
@@ -326,7 +336,8 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 				{!capture && (
 					<>
 						{drive.descent && <DescentPanel drive={drive} title={title} text={text} pins={descentPins} />}
-						{!s.part && !drive.descent && (
+						{free && <FreeControls session={session} arriving={s.explode > .36} moved={grabbed} reset={() => setGrabbed(false)} />}
+						{!s.part && !drive.descent && !free && (
 							<WorldTitle
 								key={place}
 								opening={opening}
@@ -352,7 +363,7 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 						) : place === 'whole' && (
 							<Hint>{t('拖动旋转  ·  滚轮或双指缩放', 'Drag to orbit  ·  Scroll or pinch to zoom')}</Hint>
 						)}
-						{!opening && <DriveDeck drive={drive} onWalk={() => grabbed && recenter()} />}
+						{!opening && !free && <DriveDeck drive={drive} onWalk={() => grabbed && recenter()} />}
 						{(place === 'layers' || bench) && <SystemPicker drive={drive} anchorsRef={anchorsRef} />}
 						{bench && (
 							<PartInspector
@@ -365,7 +376,7 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 								onHover={onHoverPart}
 							/>
 						)}
-						{(grabbed || changed) && !opening && (
+						{(grabbed || changed) && !opening && !free && (
 							<Tools>
 								{changed && <Tool icon={ArrowCounterClockwise} label={t('重置这一步', 'Reset this step')} onClick={() => enter(place, s.bench, s.assembly, true)} />}
 								{grabbed && <Tool icon={Crosshair} label={t('镜头归位', 'Recenter the view')} onClick={recenter} />}

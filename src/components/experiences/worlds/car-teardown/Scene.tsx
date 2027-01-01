@@ -34,7 +34,10 @@ import { coupeAnchor, coupeOffset } from './coupe-layout'
 import { Studio, STAGE } from './Studio'
 import { AnimationScope } from './animation'
 import { guardHiddenGroup } from './visibility'
+import type { Session } from './free/session'
 import { inspectionEvents } from './pointer-events'
+const loadFree = () => import('./free/Stage')
+const FreeStage = lazy(loadFree)
 const loadCad = () => import('./CadEngine').then((m) => ({ default: m.CadEngine }))
 // Dragging the assembly moves a parent group. Its hundreds of fasteners stay in place.
 const CadEngine = memo(lazy(loadCad))
@@ -54,6 +57,7 @@ function Mounted({ flag }: { flag: RefObject<boolean> }) {
 export type ProjectedAnchor = { x: number; y: number; visible: boolean; world?: T.Vector3; span?: number }
 export type AnchorMap = Partial<Record<SystemId, ProjectedAnchor>>
 export type SceneProps = {
+	session?: Session
 	descent?: Descent
 	descentView?: DescentView
 	descentPins: RefObject<HTMLDivElement | null>
@@ -128,10 +132,26 @@ function preparePull(gl: T.WebGLRenderer, root: T.Object3D) {
 	}
 }
 
+// Follow the existing engine back from the bench into the coupe. A shared
+// or half-finished floor opens immediately at its saved pose.
+function returningFromBench(p: SceneProps) {
+	return p.place === 'free' && p.previous === 'workshop' && p.explode > 0 && !p.reducedMotion &&
+		!p.captureMode && !Object.keys(p.session?.layout.floor ?? {}).length
+}
 function Contents(current: SceneProps) {
-	const { view: p, phase, rebase, pulling, seating } = useContinuity(current)
+	const { view: prior, phase, rebase, pulling, seating } = useContinuity(returningFromBench(current) ? { ...current, place: 'restore' } : current, current.place === 'free' ? .215 : undefined)
+	// Hand the last half of the move directly to the prelit loose
+	// assemblies. Mounting another full Coupe between the two shots
+	// would rebuild all its geometry, buffers and materials for half a second.
+	const p = current.place === 'free' && !seating ? current : prior
 	const { gl, scene, size, camera } = useThree()
 	const motor = useMotorAudio()
+	const free = p.place === 'free'
+	useEffect(() => {
+		if (!free) return
+		motor.sleep()
+		return () => motor.sync()
+	}, [free, motor, p.place])
 	// A point-light count change invalidates every physically lit material.
 	// Keep the flash in the studio rig, dark except in the firing chamber.
 	const [flash] = useState(() => new T.PointLight(0xffffff, 0, 0.135))
@@ -145,6 +165,16 @@ function Contents(current: SceneProps) {
 	const [car, setCar] = useState<GLTF | null>(null),
 		[engine, setEngine] = useState<GLTF | null>(null)
 	const [detailRequested, setDetailRequested] = useState(false)
+	const approaching = p.place === 'brake' || p.place === 'workshop' || current.place === 'free'
+	useEffect(() => {
+		if (!approaching || !car || !engine) return
+		let active = true
+		void loadFree().then(m => { if (active) m.prepare(scene,car,engine,gl) })
+		return () => { active = false }
+	}, [approaching, car, engine, scene, gl])
+	useEffect(() => () => {
+		if (scene.userData.releaseWorkshop) scene.userData.releaseWorkshop()
+	}, [scene])
 	const bankReady = useRef(false), chassisReady = useRef(false)
 	const shell = useRef<Element | null>(null)
 	const lostContext = useRef(false)
@@ -186,9 +216,9 @@ function Contents(current: SceneProps) {
 	const base: [number, number, number] = overview || seating ? coupeOffset('Mounts', p.explode)
 		: p.selected && !seating ? [0, 0, 0] : [...systemOffset('powertrain', p.explode)]
 	if (p.selected === 'powertrain' || pulling) base[1] += 0.27 * T.MathUtils.smoothstep(p.partsExplode, 0.04, 0.7)
-	const needDetails = p.explode > 0.001 || p.selected !== null || p.place === 'layers'
+	const needDetails = free || p.explode > 0.001 || p.selected !== null || p.place === 'layers'
 	// On the way down to the engine the bodywork keeps rising, clear of the lens and of the words.
-	const onFloor = overview || seating || p.place === 'bay'
+	const onFloor = overview || (seating && current.place !== 'free') || p.place === 'bay'
 	// The car stands on the paper. A part held up on its own only leaves a soft patch under it.
 	const shadowOverview = onFloor || p.place === 'descent' || p.place === 'shaft'
 	const contact = p.selected === 'body' || onFloor || p.place === 'descent' ? 0.55 : p.place === 'tyre' || p.place === 'spring' || p.place === 'turn' ? 0 : 0.26
@@ -224,7 +254,7 @@ function Contents(current: SceneProps) {
 			environment.dispose()
 		}
 	}, [scene])
-	useLayoutEffect(() => { scene.environmentIntensity = overview ? 0.845 : 1.02 }, [overview, scene])
+	useLayoutEffect(() => { scene.environmentIntensity = free ? .58 : overview ? 0.845 : 1.02 }, [free, overview, scene])
 	useEffect(() => {
 		if (car) return
 		let live = true
@@ -247,7 +277,7 @@ function Contents(current: SceneProps) {
 	const preload = p.place === 'whole'
 	useEffect(() => {
 		if (!(needDetails || preload) || detailRequested) return
-		void loadCad()
+		if (!free) void loadCad()
 		setDetailRequested(true)
 		const progress = (s: AssetProgress) => onLoad.current(s)
 		if (needDetails) progress({ phase: 'mechanisms', loaded: 0, total: CAR_ASSET_BYTES['engine.glb'], ready: false })
@@ -261,6 +291,7 @@ function Contents(current: SceneProps) {
 			})
 	}, [needDetails, preload, detailRequested])
 	useFrame(({ camera, clock }, delta) => {
+		if (free) return
 		// The lazy components may mount after the asset promise and its first shadow capture.
 		revisionRef.current = revision + '/' + Number(bankReady.current) + Number(chassisReady.current)
 		flash.intensity = 0
@@ -435,6 +466,11 @@ function Contents(current: SceneProps) {
 	// Legacy teardown labels run at +0.4. A positive-priority callback takes over
 	// R3F's render loop; keep one explicit final render after those projections.
 	useFrame(({ gl, scene, camera, clock }) => {
+		if (free) {
+			groups.current?.display.dispose()
+			groups.current = undefined
+			return
+		}
 		// Wait for the last contact pass and camera easing, then reuse the frame until the next edit.
 		const last = still.current
 		const { width, height } = gl.domElement
@@ -451,6 +487,9 @@ function Contents(current: SceneProps) {
 				: [p.place, p.selected, p.engineView, p.assembly?.id, p.transmissionView, p.descentView, p.alternate,
 					p.cutaway, !!engine, !!car, bankReady.current, chassisReady.current].join('/')
 		}
+		// The engine collapses on the same inspection table. Keep its
+		// programs and instance buffer until the prepared car takes over.
+		if (current.place === 'free' && seating && groups.current) key = groups.current.key
 		if ((groups.current?.key ?? '') !== key) {
 			groups.current?.display.dispose()
 			groups.current = undefined
@@ -537,6 +576,11 @@ function Contents(current: SceneProps) {
 							: undefined
 		p.onOpenSystem(id, assembly)
 	}
+	if (free && p.session) return car && engine ? (
+		<Suspense fallback={null}>
+			<FreeStage asset={car} engine={engine} session={p.session} sceneProps={p} />
+		</Suspense>
+	) : null
 	return (
 		<CarAssetContext.Provider value={car}>
 			<color attach="background" args={[STAGE.background]} />
@@ -665,6 +709,7 @@ export function CarScene(p: SceneProps) {
 	return (
 		<Canvas
 			className="ct-canvas"
+			frameloop={p.place === 'free' && !returningFromBench(p) ? 'demand' : 'always'}
 			// Restored with part inspection: no picking while orbiting, 4 mm line tolerance, nearest hit
 			// per object, hidden alternatives skipped.
 			events={inspectionEvents}

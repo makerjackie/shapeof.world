@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 const browser = await launchBrowser()
 const devices = process.argv.slice(2)
 if (!devices.length) devices.push('1440x900-zh', '390x844-en', '844x390-zh', '1366x820-en')
-const steps = ['whole', 'layers', 'spark', 'piston', 'bank', 'gear', 'shaft', 'tyre', 'turn', 'brake', 'workshop', 'restore']
+const steps = ['whole', 'layers', 'spark', 'piston', 'bank', 'gear', 'shaft', 'tyre', 'turn', 'brake', 'workshop', 'free', 'restore']
 
 /** Verify what was drawn. Counters and meshes alone cannot detect a missing
  * GPU draw after transitioning from the full steering assembly. */
