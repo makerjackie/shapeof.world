@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { ArrowCounterClockwise, CalendarDots, Clock, GlobeHemisphereEast, GlobeSimple, MapPin, Planet, Sun, SunHorizon, type Icon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -98,8 +99,12 @@ export function EarthWorld({ controls }: { controls: ExperienceControls }) {
     go(Date.UTC(new Date().getUTCFullYear(), 0, 1, 12))
   }
   const toClocks = () => { begin('clocks'); setPlaying(false); setFace('now'); ticking.current = true; const t = Date.now(); setDayStart(localMidnight(t, home)); go(t) }
+  const collector = useCollector(), chose = useRef(false)
+  const compared = useRef(new Map<LatitudeId, 'jun' | 'dec'>())
   /** Shows the day from soon after sunrise until noon, when the shadow is what the title says. */
-  const look = (id: LatitudeId, day?: number) => {
+  const look = (id: LatitudeId, day?: number, pickedArc = false) => {
+    // The step bar visits both solstices by itself. Only the sky and its time control count.
+    chose.current = pickedArc && collector.manual
     begin('sky'); setLatitude(id); setEight(false)
     const place = spotOf(id) as Spot & { zone: string }, when = day ?? (id === 'pole' ? seasons(new Date().getUTCFullYear()).jun : Date.now()), start = localMidnight(when, place), noon = solarNoon(when, place)
     rest.current = id === 'pole' ? null : noon; setDayStart(start); go(still ? noon : id === 'pole' ? start + 3 * HOUR : daylight(start, place)[0])
@@ -122,6 +127,7 @@ export function EarthWorld({ controls }: { controls: ExperienceControls }) {
 
   const whole = mode === 'year' || (mode === 'sky' && eight), [dawn, dusk] = mode === 'sky' && latitude !== 'pole' ? daylight(dayStart, spotOf(latitude)) : [dayStart, dayStart + DAY], at = whole ? (epoch - yearStart) / yearSpan : Math.min(1, Math.max(0, (epoch - dawn) / (dusk - dawn)))
   const slide = (x: number) => {
+    chose.current = mode === 'sky' && !eight && collector.manual
     setPlaying(false); ticking.current = false; rest.current = null
     if (mode === 'sky' && eight) { const days = Math.min(364, Math.round(x * 365)); go(yearStart + days * DAY + (epoch - yearStart) % DAY) } else go(whole ? yearStart + Math.min(x, .9999) * yearSpan : dawn + x * (dusk - dawn))
   }
@@ -143,6 +149,15 @@ export function EarthWorld({ controls }: { controls: ExperienceControls }) {
     return (['jun', 'mar', 'dec'] as const).map(id => ({ id, path: path(sky.dates[id]) }))
   }, [sky, latitude])
   const day: SkyDay = marks.find(m => Math.abs(sky.dates[m.id] - dayStart) < 1.5 * DAY)?.id ?? 'other'
+
+  useEffect(() => {
+    if (!chose.current || mode !== 'sky' || eight || latitude === 'pole' || (day !== 'jun' && day !== 'dec')) return
+    if (Math.abs(epoch - solarNoon(dayStart + DAY / 2, spotOf(latitude))) > 4 * MINUTE) return
+    chose.current = false
+    const prior = compared.current.get(latitude)
+    if (prior && prior !== day) void collector.give({ id: 'earth-spin-orbit' })
+    compared.current.set(latitude, day)
+  }, [collector, day, dayStart, eight, epoch, latitude, mode])
 
   const local = wallClock(epoch, standing), date = (d: Date, long = false) => english ? d.toLocaleDateString('en-GB', { day: 'numeric', month: long ? 'long' : 'short', timeZone: 'UTC' }) : `${d.getUTCMonth() + 1} 月 ${d.getUTCDate()} 日`
   const label = (id: string, more: Omit<Labels extends Map<string, infer L> ? L : never, 'el'> = {}) => (el: HTMLElement | null) => { if (el) labels.current.set(id, { el, ...more }); else labels.current.delete(id) }
@@ -177,7 +192,7 @@ export function EarthWorld({ controls }: { controls: ExperienceControls }) {
           onDrag={(x, y) => { const to = bridge.current?.tiltAt(x, y); if (to === undefined) return; tiltTo.current = null; const snapped = to < 2 ? 0 : Math.abs(to - TILT) < 1 ? TILT : to; live.current.tilt = snapped; setTilt(snapped) }}
           onStep={d => { const to = Math.min(90, Math.max(0, live.current.tilt + d)); live.current.tilt = to; setTilt(to) }} />}
         {mode === 'sky' && !eight && marks.filter(m => latitude !== 'pole' || m.id !== 'dec').map(m => (
-          <button key={m.id} type="button" className="eo-arc" aria-pressed={day === m.id} ref={label(`arc-${m.id}`, { sky: m.path })} onClick={() => look(latitude, sky.dates[m.id] + DAY / 2)}>{tx(latitude === 'sydney' && m.id !== 'mar' ? (m.id === 'jun' ? '六月' : '十二月') : m.id === 'jun' ? '夏至' : m.id === 'dec' ? '冬至' : latitude === 'pole' ? '春分' : '春分 · 秋分')}</button>
+          <button key={m.id} type="button" className="eo-arc" aria-pressed={day === m.id} ref={label(`arc-${m.id}`, { sky: m.path })} onClick={() => look(latitude, sky.dates[m.id] + DAY / 2, true)}>{tx(latitude === 'sydney' && m.id !== 'mar' ? (m.id === 'jun' ? '六月' : '十二月') : m.id === 'jun' ? '夏至' : m.id === 'dec' ? '冬至' : latitude === 'pole' ? '春分' : '春分 · 秋分')}</button>
         ))}
       </div>
 

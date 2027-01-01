@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowClockwise, ArrowDown, ArrowFatLinesUp, Drop, Mountains, Question, Ruler } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -25,7 +26,16 @@ export function Volcano({ controls }: { controls: ExperienceControls }) {
   const live = useRef<Live>(null as unknown as Live)
   if (!live.current) live.current = { view: readOption(incoming, 'view', VIEWS, 'erupt'), open: readBoolean(incoming, 'open', true), lift: readNumber(incoming, 'lift', 0, { min: 0, max: 1 }), thin: readBoolean(incoming, 'thin', false), thick: readNumber(incoming, 'thick', 0, { min: 0, max: 100 }) / 100, depth: readNumber(incoming, 'depth', 0, { min: 0, max: DEEP }), falling: false, which: readOption(incoming, 'which', ERUPTION_IDS, 'pinatubo'), turn: ahead(), calm: worldPrefersReducedMotion() }
   const [ui, show] = useState<Live>(() => ({ ...live.current })), [opening, setOpening] = useState(ui.view === 'erupt' && ui.open && !arrived), [news, tell] = useState(under), [sheet, setSheet] = useState(-1), [broken, setBroken] = useState(false), [settled, setSettled] = useState(false)
-  const change = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); show({ ...live.current }) }, [])
+  const collector = useCollector(), lifting = useRef(false)
+  const change = useCallback((patch: Partial<Live>) => {
+    if (patch.view || patch.lift === 0) lifting.current = false
+    Object.assign(live.current, patch); show({ ...live.current })
+  }, [])
+  const byHand = useCallback((patch: Partial<Live>) => {
+    const l = live.current
+    if (patch.lift !== undefined && l.view === 'lid' && !l.thin && patch.lift > l.lift && l.lift < .05) lifting.current = collector.manual
+    change(patch)
+  }, [collector, change])
   useEffect(() => { live.current.calm = calm }, [calm])
   useShareableState({ state: { view: ui.view, ...(ui.view === 'erupt' ? (ui.open ? {} : { open: false }) : ui.view === 'lid' ? { lift: Math.round(ui.lift * 100) / 100, ...(ui.thin ? { thin: true } : {}) } : ui.view === 'thick' ? { thick: Math.round(ui.thick * 100) } : ui.view === 'dive' ? { depth: Math.round(ui.depth * 10) / 10 } : { which: ui.which }) } })
 
@@ -44,23 +54,28 @@ export function Volcano({ controls }: { controls: ExperienceControls }) {
 
   const told = useRef({ time: 0, strikes: 0, bangs: 0 })
   const tick = useCallback((delta: number, now: News) => {
+    if (lifting.current && now.bangs !== told.current.bangs && live.current.view === 'lid' && !live.current.thin && now.under.torn >= 0) {
+      lifting.current = false
+      void collector.give({ id: 'volcano' })
+    }
     const t = told.current, player = sound.current; if (now.strikes !== t.strikes) { t.strikes = now.strikes; player?.thunder() } if (now.bangs !== t.bangs) { t.bangs = now.bangs; player?.bang() }
     t.time += delta; if (t.time < 0.09) return; t.time = 0; player?.update(now)
     if (live.current.view === 'lid') tell(old => (Math.abs(old.gas - now.under.gas) < 0.004 && Math.abs(old.big - now.under.big) < 0.03 && old.torn >= 0 === now.under.torn >= 0 ? old : now.under))
-  }, [])
+  }, [collector])
 
   useEffect(() => {
     let t: Theatre
     try { t = theatre.current = new Theatre(host.current!, live.current, { land: landUrl, a: mapA, b: mapB }) } catch (error) { console.error(error); setBroken(true); return }
-    t.onTick = tick; t.onMove = change; t.onReady = () => { setSettled(true); if (live.current.view === 'erupt' && live.current.open && !arrived && !live.current.calm) t.opening = 0 }
+    t.onTick = tick; t.onMove = byHand; t.onReady = () => { setSettled(true); if (live.current.view === 'erupt' && live.current.open && !arrived && !live.current.calm) t.opening = 0 }
     t.onTags = at => { for (const k of TAGS) { const e = tags.current[k], p = at[k]; if (!e) continue; e.style.visibility = p ? 'visible' : 'hidden'; if (p) e.style.transform = `translate(${p[0].toFixed(1)}px, ${Math.max(p[1], k === 'top' ? (window.innerHeight <= 510 ? 84 : 120) : 0).toFixed(1)}px)` } }
     return () => { t.dispose(); theatre.current = null }
-  }, [tick, change, arrived])
+  }, [tick, byHand, arrived])
 
   const moving = useRef(0), halt = useCallback(() => cancelAnimationFrame(moving.current), [])
   useEffect(() => halt, [halt])
   /** Moves the lid or the slider for someone who would rather watch, and lets go as soon as a hand takes over. */
   const slide = (key: 'lift' | 'thick', seconds: number) => {
+    lifting.current = false
     halt(); if (live.current.calm) { change({ [key]: 1 }); return }
     const from = live.current[key], began = performance.now(); let last = from
     const run = (now: number) => { if (live.current[key] !== last) return; const k = Math.min(1, (now - began) / 1000 / seconds); last = from + (1 - from) * k; change({ [key]: last }); if (k < 1) moving.current = requestAnimationFrame(run) }
@@ -118,7 +133,7 @@ export function Volcano({ controls }: { controls: ExperienceControls }) {
           {torn || ui.thin && ui.lift > 0.75 ? <Action outline icon={ArrowClockwise} onClick={() => { halt(); change({ lift: 0 }) }}>{tx('重新盖上')}</Action> : null}
           {torn ? <Action icon={Question} onClick={() => setSheet(1)}>{tx('怎么会碎')}</Action> : !ui.thin && ui.lift < 0.04 ? <Action icon={Question} onClick={() => setSheet(0)}>{tx('真和汽水一样？')}</Action> : null}
         </WorldTitle>
-        <Transport label={tx('盖子')} value={ui.lift} min={0} max={1} step={0.01} onChange={lift => change({ lift })} start={tx('压紧')} end={tx('拿掉')} note={tx(torn ? '碎块画大了，也放慢了' : '气泡放大了；假设两种岩浆溶的水一样多')} />
+        <Transport label={tx('盖子')} value={ui.lift} min={0} max={1} step={0.01} onChange={lift => byHand({ lift })} start={tx('压紧')} end={tx('拿掉')} note={tx(torn ? '碎块画大了，也放慢了' : '气泡放大了；假设两种岩浆溶的水一样多')} />
       </>
     )
   }

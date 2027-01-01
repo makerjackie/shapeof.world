@@ -34,6 +34,35 @@ export function inspectShelf(onChange: (items: Collection) => void) {
   }
 }
 
+// A single replaceable copy of one twelfth of the ice, at the original
+// grower's resolution. It never grants ownership. Weather and date in the
+// collection remain sufficient if the cache is evicted or storage is full.
+const iceKey = 'oneworld.cabinet.ice.v1'
+const sectorBytes = 181 * 181
+
+function skyOf(items: Collection) {
+  return items.snowflake?.id === 'snowflake' ? items.snowflake.sky : undefined
+}
+
+export function savedIce(sky: string) {
+  const entry = safeLocalStorage.get(iceKey)
+  const prefix = sky + '.'
+  if (!entry?.startsWith(prefix) || entry.length !== prefix.length + sectorBytes) return
+  const cells = new Uint8Array(sectorBytes)
+  for (let i = 0; i < cells.length; i++) {
+    const value = entry.charCodeAt(prefix.length + i)
+    if (value > 255) return
+    cells[i] = value
+  }
+  return cells[0] ? cells : undefined
+}
+
+export function saveIce(sky: string, cells: Uint8Array) {
+  if (cells.length !== sectorBytes || !cells[0]) return
+  if (skyOf(unpack(safeLocalStorage.get(cabinetKey))) !== sky) return
+  safeLocalStorage.set(iceKey, sky + '.' + String.fromCharCode(...cells))
+}
+
 type Locks = Pick<LockManager, 'request'> | undefined
 // Like Atlas, read again *inside* the device lock before changing the entry.
 async function update(edit: (items: Collection) => 'place' | 'offer' | 'skip', storage: SafeStorage, locks: Locks) {
@@ -41,8 +70,15 @@ async function update(edit: (items: Collection) => 'place' | 'offer' | 'skip', s
     if (!locks) return false
     return await locks.request(cabinetKey, { mode: 'exclusive' }, () => {
       const items = unpack(storage.get(cabinetKey))
+      const previous = skyOf(items)
       const change = edit(items)
-      if (change === 'skip' || !storage.set(cabinetKey, JSON.stringify(items))) return false
+      if (change === 'skip') return false
+      const value = JSON.stringify(items)
+      if (!storage.set(cabinetKey, value)) {
+        // A cached drawing must never crowd out a new keepsake.
+        if (!storage.get(iceKey) || !storage.remove(iceKey) || !storage.set(cabinetKey, value)) return false
+      }
+      if (previous && previous !== skyOf(items)) storage.remove(iceKey)
       if (storage === safeLocalStorage) window.dispatchEvent(new Event(changed))
       return change === 'place'
     })

@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { haptic } from '~/lib/app-bridge'
 import { useWorldSounds } from '~/lib/use-world-sounds'
 import { recordings } from './recordings'
@@ -32,9 +33,14 @@ export function VegetationAtlas({ controls }: { controls: ExperienceControls }) 
   const latest = useRef({ step, tx, locale })
   latest.current = { step, tx, locale }
 
+  const collector = useCollector(), ascent = useRef(false)
   const sounds = useWorldSounds(recordings)
   const read = useCallback((h: number, w: number) => {
     const { step, tx, locale } = latest.current, number = (v: number) => Math.round(v).toLocaleString(locale === 'en' ? 'en-US' : 'zh-CN')
+    if (ascent.current && step === 'climb' && h >= treeline(w) - 0.5) {
+      ascent.current = false
+      void collector.give({ id: 'vegetation-atlas' })
+    }
     // Warming is about the line, not about where the camera is.
     if (step === 'warm') h = Math.min(TOP, treeline(w))
     const cooler = h - w * METRES_PER_DEGREE, belt = cooler < BELTS.conifer ? 0 : cooler < BELTS.birch ? 1 : cooler < BELTS.tundra ? 2 : 3
@@ -47,7 +53,7 @@ export function VegetationAtlas({ controls }: { controls: ExperienceControls }) 
       belt, height: `${number(metres)} ${tx('米')}`,
       note: step === 'warm' ? tx('能长树的线') : step === 'north' ? `${tx('往北')} ${number(km)} ${tx('公里')}` : `${tx('年均')} ${degrees < -.05 ? '−' : ''}${Math.abs(degrees).toFixed(1)}°C`,
     })
-  }, [sounds])
+  }, [collector, sounds])
 
   useEffect(() => {
     let raf = 0, before = 0, stopped = false, shown = ''
@@ -77,6 +83,7 @@ export function VegetationAtlas({ controls }: { controls: ExperienceControls }) 
 
   const go = useCallback((next: StepId, at?: { height?: number; warming?: number }, jump = false) => {
     const scene = mountain.current
+    ascent.current = false
     ride.current = null
     setStep(next); setWarming(at?.warming ?? 0); setClimbed(false)
     if (!scene) return
@@ -97,6 +104,8 @@ export function VegetationAtlas({ controls }: { controls: ExperienceControls }) 
     if (step === 'foot' || step === 'warm') { setStep('climb'); setWarming(0); scene.goal.warming = 0; scene.look('climb') }
     const from = scene.goal.height
     scene.goal.height = Math.min(TOP, Math.max(FOOT, by ? scene.goal.height + by : to))
+    if (!collector.manual || (step !== 'climb' && step !== 'foot')) ascent.current = false
+    else if (from < BELTS.conifer && scene.goal.height > from) ascent.current = true
     const now = performance.now()
     if (from < BELTS.tundra && from !== scene.goal.height && now - rustled.current > 600) {
       rustled.current = now
@@ -105,7 +114,7 @@ export function VegetationAtlas({ controls }: { controls: ExperienceControls }) 
     }
     setHeight(Math.round(scene.goal.height / 10) * 10)
     if (scene.goal.height > 2150) setClimbed(true)
-  }, [sounds])
+  }, [collector, sounds])
 
   const drag = useRef<{ id: number; x: number; y: number; height: number; turn: number; moved: boolean } | null>(null)
   const down = (event: PointerEvent) => {
@@ -161,7 +170,7 @@ export function VegetationAtlas({ controls }: { controls: ExperienceControls }) 
   }
   const chapterOf: Record<StepId, Chapter> = { foot: 'climb', climb: 'climb', line: 'line', warm: 'line', north: 'north' }
   const show: Partial<Record<StepId, () => void>> = {
-    climb: () => { setClimbed(true); ride.current = { what: 'height', to: TOP, speed: 175 }; setHeight(TOP) },
+    climb: () => { ascent.current = false; setClimbed(true); ride.current = { what: 'height', to: TOP, speed: 175 }; setHeight(TOP) },
     warm: () => { setWarming(.3); ride.current = { what: 'warming', to: 2, speed: .55 } },
   }
   const steps: Step<Chapter>[] = (['foot', 'climb', 'line', 'warm', 'north'] as const).map(id => ({ id, chapter: chapterOf[id], title: words[id].title, enter: () => go(id), show: show[id], seconds: id === 'climb' ? 14 : 8 }))

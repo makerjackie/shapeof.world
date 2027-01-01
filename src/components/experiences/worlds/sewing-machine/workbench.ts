@@ -65,6 +65,7 @@ export class Workbench {
 		initial: Moment,
 		private readonly update: (m: Moment) => void,
 		private readonly promptBox: () => DOMRect | undefined,
+		private readonly onTension?: (m: Moment) => void,
 	) {
 		this.m = { ...initial, pattern: structuredClone(initial.pattern) }
 		this.drive = new Drive(this.m, worldPrefersReducedMotion())
@@ -336,6 +337,7 @@ export class Workbench {
 				d.accumulated = clamp(d.accumulated, -d.before, 1 - d.before)
 				const value = d.before + d.accumulated
 				drive.seek(Math.abs(value - 0.5) < 0.044 ? 0.5 : value)
+				this.onTension?.(m)
 				break
 			}
 			case 'unpick': {
@@ -455,6 +457,7 @@ export class Workbench {
 			const amount = m.step === 'tension' ? 0.05 : m.step === 'unpick' ? 1 / 9 : 0.04
 			const value = m.step === 'unpick' && m.row === 'lock' ? m.other : m.t
 			drive.seek(key === 'Home' ? 0 : key === 'End' ? 1 : value + direction * (e.shiftKey ? 0.009 : amount), m.row)
+			if (m.step === 'tension') this.onTension?.(m)
 		}
 		this.publish()
 		this.wake()

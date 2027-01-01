@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { haptic } from '~/lib/app-bridge'
 import { useWorldSounds } from '~/lib/use-world-sounds'
 import { recordings } from './recordings'
@@ -138,13 +139,24 @@ function Table({ locale, controls }: { locale: Locale; controls: ExperienceContr
   const stop = () => { window.clearInterval(runner.current); runner.current = 0 }
   useEffect(() => stop, [])
   const go = (at: StepId) => { if (at !== s.at) touch('fold'); stop(); inspect(false); held.current = null; act(() => enter(at)) }
-  const guessAt = (euros: number) => act((now) => (now.at === 'guess' && !now.told ? { ...now, guess: chalked(euros) } : now))
-  const price = (euros: number) => { stop(); act((now) => (now.at === 'raise' ? { ...now, price: priced(euros) } : now)) }
+  const collector = useCollector(), drawn = useRef(false), cut = useRef(false)
+  const guessAt = (euros: number) => {
+    drawn.current = collector.manual
+    act((now) => (now.at === 'guess' && !now.told ? { ...now, guess: chalked(euros) } : now))
+  }
+  const price = (euros: number, demo = false) => {
+    stop()
+    if (!demo && collector.manual && cut.current && s.at === 'raise' && priced(euros) > s.price && priced(euros) >= PRICE + 5) {
+      cut.current = false
+      void collector.give({ id: 'tshirt-world' })
+    }
+    act((now) => (now.at === 'raise' ? { ...now, price: priced(euros) } : now))
+  }
   // For anyone who has not touched the tag, the button pulls it up.
   const pull = () => {
     touch('tag')
     stop()
-    if (reduced) return price(TOP)
+    if (reduced) return price(TOP, true)
     controls.registerInteraction()
     runner.current = window.setInterval(() => {
       if (latest.current.at !== 'raise' || latest.current.price >= TOP) return stop()
@@ -152,7 +164,11 @@ function Table({ locale, controls }: { locale: Locale; controls: ExperienceContr
     }, 30)
   }
   const show: Partial<Record<StepId, () => void>> = {
-    guess: () => act((now) => ({ ...now, told: true })), raise: pull, wage: () => act((now) => ({ ...now, climb: true })),
+    guess: () => {
+      if (collector.manual && drawn.current && s.guess !== null) cut.current = true
+      drawn.current = false
+      act((now) => ({ ...now, told: true }))
+    }, raise: pull, wage: () => act((now) => ({ ...now, climb: true })),
   }
 
   // The chalk goes wherever a finger lands on the cloth; the tag has to be taken by hand, or the tape touched.

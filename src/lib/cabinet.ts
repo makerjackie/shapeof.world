@@ -1,5 +1,41 @@
-export const pieces = ['lock', 'snowflake', 'watch-movement', 'qingming-scroll', 'typhoon-eye'] as const
+// Slots are stable world IDs. The order here is also the order of the
+// silhouettes in each atlas. An uncommissioned slot has no storage key.
+export const contents = {
+  craft: [
+    'lock',
+    'sewing-machine',
+    'watch-movement',
+    'qingming-scroll',
+    'power-grid',
+    'ear',
+    'car-teardown',
+    'campfire',
+    'tshirt-world',
+    'earth-spin-orbit',
+  ],
+  nature: [
+    'snowflake',
+    'typhoon-eye',
+    'teeth',
+    'bee-swarm',
+    'vegetation-atlas',
+    'moon-voyage',
+    'rainbow',
+    'volcano',
+    'deep-dive',
+    'heartbeat',
+  ],
+} as const
+export type Chest = keyof typeof contents
+export const pieces = [...contents.craft, ...contents.nature] as const
 export type Piece = (typeof pieces)[number]
+export const bays = {
+  craft: [...contents.craft, 'ev-battery', 'radio-spectrum'],
+  nature: [...contents.nature, 'hospital', 'eye'],
+} as const
+export type Bay = (typeof bays)[Chest][number]
+export const chestOf = (id: Bay): Chest => (bays.nature.some((x) => x === id) ? 'nature' : 'craft')
+export const isPiece = (id: Bay): id is Piece => pieces.some((x) => x === id)
 export type Slide = { id: 'snowflake'; day: string; sky: string }
 export type Keepsake = { id: Exclude<Piece, 'snowflake'>; day: string } | Slide
 export type Collection = Partial<Record<Piece, Keepsake>> & { nextSnowflake?: Slide }
@@ -54,6 +90,7 @@ export function preview(fill: string | null, day: string): Collection | null {
   if (fill === null) return null
   const want = fill === '1' ? pieces : fill.split(',')
   const out: Collection = {}
-  for (const id of pieces) if (want.includes(id)) out[id] = id === 'snowflake' ? { id, day, sky: specimen } : { id, day }
+  for (const id of pieces)
+    if (want.includes(id)) out[id] = id === 'snowflake' ? { id, day, sky: specimen } : { id, day }
   return out
 }

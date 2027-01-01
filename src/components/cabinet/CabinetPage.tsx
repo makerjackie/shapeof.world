@@ -5,44 +5,20 @@ import { Exchange } from './Exchange'
 import { fronts } from './model'
 import { Action } from '~/components/experiences/world-kit'
 import { useSoundTurnedOn } from '~/lib/site-bgm'
-import { pieces, type Piece, type Slide } from '~/lib/cabinet'
+import { from, labels, visits } from './labels'
+import { CaretLeft, CaretRight, ArrowUpRight } from '@phosphor-icons/react'
+import { pieces, bays, type Bay, type Chest, type Piece, type Slide } from '~/lib/cabinet'
 import { worldRoute } from '~/lib/world-urls'
 import { useI18n } from '~/i18n'
+import { useLocalizedRouteSeo } from '~/i18n/seo'
 import type { Cabinet } from './Room'
 import landscape from './art/case.webp'
 import square from './art/square.webp'
 import upright from './art/upright.webp'
 import './cabinet.css'
 
-const visits = {
-  lock: 'step:line',
-  snowflake: 'mode:grow',
-  'watch-movement': 'mode:how,step:lock',
-  'qingming-scroll': 'mode:scroll,at:bridge',
-  'typhoon-eye': 'mode:wind',
-}
-const labels = {
-  zh: {
-    lock: ['黄铜钥匙', '你把五对弹子的接缝排齐，拧开了锁。', ''],
-    snowflake: ['雪花玻片', '这片雪花是你亲手养出来的。', ''],
-    'watch-movement': ['摆轮和游丝', '你让擒纵轮跟着摆轮，一停一走。', '摆轮放大模型'],
-    'qingming-scroll': ['崇宁通宝', '你走上了虹桥。这是差不多那时候的钱。', ''],
-    'typhoon-eye': ['下投式探空仪', '你在眼墙里找到了风最猛的地方。', '探空仪缩小模型'],
-  },
-  en: {
-    lock: ['Brass key', 'You lined up five pairs of pins and turned the lock.', ''],
-    snowflake: ['Snow crystal slide', 'This is the snowflake you grew.', ''],
-    'watch-movement': [
-      'Balance and hairspring',
-      'You set the balance swinging and let the escape wheel step forward.',
-      'Enlarged balance, motion simulated',
-    ],
-    'qingming-scroll': ['Chongning Tongbao', 'You stepped onto Rainbow Bridge. This coin dates from around then.', ''],
-    'typhoon-eye': ['Dropsonde', 'You found the strongest winds in the eyewall.', 'Miniature dropsonde'],
-  },
-}
-
 export function CabinetPage() {
+  useLocalizedRouteSeo('cabinet')
   const canvas = useRef<HTMLCanvasElement>(null),
     scroll = useRef<HTMLDivElement>(null),
     spacer = useRef<HTMLDivElement>(null)
@@ -51,6 +27,10 @@ export function CabinetPage() {
   const zh = locale === 'zh',
     words = zh ? labels.zh : labels.en
   const [held, setHeld] = useState<Piece | null>(null)
+  const [chest, setChest] = useState<Chest>('craft')
+  const [active, setActive] = useState(false)
+  const [mark, setMark] = useState<Bay | null>(null)
+  const [empty, setEmpty] = useState(false)
   const [offer, setOffer] = useState<Slide>()
   const [unavailable, setUnavailable] = useState(false)
   const room = useRef<Cabinet | null>(null)
@@ -65,7 +45,23 @@ export function CabinetPage() {
     void import('./Room')
       .then(({ Cabinet }) => {
         if (!gone)
-          room.current = new Cabinet(canvas.current!, scroll.current!, spacer.current!, setHeld, failed, setOffer)
+          room.current = new Cabinet(
+            canvas.current!,
+            scroll.current!,
+            spacer.current!,
+            (id) => {
+              setHeld(id)
+              setActive(false)
+            },
+            failed,
+            setOffer,
+            (box, bare) => {
+              setChest(box)
+              setEmpty(bare)
+            },
+            setMark,
+            setActive,
+          )
       })
       .catch(failed)
     return () => {
@@ -74,8 +70,18 @@ export function CabinetPage() {
       room.current = null
     }
   }, [])
+  useEffect(() => {
+    if (!mark) return
+    const dismiss = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMark(null)
+    }
+    window.addEventListener('keydown', dismiss)
+    return () => window.removeEventListener('keydown', dismiss)
+  }, [mark])
+  const next = chest === 'craft' ? (zh ? '天地和生命' : 'Earth and life') : zh ? '手艺和机器' : 'Craft and machines'
+  const Arrow = chest === 'craft' ? CaretRight : CaretLeft
   return (
-    <main className="cabinet wk experience-page" aria-label={zh ? '多宝格' : 'Curio cabinet'}>
+    <main className="cabinet wk experience-page" aria-label={zh ? '我的小箱子' : 'My curio cabinet'}>
       <Header put={held ? () => room.current?.put() : undefined} />
       <canvas ref={canvas} aria-hidden />
       <picture className="cabinet-first" aria-hidden>
@@ -83,16 +89,41 @@ export function CabinetPage() {
         <source media="(max-aspect-ratio: 145/108)" srcSet={square} />
         <img alt="" src={landscape} fetchPriority="high" />
       </picture>
-      <div ref={scroll} className="cabinet-walk">
+      <div
+        ref={scroll}
+        className="cabinet-walk"
+        onClick={(e) => {
+          if (!(e.target as HTMLElement).closest('[data-mark]')) setMark(null)
+        }}
+      >
         <div ref={spacer} className="cabinet-space">
-          {pieces.map(id => (
+          <button
+            hidden
+            data-neighbour
+            type="button"
+            tabIndex={-1}
+            aria-label={next}
+            onClick={() => room.current?.change()}
+          />
+          {[...bays.craft, ...bays.nature].map((id) => (
+            <button
+              hidden
+              key={'mark-' + id}
+              type="button"
+              data-mark={id}
+              aria-pressed={mark === id}
+              aria-label={from[id][zh ? 0 : 1]}
+              onClick={() => setMark((current) => (current === id ? null : id))}
+            />
+          ))}
+          {pieces.map((id) => (
             <button
               key={id}
               type="button"
               aria-label={words[id][0]}
               data-piece={id}
               hidden
-              onClick={e => {
+              onClick={(e) => {
                 if (!e.detail) room.current?.take(id, true)
               }}
             />
@@ -115,18 +146,42 @@ export function CabinetPage() {
               hidden
               aria-label={
                 (zh
-                  ? ['左边抽屉', '右边抽屉', '底下抽屉', '左边小门', '右边小门']
-                  : ['Left drawer', 'Right drawer', 'Bottom drawer', 'Left door', 'Right door'])[i]
+                  ? [chest === 'craft' ? '左边抽屉' : '抽屉', '右边抽屉', '左边小门', '右边小门']
+                  : [chest === 'craft' ? 'Left drawer' : 'Drawer', 'Right drawer', 'Left door', 'Right door'])[i]
               }
             />
           ))}
-          <p data-experience-overlay>
+          <p data-experience-overlay hidden={!!mark}>
             {zh
               ? '只存在这台设备上，清除网站数据后就没了。'
               : 'Saved on this device only. Clearing site data empties the cabinet.'}
           </p>
         </div>
+        {empty && !mark && !held && (
+          <strong data-experience-overlay className="cabinet-invitation">
+            {zh ? '弄懂一件事，就带走一样东西' : 'Understand something and take a little piece of it home.'}
+          </strong>
+        )}
       </div>
+      {!held && (
+        <button
+          type="button"
+          className="cabinet-switch"
+          data-side={chest}
+          data-experience-overlay
+          onClick={() => room.current?.change()}
+        >
+          <span>{next}</span>
+          <Arrow aria-hidden />
+        </button>
+      )}
+      {mark && !held && (
+        <div data-experience-overlay className="cabinet-clue" aria-live="polite">
+          <Action icon={ArrowUpRight} onClick={() => void navigate({ to: worldRoute, params: { worldId: mark } })}>
+            {from[mark][zh ? 0 : 1]}
+          </Action>
+        </div>
+      )}
       {unavailable && !held && (
         <p className="cabinet-failure" role="status">
           {zh ? '柜子没能完整显示。' : 'The cabinet couldn’t finish loading. '}
@@ -142,16 +197,25 @@ export function CabinetPage() {
               <Exchange key={offer.sky} prepare={room.current.prepare} slide={offer} zh={zh} />
             ) : (
               <>
-                {words[held][2] && <small>{words[held][2]}</small>}
+                {words[held][4] && <small>{words[held][4]}</small>}
                 <p>{words[held][1]}</p>
-                <Action
-                  primary
-                  onClick={() =>
-                    void navigate({ to: worldRoute, params: { worldId: held }, search: { s: visits[held] } })
-                  }
-                >
-                  {zh ? '回到那里' : 'Go back there'}
-                </Action>
+                <div className="cabinet-answers">
+                  <Action outline onClick={() => room.current?.action()}>
+                    {(active && words[held][3]) || words[held][2]}
+                  </Action>
+                  <Action
+                    primary
+                    onClick={() =>
+                      void navigate({
+                        to: worldRoute,
+                        params: { worldId: held },
+                        search: visits[held] ? { s: visits[held] } : {},
+                      })
+                    }
+                  >
+                    {zh ? '回到那里' : 'Go back there'}
+                  </Action>
+                </div>
               </>
             )}
           </div>

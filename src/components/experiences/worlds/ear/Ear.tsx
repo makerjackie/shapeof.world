@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import {
   Ear as Pinna,
@@ -245,7 +246,10 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
     return () => cancelAnimationFrame(timer.current)
   }, [ready, step])
 
+  const collector = useCollector()
+  const lowTone = useRef(false)
   const enter = (next: StopId) => {
+    lowTone.current = false
     stop()
     setStep(next)
     setHandle(0)
@@ -372,12 +376,20 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
     cancelAnimationFrame(timer.current)
     sweeping.current = false
     const note = clamp(Math.round(f), LOW, HIGH)
+    if (step === 'wave' && collector.manual) {
+      if (note < 350 && note < hz) lowTone.current = true
+      if (lowTone.current && note >= 3500) {
+        lowTone.current = false
+        void collector.give({ id: 'ear' })
+      }
+    }
     scene.current?.glide(note)
     setHz(note)
     sound.current?.play([note], 0.32, true)
     setTried(true)
   }
   const compare = () => {
+    lowTone.current = false
     setTried(true)
     if (calm) {
       pick(4000)

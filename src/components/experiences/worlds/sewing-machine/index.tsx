@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
 	ArrowCounterClockwise,
@@ -31,6 +32,7 @@ export function SewingMachine({ controls }: { controls: ExperienceControls }) {
 	const incoming = useIncomingShareState()
 	const [initial] = useState(() => restore(incoming, worldPrefersReducedMotion()))
 	const [m, setMoment] = useState(initial)
+	const collector = useCollector()
 	const { muted } = useSiteBgm()
 	const prompt = useRef<HTMLSpanElement>(null)
 	const canvas = useRef<HTMLCanvasElement>(null),
@@ -38,12 +40,24 @@ export function SewingMachine({ controls }: { controls: ExperienceControls }) {
 	const [failed, setFailed] = useState(false)
 
 	useEffect(() => {
-		let active = true
+		let active = true, offCentre = false
 		// Do not create a second WebGL context during strict mode's test mount.
 		Promise.resolve()
 			.then(() => {
 				if (!active || !canvas.current) return
-				const room = new Workbench(canvas.current, initial, setMoment, () => prompt.current?.getBoundingClientRect())
+				// A single turn can leave the centre and come back before release.
+				// Follow the dial during input because display updates are throttled.
+				const room = new Workbench(canvas.current, initial, next => {
+					if (next.step !== 'tension' || next.playing) offCentre = false
+					setMoment(next)
+				}, () => prompt.current?.getBoundingClientRect(), dial => {
+					if (!collector.manual) { offCentre = false; return }
+					if (Math.abs(dial.t - .5) > .13) offCentre = true
+					if (offCentre && shown(dial)) {
+						offCentre = false
+						void collector.give({ id: 'sewing-machine' })
+					}
+				})
 				scene.current = room
 				room.sound.setMuted(muteOnLoad.current)
 				return room.start()
@@ -59,7 +73,7 @@ export function SewingMachine({ controls }: { controls: ExperienceControls }) {
 			scene.current?.dispose()
 			scene.current = null
 		}
-	}, [initial])
+	}, [initial, collector])
 	const muteOnLoad = useRef(muted)
 	useEffect(() => {
 		muteOnLoad.current = muted

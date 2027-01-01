@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { Work, block, pipe, roundPlate, ball, turned } from './stock.mjs'
-import { seat } from '../../src/components/cabinet/placement.ts'
+import { isPiece } from '../../src/lib/cabinet.ts'
+import { loupe } from '../../src/components/cabinet/loupe.ts'
+import { seat, footWidth, tiny } from '../../src/components/cabinet/placement.ts'
 
 // Thin bent wire cradles in stepped, ebonised turned bases. Their contact
 // points are measured on the object, so the wire follows the orientation.
@@ -11,6 +13,8 @@ export function mounts(setting) {
     bead = 15
   for (const [id, dim] of Object.entries(setting.places)) {
     const [x, low, high, span] = dim
+    const width = footWidth(id, span)
+    if (!isPiece(id) || (!width && id !== 'typhoon-eye')) continue
     const { y, z, tilt, turn, roll, scale } = seat(id, dim)
     const mm = (u, v, w = 0) =>
       new T.Vector3(u, v, w)
@@ -18,7 +22,7 @@ export function mounts(setting) {
         .applyEuler(new T.Euler(tilt, turn, roll, 'YXZ'))
         .add(new T.Vector3(x, y, z))
         .toArray()
-    const work = (out[id] = new Work(20))
+    const work = (out[id] = new Work(19))
     const add = work.add.bind(work)
     const thread = (path, r, k = wire, n = 10) => add(pipe(path, r, n, 8), k)
     const upright = (x, z, start, end, r) =>
@@ -83,9 +87,91 @@ export function mounts(setting) {
       for (const s of [-1, 1]) thread([p, mm(s * cx, 342, s * cz)], 0.66, wire, 1)
       continue
     }
-    const height = id === 'qingming-scroll' ? 11 : 13
-    const width = id === 'lock' ? span * 0.78 : id === 'snowflake' ? span * 0.57 : span * 0.71
-    foot(x, z, width, width * 0.43, height)
+    const height = id === 'ear' ? 15 : 13
+    if (tiny(id)) {
+      const { centre: c, q, r } = loupe(id, dim, setting.eye)
+      const rim = (profile, k) => add(turned(profile, 80).applyQuaternion(q), k, ...c.toArray())
+      rim(
+        [
+          [r, -3],
+          [r + 0.41, -4.1],
+          [r + 4.7, -4.1],
+          [r + 5.9, -3.2],
+          [r + 5.9, 2.5],
+          [r + 4.9, 3.65],
+          [r + 3, 3.78],
+          [r + 1.25, 4.6],
+          [r + 0.2, 4.32],
+          [r, 3],
+          [r, -3],
+        ],
+        wire,
+      )
+      rim(
+        [
+          [r + 3.71, 3.78],
+          [r + 4.09, 4.11],
+          [r + 4.56, 3.7],
+          [r + 3.71, 3.78],
+        ],
+        bead,
+      )
+      const [ax, ay, az] = new T.Vector3(0, -r - 4, 0).applyQuaternion(q).add(c).toArray()
+      const fz = (az + z) * 0.5
+      foot(x, fz, width, 103, height)
+      ferrule(ax, az, height, 6)
+      upright(ax, az, low + height, ay, 3.2)
+      add(roundPlate(5.28, 6, 0.63, 24).rotateX(-Math.PI / 2), bead, ax, ay - 2.85, az)
+      ferrule(x, z - 2, height, 3)
+      upright(x, z - 2, low + height, y, id === 'power-grid' ? 1.92 : 1.014)
+      continue
+    }
+    const base = id === 'ear' ? mm(0, -52) : [x, low, z]
+    foot(base[0], base[2], width, id === 'car-teardown' ? 106 : Math.min(104, Math.max(59, width * 0.51)), height)
+    if (id === 'ear') {
+      add(
+        turned(
+          [
+            [0, 0],
+            [17, 0],
+            [17, 3.3],
+            [15.9, 4.1],
+            [15.9, 8.6],
+            [14, 10.3],
+            [12.74, 10.3],
+            [11.86, 9.04],
+            [11.86, 0],
+          ],
+          36,
+        ).rotateX(-Math.PI / 2),
+        wire,
+        base[0],
+        low + height - 0.6,
+        base[2],
+      )
+      continue
+    }
+    if (id === 'car-teardown') {
+      for (const side of [-1, 1]) {
+        const xx = x + side * 41,
+          end = y - 72
+        ferrule(xx, z, height, 6.47)
+        upright(xx, z, low + height, end, 2.467)
+        add(roundPlate(5.46, 4.4, 0.78, 22).rotateX(-Math.PI / 2), wire, xx, end - 2.18, z)
+      }
+      continue
+    }
+    if (id === 'sewing-machine') {
+      for (const side of [-1, 1]) {
+        const a = mm(10.6 * side, -22.674, -3.2),
+          b = mm(10.6 * side, -22.674, 2.76)
+        ferrule(a[0], a[2], height, 4.196)
+        upright(a[0], a[2], low + height, a[1], 1.94)
+        thread([a, b], 1.974, wire, 1)
+        add(ball(3.8), bead, ...b)
+      }
+      continue
+    }
     const hook = (u, v, w, rad) => {
       const a = mm(u, v, -w),
         b = mm(u, v, w),
@@ -99,8 +185,8 @@ export function mounts(setting) {
     if (id === 'lock') {
       // The tall pin passes through the key-ring hole. A shorter rest
       // supports the uncut side of the blade.
-      const a = mm(-23.50, 3.79, -1.78),
-        b = mm(-23.50, 3.79, 1.52)
+      const a = mm(-23.5, 3.79, -1.78),
+        b = mm(-23.5, 3.79, 1.52)
       ferrule(a[0], a[2], height, 4.1)
       upright(a[0], a[2], low + height, a[1], 1.63)
       thread([a, b], 1.6, bead, 1)
@@ -109,9 +195,9 @@ export function mounts(setting) {
     } else if (id === 'snowflake') {
       for (const s of [-1, 1]) hook(17 * s, -13.51, 1.81, 1.5)
     } else {
-      const coin = id === 'qingming-scroll'
       for (const s of [-1, 1]) {
-        if (coin) hook(7.6 * s, -15.71, 1.88, 1.35)
+        if (id === 'moon-voyage') hook(7.147 * s, -17.93, 14.84, 1.46)
+        else if (id === 'earth-spin-orbit') hook(11.5 * s, -27.985, 5.116, 1.78)
         else hook(1.88 * s, -4.25, 0.47, 1.51)
       }
     }

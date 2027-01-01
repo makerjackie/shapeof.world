@@ -40,7 +40,7 @@ export function surfaceNoise() {
 
 export const vertex = /* glsl */ `
 attribute float wear,finish;
-varying vec3 vP,vRaw,vN,vBoardN;
+centroid varying vec3 vP,vRaw,vN,vBoardN;
 varying float vKind,vWear;
 void main(){
   vBoardN=normal;
@@ -55,7 +55,7 @@ void main(){
 `
 
 export const common = /* glsl */ `
-varying vec3 vP,vRaw,vN;
+centroid varying vec3 vP,vRaw,vN;
 varying float vKind,vWear;
 uniform sampler2D uNoise,uShadow;
 uniform mat4 uLightMatrix;

@@ -9,7 +9,9 @@ import './collect.css'
 
 type Snow = { sky: string; thickness: ArrayLike<number>; wide: number }
 type Gift =
-  { id: Exclude<Piece, 'snowflake' | 'lock'> } | { id: 'snowflake'; crystal: Snow } | { id: 'lock'; onKey: () => boolean }
+  | { id: Exclude<Piece, 'snowflake' | 'lock'> }
+  | { id: 'snowflake'; crystal: Snow }
+  | { id: 'lock'; onKey: () => boolean }
 
 function showNote(id: Piece, signal: AbortSignal) {
   const key = 'sow.cabinet.told'
@@ -17,7 +19,6 @@ function showNote(id: Piece, signal: AbortSignal) {
   const zh = document.documentElement.lang.startsWith('zh')
   const link = document.createElement('a')
   link.href = zh ? '/zh/cabinet' : '/cabinet'
-  link.rel = 'nofollow'
   link.className = 'cabinet-note'
   if (id === 'qingming-scroll') link.dataset.paper = ''
   link.textContent = zh ? '收进柜子了' : 'Saved in your cabinet'
@@ -52,7 +53,17 @@ export class Collector {
     const record = (e: Event) => {
       this.input = e
     }
-    for (const type of ['click', 'pointerdown', 'pointermove', 'pointerup', 'keydown', 'input', 'change'])
+    for (const type of [
+      'click',
+      'pointerdown',
+      'pointermove',
+      'pointerup',
+      'keydown',
+      'keyup',
+      'wheel',
+      'input',
+      'change',
+    ])
       window.addEventListener(type, record, { capture: true, passive: true, signal: controller.signal })
     return () => {
       controller.abort()

@@ -34,6 +34,11 @@ describe('generated sitemap', () => {
     }
   })
 
+  it('includes the cabinet as a public page in both languages', () => {
+    expect(locations).toContain('https://shapeof.world/cabinet')
+    expect(locations).toContain('https://shapeof.world/zh/cabinet')
+  })
+
   it('includes both languages for the routes index and every public category', () => {
     expect(locations).toContain('https://shapeof.world/routes')
     expect(locations).toContain('https://shapeof.world/zh/routes')

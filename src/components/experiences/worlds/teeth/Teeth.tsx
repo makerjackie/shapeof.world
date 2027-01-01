@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { useCorrectAnswer } from '~/components/experiences/world-kit/feedback'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -163,7 +164,9 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
     },
     [cue],
   )
+  const collector = useCollector()
   const manual = (t: number) => {
+    if (shot === 'slice' && v.value < .995 && t >= .995 && collector.manual) void collector.give({ id: 'teeth' })
     stop()
     move(shot, t)
   }

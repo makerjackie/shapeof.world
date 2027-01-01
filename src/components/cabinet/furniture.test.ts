@@ -3,7 +3,7 @@ import * as T from 'three'
 import { Furniture } from './Furniture'
 import { framing, fronts, type Front } from './model'
 import type { CabinetSound } from './sound'
-import plans from './setting.json'
+import plans from './setting'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -31,11 +31,13 @@ function workshop(w: number, h: number, reduced = false) {
     button.dataset.front = id
     button.setPointerCapture = vi.fn()
     area.appendChild(button)
-    if (id !== 'drawer2' || format === 'tall') stock[id] = new T.BoxGeometry(136, 84, 120)
+    stock[id] = new T.BoxGeometry(136, 84, 120)
+    if (id.startsWith('drawer')) stock['insert' + id.at(-1)] = new T.BoxGeometry(119, 10, 108)
   }
 
   const play = vi.fn()
   const actions = {
+    pinned: vi.fn(),
     request: vi.fn(),
     backdrop: vi.fn(),
     view: () => ({ w, h, eye, total, scroll: 0 }),
@@ -61,8 +63,8 @@ describe('reaching the moving fronts', () => {
     [667, 375],
   ])('keeps each open leaf within reach at %i × %i', (w, h) => {
     const { furniture, buttons, actions, close } = workshop(w, h)
-    const available = fronts.filter(id => !buttons[id].hidden)
-    expect(available).toHaveLength(w < h ? 5 : 4)
+    const available = fronts.filter((id) => !buttons[id].hidden)
+    expect(available).toHaveLength(4)
     for (const id of [...available, ...available.slice().reverse()]) {
       const button = buttons[id]
       const opening = button.getAttribute('aria-expanded') === 'false'
@@ -96,7 +98,7 @@ describe('reaching the moving fronts', () => {
     buttons.drawer0.click()
     furniture.advance(performance.now() + 390)
     furniture.shadowBounds(matrix, bounds)
-    const mesh = furniture.foreground.children.find(one => one.layers.test(lamp.layers)) as T.Mesh
+    const mesh = furniture.foreground.children.find((one) => one.layers.test(lamp.layers)) as T.Mesh
     const corners = mesh.geometry.attributes.position
     for (let i = 0; i < corners.count; i++) {
       const p = new T.Vector3().fromBufferAttribute(corners, i).applyMatrix4(mesh.matrix).project(lamp)

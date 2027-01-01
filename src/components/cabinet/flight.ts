@@ -30,7 +30,7 @@ export async function flight(item: Keepsake, signal: AbortSignal, began: number,
   let renderer: T.WebGLRenderer | undefined
   let exhibit: Awaited<ReturnType<typeof assemble>> | undefined
   try {
-    exhibit = await assemble(item, lighting, signal, liveIce)
+    exhibit = await assemble(item, lighting, signal, liveIce, true)
     if (signal.aborted) return
     const { object, turn } = exhibit
     camera.position.z = 300
@@ -46,14 +46,12 @@ export async function flight(item: Keepsake, signal: AbortSignal, began: number,
     const quiet = worldPrefersReducedMotion()
     const w = innerWidth,
       h = innerHeight
-    const { x: restX, y: restY, length, cornerX, cornerY } = route(item.id, w, h)
+    const { x: restX, y: restY, length, cornerX, cornerY, startX, startY, side } = route(item.id, w, h)
     const edge = Math.ceil(length * 1.17)
     gl.setPixelRatio(Math.min(2.4, Math.max(devicePixelRatio, 1.65)))
     gl.setSize(edge, edge)
-    const startX = restX + (w * 0.536 - restX) * 0.34,
-      startY = restY + length * 0.32
     document.body.appendChild(canvas)
-    await new Promise<void>(resolve => {
+    await new Promise<void>((resolve) => {
       let frame = 0
       const finish = () => {
         cancelAnimationFrame(frame)
@@ -79,11 +77,21 @@ export async function flight(item: Keepsake, signal: AbortSignal, began: number,
           cx: x,
           cy: y,
           scale: shrink,
-        } = arc(T.MathUtils.lerp(startX, restX, up), T.MathUtils.lerp(startY, restY, up), cornerX, cornerY, h, away)
+        } = arc(
+          T.MathUtils.lerp(startX, restX, up),
+          T.MathUtils.lerp(startY, restY, up),
+          cornerX,
+          cornerY,
+          h,
+          away,
+          side,
+        )
         const scale = (0.39 + 0.61 * up) * shrink
         canvas.style.transform = 'translate3d(' + (x - edge / 2) + 'px,' + (y - edge / 2) + 'px,0) scale(' + scale + ')'
         canvas.style.opacity = String(
-          quiet ? smooth(t / 130) * (1 - smooth((t - 520) / 200)) : smooth(t / 185) * (1 - smooth((away - 0.88) / 0.12)),
+          quiet
+            ? smooth(t / 130) * (1 - smooth((t - 520) / 200))
+            : smooth(t / 185) * (1 - smooth((away - 0.88) / 0.12)),
         )
         const sweep = quiet ? 0 : smooth(t / 1420) - 0.45
         object.rotation.set(

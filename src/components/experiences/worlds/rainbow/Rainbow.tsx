@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { observeWorldReducedMotion, useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import './styles/Rainbow.css'
 
@@ -10,6 +11,7 @@ import {
   buildRainbowProfile,
   rainbowAngleDeg,
   sampleGraded,
+  traceDropRay,
   waterRefractiveIndex,
   type RainbowProfile,
 } from '~/components/experiences/worlds/rainbow/rainbow-optics'
@@ -280,6 +282,15 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     setScanning(false)
     setImpact(store.impact)
   }, [])
+
+  const collector = useCollector()
+  const moveBeam = useCallback((next: number) => {
+    const store = scene.current, before = store.impact
+    applyImpact(next)
+    if (store.step !== 'angle' || !collector.manual || before === store.impact) return
+    const out = (nm: number) => traceDropRay(store.impact, waterRefractiveIndex(nm), store.order).scatterDeg
+    if (Math.abs(out(400) - out(660)) >= 1) void collector.give({ id: 'rainbow' })
+  }, [applyImpact, collector])
 
   /** Carry the drop to another place in the sky. The sky keeps the colours it has passed. */
   const carry = useCallback((next: Spot) => {
@@ -1006,14 +1017,14 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     }
     if (inDrop(step)) {
       const way = scene.current.order === 1 ? 1 : -1
-      applyImpact(held.impact + way * dragAcross(dropPlace(box.width, box.height), x - held.x, y - held.y))
+      moveBeam(held.impact + way * dragAcross(dropPlace(box.width, box.height), x - held.x, y - held.y))
       return
     }
     const next = clamp(held.orbit + ((x - held.x) / (box.width || 1)) * 1.6, 0, 1)
     scene.current.orbitTarget = next
     if (next >= .6 && scene.current.geometryTarget) applyGeometry(false)
     setAside(next < 0.6)
-  }, [step, observeSun, applyImpact, carry, applyGeometry])
+  }, [step, observeSun, moveBeam, carry, applyGeometry])
 
   const onPointerUp = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
     if (drag.current?.pointer === event.pointerId) drag.current = null
@@ -1240,7 +1251,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       {inDrop(step) && (
         <Transport label={tx('光从哪里进去')} value={impact} min={LOW} max={HIGH} step={0.005} start={tx('中间')} end={tx('边上')}
           playing={scanning && !reducedMotion} onPlay={scan} playLabel={reducedMotion ? tx('换一条光线') : tx(scanning ? '暂停' : '从中间扫到边上')}
-          readout={`${leaves(impact, step === 'twice' ? 2 : 1).toFixed(1)}°`} note={tx('颜色的夹角放大了 4 倍，弹回来的光也画亮了。')} onChange={applyImpact} />
+          readout={`${leaves(impact, step === 'twice' ? 2 : 1).toFixed(1)}°`} note={tx('颜色的夹角放大了 4 倍，弹回来的光也画亮了。')} onChange={moveBeam} />
       )}
       {step === 'paint' && (
         <Transport label={tx('离你的影子有多少度')} value={spot.deg} min={14} max={62} step={0.1} start={tx('离影子')}

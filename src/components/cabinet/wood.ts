@@ -45,16 +45,70 @@ export function bamboo() {
   return t
 }
 
+// A second pattern on the window paper. The branch and the bird cast
+// one shadow. It comes into the pool of light only on a full shelf.
+export function perch() {
+  const paper = document.createElement('canvas')
+  paper.width = paper.height = 384
+  const g = paper.getContext('2d')!
+  g.scale(1.5, 1.5)
+  g.fillStyle = 'white'
+  g.fillRect(0, 0, 256, 256)
+  g.fillStyle = g.strokeStyle = 'black'
+  g.lineCap = 'round'
+  const draw = (d: string, line = 0) => {
+    if (line) {
+      g.lineWidth = line
+      g.stroke(new Path2D(d))
+    } else g.fill(new Path2D(d))
+  }
+  // The twig flexes where the weight rests.
+  draw('M-4 228 Q49 178 118 166 Q172 155 227 171 Q170 150 115 161 Q55 170 -4 211Z')
+  draw('M34 191 Q63 161 60 91 M36 190 Q88 176 129 204', 2.3)
+  draw('M156 162 Q188 150 197 130 M68 179Q100 196 151 195', 1.65)
+  const leaf = new Path2D('M0 0Q5 -16 54 -4Q20 -3 8 1Q2 3 0 0Z')
+  for (const [x, y, angle, scale] of [
+    [59, 135, -2.58, 1],
+    [58, 143, -1.02, 0.96],
+    [61, 98, -1.05, 0.86],
+    [62, 114, -2.15, 1.23],
+    [28, 199, 0.32, 1.17],
+    [84, 189, 0.77, 1.03],
+    [129, 204, 0.51, 0.94],
+    [149, 195, -0.2, 0.75],
+    [194, 136, 0.14, 0.86],
+    [193, 138, -1.32, 0.73],
+    [4, 80, -0.54, 1.08],
+    [26, 61, -0.18, 1.16],
+    [202, 229, -0.91, 1.2],
+    [243, 187, -1.56, 0.96],
+  ]) {
+    g.save()
+    g.translate(x, y)
+    g.rotate(angle)
+    g.scale(scale, scale)
+    g.fill(leaf)
+    g.restore()
+  }
+  // Tucked wings, cheek, short bill, tail feathers, then the toes.
+  draw(
+    'M99 141Q101 123 114 118C134 107 140 98 141 93C146 77 171 74 177 95L193 100L177 104Q179 112 169 122C168 146 148 156 127 155L115 154L79 180L74 178L95 159L75 171L72 169Z',
+  )
+  draw('M122 149L118 155L123 161L114 165M125 161L131 162M144 150L139 156L143 160L135 163M143 160L150 161', 2.7)
+  const t = new T.CanvasTexture(paper)
+  t.minFilter = T.LinearMipmapLinearFilter
+  return t
+}
+
 export const wood =
   common +
   /* glsl */ `
-varying vec3 vBoardN;
-uniform sampler2D uBamboo,uTraces;
+centroid varying vec3 vBoardN;
+uniform sampler2D uBamboo,uTraces,uPerch;
 uniform vec2 uMoon,uCup;
 uniform vec3 uPen;
-uniform float uHalf,uTop,uPresent[5];
-uniform vec2 uTraceSize[5];
-uniform vec4 uStands[5];
+uniform float uHalf,uTop,uPresent[12],uMaple,uFull;
+uniform vec4 uTrace[12],uStands[12];
 float windowLight(){
   vec3 l=dir();
   vec2 p=vP.xy-l.xy*(vP.z/l.z);
@@ -114,7 +168,7 @@ float printAt(vec2 p,int j) {
 float dust(){
   for(int i=0;i<12;i++){
     vec4 box=uBox[i];
-    if(i<5&&uPresent[i]>.5)continue;
+    if(uPresent[i]>.5||uTrace[i].w>0.)continue;
     if(abs(vP.y-box.y+box.w)>1.8 || abs(vP.x-box.x)>box.z)continue;
     vec2 p=spin(vec2(vP.x-box.x,vP.z+65.),.101+.31*sin(float(i)*7.92));
     float size=min(.601*box.z,49.);
@@ -131,46 +185,35 @@ float dust(){
   }
   return 0.;
 }
-// Projection onto the back, clipped by the front edge and by both stiles.
-// Only rays passing through an empty opening have a trace. The colour is
-// the original walnut. It is the *exposed field* which has gone paler.
-float covered(){
+// Scale is taken only from the physical dimensions. Drift is a small
+// displacement of the penumbra towards the visible centre of the recess.
+float covered(bool tray){
   for(int i=0;i<12;i++){
-    vec4 box=uBox[i];
-    vec2 q=vP.xy-box.xy;
-    if(any(greaterThan(abs(q),box.zw)))continue;
-    if(i<5&&uPresent[i]>.5)return -1.;
-    vec2 drift=(cameraPosition.xy-box.xy)*(vP.z/cameraPosition.z);
-    vec2 size;
-    if(i<5){
-      size=uTraceSize[i];
+    vec4 box=uBox[i],size=uTrace[i];
+    vec2 q;
+    if(tray) {
+      if(size.w==0.||abs(size.w-vRaw.y)>1.2||abs(vRaw.x-size.x)>box.z)continue;
+      q=vRaw.xz-size.xy;
     }else{
-      // Only the seven undecided places have no measured part yet.
-      vec2 roomLeft=box.zw-abs(drift)*.5;
-      vec2 aspect=vec2(.91);
-      if(i==5)aspect=vec2(.93,.64);
-      if(i==6)aspect=vec2(.62,.91);
-      if(i==8)aspect=vec2(.8,.87);
-      if(i==9)aspect=vec2(.92,.9);
-      if(i==10)aspect=vec2(.94,.52);
-      if(i==11)aspect=vec2(.87,.824);
-      size=vec2((i==11?.952:i==7?.91:i==8?.85:i==9?.842:.804)*min(roomLeft.x/aspect.x,roomLeft.y/aspect.y));
+      if(any(greaterThan(abs(vP.xy-box.xy),box.zw)))continue;
+      vec2 drift=(cameraPosition.xy-box.xy)*(vP.z/cameraPosition.z);
+      q=vP.xy-size.xy-.58*drift;
     }
-    vec2 uv=(q-.5*drift)/size;
-    uv+=.016*(vec2(noise(q*.13),noise(q*.18+15.))-.5);
-    if(max(abs(uv.x),abs(uv.y))>1.)return 0.;
-    vec2 at=(uv*vec2(.5,-.5)+.5+vec2(i%4,i/4))/vec2(4.,3.);
-    float broad=textureLod(uTraces,at,3.19).r;
-    float edge=textureLod(uTraces,at,1.69).r;
-    return mix(edge,broad,.36);
+    if(uPresent[i]>.5)return -1.;
+    vec2 uv=q/size.z+.012*(vec2(noise(q*.13),noise(q*.18+15.))-.5);
+    if(max(abs(uv.x),abs(uv.y))>.983)return 0.;
+    vec2 at=(uv*vec2(.5,tray?.5:-.5)+.5+vec2(i%4,i/4))/vec2(4.,3.);
+    float broad=textureLod(uTraces,at,3.03).r;
+    float edge=textureLod(uTraces,at,1.43).r;
+    return mix(edge,broad,.302);
   }
-  return 0.;
+  return tray?-1.:0.;
 }
 
 vec3 boards(vec3 p,float kind,out float rough,out float bump){
   // The board frame stays in the stock, even as a door swings open.
   // One unit is 0.25 mm. x follows the fibres, yz cut across the log.
-  float id=vWear;
+  float id=vWear<0.?fract((p.y-vWear)*.045108):vWear;
   vec3 n=normalize(vBoardN);
   if(kind==2.||kind==4.||kind==18.){p=p.yxz;n=n.yxz;}
   if(kind==3.){p=p.zyx;n=n.zyx;}
@@ -207,13 +250,18 @@ vec3 boards(vec3 p,float kind,out float rough,out float bump){
   float tone=.431+.209*(longRay-.5)+.18*(ray-.5)+.164*(tissue-.5)+.139*ripple+.102*roll-.118*late-.3*spot+.069*(id-.5);
   tone=mix(tone,.527+.13*(fleck-.5)-.262*late+.136*roll,end);
   vec3 col=mix(vec3(.015,.0065,.0038),vec3(.165,.07,.0325),sat(tone));
+  bool pale=abs(vP.x)>uHalf+124.?uMaple<.5:uMaple>.5;
+  if(pale&&kind!=11.)col=mix(vec3(.071,.028,.009),vec3(.359,.203,.084),sat(tone+.053));
   col*=1.-end*.22;
   if(panel)col*=vec3(1.14,1.11,1.09);
   if(kind==4.)col*=.81;
   if(kind==6.)col*=.54;
   if(kind==11.) {
-    float line=mod(vP.z+355.,224.);
-    col*=vec3(1.48,1.76,1.73)*(.39+.61*smoothstep(0.,1.,min(line,224.-line)));
+    // At a grazing angle a pixel spans several seam widths. Filter the
+    // join across that footprint without changing the integrated shade.
+    float gap=mod(vP.z+467.,224.)-112.;
+    float width=sqrt(.322+sq(fwidth(vP.z)*.436));
+    col*=vec3(1.48,1.76,1.73)*(1.-(.344/width)*exp(-sq(gap/width)));
   }
   float worn=smoothstep(.092,.452,dot(abs(n),vec3(1.))-1.);
   col=mix(col,vec3(.36,.184,.081),worn*(.096+.382*ray));
@@ -261,6 +309,13 @@ void main(){
     if(k==62.)tint=vec3(.78,.504,.267)*(.76+.46*flake);
     if(k==63.)tint=vec3(.036,.034,.033);
     if(k==64.)tint=vec3(.381,.128,.069);
+    if(uMaple>.5){
+      vec2 brush=spin(vP.xz-uPen.xy,uPen.z);
+      float hair=grain(vec2(brush.x*.028,brush.y*1.67));
+      if(k==61.)tint=vec3(.382,.146,.042)*(.746+.54*hair);
+      if(k==62.)tint=mix(vec3(.741,.606,.422),vec3(.021,.013,.008),smoothstep(257.,291.,brush.x+(hair-.5)*26.));
+      if(k==63.)tint=vec3(.014,.008,.007);
+    }
     rough=k==61.?.307:.57;
     bump=.031*flake;
   }else if(china){
@@ -270,7 +325,7 @@ void main(){
     bump=k==67.?0.:glaze*.086;
   }else{
     tint=boards(vRaw,k,rough,bump);
-    if(k==4.)trace=covered();
+    if(k==4.)trace=covered(false);
     if(k==9.)tint=vec3(.016,.008,.004);
     if(k==1.&&N.y>.75&&vP.z< -4.&&vP.y<uTop-.1)film=dust()*.39;
   }
@@ -285,9 +340,9 @@ void main(){
     ao*=1.-.89*exp(-f*.18);
   }
   float contact=1.;
-  if(k==1.&&N.y>.79)for(int i=0;i<4;i++){
+  if(k==1.&&N.y>.79)for(int i=0;i<12;i++){
     vec4 stand=uStands[i];
-    if(uPresent[i]<.5||abs(vP.y-stand.y)>1.2)continue;
+    if(uPresent[i]<.5||stand.w<=0.||abs(vP.y-stand.y)>1.2)continue;
     float gap=length((vP.xz-stand.xz)*vec2(1.,2.326))-stand.w+3.;
     contact*=1.-.89*exp(-max(0.,gap)*.12);
   }
@@ -325,6 +380,15 @@ void main(){
     float sheen=(.026+.078*sq(1.-rough))*ao*mark;
     c+=vec3(1.,.893,.745)*window*sheen*(1.-.89*uNight);
   }
+  if(k==1.&&vWear<0.&&vP.z> -8.){
+    float edge=vP.y>uTop+21.?4.5:vP.y>uTop?8.:vP.y<56.?10.:6.;
+    float d=vWear+16.;
+    float width=max(.7,min(2.6,fwidth(d))*.61);
+    float polish=exp(-sq((d-edge+1.69)/width))*.91/width;
+    float line=exp(-sq((d+edge-1.34)/width))*.63/width;
+    float glow=(.036+.084*light)*(.831+.255*grain(vP.xy*vec2(.03,.164)));
+    c+=hue()*glow*max(0.,polish+line);
+  }
   if(table) {
     float soft=grain(vec2(vP.x*.012,vP.z*.76));
     float lamp=exp(-sq((vP.x+.7*uHalf+soft*61.)/170.));
@@ -335,7 +399,7 @@ void main(){
   }
   if(table){
     vec2 q=spin(vP.xz-uPen.xy,uPen.z);
-    float d=distance(q,vec2(clamp(q.x,-242.,181.),0.));
+    float d=distance(q,vec2(clamp(q.x,mix(-242.,-299.,uMaple),mix(181.,261.,uMaple)),0.));
     float cup=max(0.,length(vP.xz-uCup)-72.);
     contact*=(1.-.86*exp(-d*.102))*(1.-.315*exp(-d*.024))*(1.-.77*exp(-cup*.039))*(1.-.39*exp(-cup*.009));
     float reflection=exp(-abs(q.y-34.)*.047)*smoothstep(0.,27.,201.-abs(q.x));
@@ -345,13 +409,13 @@ void main(){
   if(pencil||china)c*=.29+.71*smoothstep(-3.,china?48.:14.,vP.y);
   if(metal)c=tint*(env*(.45+.72*ao)+key*.22+bounce*.46+gloss*light*hue()*2.2);
   if(k==4.) {
-    vec3 sunBleach=vec3(.044,.029,.021);
+    vec3 sunBleach=mix(vec3(.065,.043,.029),vec3(.105,.076,.043),uMaple);
     // Exposed wood lightens over the years. Let the colour difference
     // survive the falloff inside an unlit cell, but keep the seams dark.
-    float bed=.124+.876*smoothstep(.005,.142,ao);
+    float bed=.395+.605*smoothstep(.005,.133,ao);
     if(trace>=0.){
-      vec3 woodColour=mix(tint+sunBleach,tint*.711,trace);
-      vec3 fill=mix(vec3(.171,.168,.146),vec3(.17,.16,.158),uNight);
+      vec3 woodColour=mix(tint+sunBleach,tint*.606,trace);
+      vec3 fill=mix(vec3(.25,.222,.185),vec3(.226,.208,.202),uNight);
       c=woodColour*(key*.826+bounce+fill*bed);
     }else c=tint*(key+bounce+.034*bed);
   }
@@ -364,6 +428,10 @@ void main(){
     c=tint*(key*.78+bounce+vec3(.146,.166,.163))*mix(.74,1.43,nap);
     c*=.49+.51*smoothstep(.009,.28,ao);
     c+=vec3(.018,.045,.043)*ao*nap*(.46+fuzz);
+    if(k==16.&&vBoardN.y>.8){
+      float stain=covered(true);
+      if(stain>=0.) c=(c+vec3(.006,.018,.015))*mix(1.16,.29,stain);
+    }
   }
   if(china) {
     float glaze=.078+.74*pow(1.-ndv,4.);
@@ -400,10 +468,30 @@ void main(){
     vec3 dark=mix(vec3(.014,.021,.037),vec3(.033,.061,.102),blue);
     dark*=.42+.68*smoothstep(18.,uTop*1.27,vP.y);
     c=mix(c*.885,lamp+dark*(.42+tint*1.61),uNight);
+    if(uFull>.5){
+      // The low sun (or moon) comes through a circular pane in the
+      // screen. The wall is far enough away for a soft penumbra.
+      bool upright=uTop>1200.;
+      vec2 centre=upright?vec2(76.,1747.):mix(vec2(-886.,611.),vec2(869.,578.),uMaple);
+      vec2 p=(vP.xy-centre)/(upright?116.:154.);
+      p.x*=1.-2.*uMaple;
+      float rr=length(p*vec2(.947,1.));
+      vec2 coord=p*.415+.5;
+      float bird=textureLod(uPerch,coord,1.27).r;
+      float haze=exp(-sq(rr*.787));
+      float light=(1.-smoothstep(.84,1.14,rr))*(.318+.682*bird);
+      float dark=haze*(1.-bird);
+      vec3 wash=mix(vec3(.986,.772,.492),vec3(.59,.809,1.14),uNight);
+      c=mix(c,c*.39+vec3(.044,.034,.024),dark);
+      c+=wash*(haze*.184+light*.947)*(.84-.41*uNight);
+      c*=1.-.66*dark;
+    }
   }
+  if(abs(vP.x)>uHalf+124.&&!table&&!wall&&!china&&!pencil)c*=.72;
   c=mix(c,vec3(.55,.46,.357)*(key*.76+bounce*1.68+.14*sqrt(ao)),min(.94,film));
   // Store optical defocus in the unused alpha of the opaque photograph.
   float blur=wall?.61:china?.61:pencil?.087+.523*smoothstep(133.,379.,vP.z):table?.65*smoothstep(38.,365.,vP.z):0.;
+  if(abs(vP.x)>uHalf+124.&&!table&&!wall&&!china&&!pencil)blur=.65;
   gl_FragColor=vec4(grade(c*contact)+(hash(gl_FragCoord.xy)-.5)/290.,1.-blur);
 }
 `

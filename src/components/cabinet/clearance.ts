@@ -68,11 +68,11 @@ const resting = {
 
 /** Choose a clear patch near the object, with room for it to rise and
  * shrink into the top corner. Read layout once, never in the RAF loop. */
-export function route(id: Exclude<Piece, 'lock'>, w: number, h: number) {
+export function route(id: Exclude<Piece, 'lock'>, w: number, h: number, avoid = obstacles()) {
   const slide = id === 'snowflake',
     sonde = id === 'typhoon-eye'
   const narrow = w / h < 0.94
-  const preferred = resting[id]
+  const preferred = id in resting ? resting[id as keyof typeof resting] : [0.638, 0.523, 0.716, 0.48]
   const idealX = w * preferred[narrow ? 2 : 0],
     idealY = h * preferred[narrow ? 3 : 1]
   const want = Math.min(
@@ -82,37 +82,67 @@ export function route(id: Exclude<Piece, 'lock'>, w: number, h: number) {
   )
   const cornerX = w - Math.max(0.061 * w, 42),
     cornerY = Math.max(66, h * 0.093)
-  const avoid = obstacles()
   const halfWidth = sonde ? 0.222 : 0.518,
     halfHeight = slide ? 0.247 : 0.518
-  let best = { x: idealX, y: idealY, length: want },
+  let best = { x: idealX, y: idealY, length: want, side: false, cornerX },
     low = Infinity
-  for (const f of [1, 0.866, 0.746, 0.635]) {
+  for (const f of [1, 0.866, 0.746, 0.635, 0.55, 0.469]) {
     const length = want * f,
       rx = length * halfWidth,
       ry = length * halfHeight
-    for (let j = -5; j <= 5; j++)
-      for (let i = -6; i <= 6; i++) {
+    for (let j = -7; j <= 7; j++)
+      for (let i = -13; i <= 13; i++) {
         const x = idealX + i * w * 0.037,
           y = idealY + j * h * 0.04
         if (x - rx < 8 || x + rx > w - 8 || y - ry < 49 || y + ry > h - 41) continue
         const anchor = (Math.abs(i) + Math.abs(j)) * 1.5 + (1 - f) * 28
         if (anchor >= low) continue
-        let score = anchor + overlap(avoid, x, y, rx + 5, ry + 6) * 0.4
+        const score = anchor + overlap(avoid, x, y, rx + 5, ry + 6) * 0.4
         if (score >= low) continue
-        for (let k = 1; k < 9; k++) {
-          const { cx, cy, scale } = arc(x, y, cornerX, cornerY, h, k * 0.1)
-          score += Math.min(2.3, overlap(avoid, cx, cy, rx * scale, ry * scale) * 0.005)
-        }
-        if (score < low) {
-          low = score
-          best = { x, y, length }
+        // Wrapped titles often stretch almost all the way across a
+        // phone. Try a course along their right margin as well as the
+        // short arc. Choose using the projected object, not the square
+        // WebGL canvas around it.
+        for (const side of [false, true]) {
+          const end = side ? w - Math.max(11, rx * 0.082) : cornerX
+          let cost = score + (side ? 1.3 : 0)
+          for (let k = 1; k < 21 && cost < low; k++) {
+            const { cx, cy, scale } = arc(x, y, end, cornerY, h, k / 21, side)
+            if (cx + rx * scale > w - 1) cost += 7
+            cost += Math.min(6, overlap(avoid, cx, cy, rx * scale + 1, ry * scale + 2) * 0.074)
+          }
+          if (cost < low) {
+            low = cost
+            best = { x, y, length, side, cornerX: end }
+          }
         }
       }
   }
-  return { ...best, cornerX, cornerY }
+  // Don't rise out of a control such as the weather chart. Shorten the
+  // approach if the resting place is only just above the control.
+  const { x, y, length } = best
+  const startX = x + (w * 0.536 - x) * 0.34,
+    startY = y + length * 0.32
+  let rise = 1
+  for (let k = 1; k <= 10; k++) {
+    const t = k / 10,
+      edge = length * (1 - 0.61 * t)
+    if (overlap(avoid, x + t * (startX - x), y + t * (startY - y), halfWidth * edge, halfHeight * edge) > 0) {
+      rise = (k - 1) / 10
+      break
+    }
+  }
+  return { ...best, cornerY, startX: x + (startX - x) * rise, startY: y + (startY - y) * rise }
 }
-export function arc(x: number, y: number, cornerX: number, cornerY: number, h: number, t: number) {
+export function arc(x: number, y: number, cornerX: number, cornerY: number, h: number, t: number, side = false) {
+  if (side) {
+    const f = 1 - t
+    return {
+      cx: cornerX - (cornerX - x) * f * f * f,
+      cy: y + (cornerY - y) * t * t * t,
+      scale: 0.05 + 0.95 * f * f,
+    }
+  }
   return {
     cx: x + (cornerX - x) * t,
     cy: y + (cornerY - y) * t - Math.min(0.065 * h, (y - cornerY) * 0.21) * Math.sin(t * Math.PI),

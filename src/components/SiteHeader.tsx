@@ -122,6 +122,7 @@ export function SiteHeader() {
           <div id={menuId} ref={menuRef} popover="manual" className="site-menu" data-open={menuOpen}>
             <div className="site-menu-places">{places}</div>
             <div>
+              <Link to="/cabinet" onClick={closeMenu}>{t('nav.cabinet')}</Link>
               <Link to="/about" onClick={closeMenu}>{t('nav.about')}</Link>
               <Link to="/collaborate" onClick={closeMenu}>{t('collaborate.navLabel')}</Link>
               <Link to="/feedback" onClick={closeMenu}>{t('feedback.nav')}</Link>

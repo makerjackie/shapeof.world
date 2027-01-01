@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { News, Order } from '~/components/experiences/worlds/snowflake/grower'
 import { specimen } from '~/lib/cabinet'
+import { savedIce, saveIce } from '~/lib/cabinet-storage'
 import { loadBytes } from './stock'
 
 /** The browser adapter asks the same grower as Snowflake for the final
@@ -22,11 +23,17 @@ export function fromCells({ thickness, wide }: Ice) {
 }
 
 export async function frost(sky: string, signal: AbortSignal, ice?: Ice) {
-  if (ice) return negative(fromCells(ice), 384)
+  if (ice) {
+    const mask = fromCells(ice)
+    saveIce(sky, mask)
+    return negative(mask, 384)
+  }
   if (import.meta.env.DEV && sky === specimen) {
     const { default: sample } = await import('./art/sample.bin?url')
     return negative(await loadBytes(sample, signal))
   }
+  const cached = savedIce(sky)
+  if (cached) return negative(cached)
   const { default: Grower } = await import('~/components/experiences/worlds/snowflake/grower?worker&inline')
   signal.throwIfAborted()
   const worker = new Grower()
@@ -47,6 +54,7 @@ export async function frost(sky: string, signal: AbortSignal, ice?: Ice) {
       const { cells, ice } = data.parts[0]
       const mask = new Uint8Array(181 * 181)
       for (let i = 0; i < cells.length; i++) mask[cells[i]] = density(ice[i])
+      saveIce(sky, mask)
       resolve(negative(mask))
     }
     worker.postMessage({ kind: 'grow', id: 1, skies: [sky], radius: 360, until: 30, once: true } satisfies Order)

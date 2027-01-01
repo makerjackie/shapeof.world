@@ -4,7 +4,7 @@ import * as T from 'three'
 // The plan is ruled in quarters of a millimetre, just like the case.
 // The rubbed pencil has been sharpened down to 122 mm. A flat rests on
 // the desk. The cap, ferrule and two flashes all share its centreline.
-export function desktop({ pencil: [x, z, angle], cup }) {
+export function desktop({ pencil: [x, z, angle], cup, chest }) {
   const work = new Work(20)
   const pencil = [x, 14, z]
   function part(profile, kind, n = 72) {
@@ -14,6 +14,78 @@ export function desktop({ pencil: [x, z, angle], cup }) {
       faces.computeVertexNormals()
       work.add(faces.rotateY(Math.PI / 2 + angle), kind, ...pencil)
     } else work.add(m.rotateY(Math.PI / 2 + angle), kind, ...pencil)
+  }
+  if (chest === 'nature') {
+    // A 16 cm ink brush, its bamboo handle joined to two dark horn caps.
+    // Use the two caps as feet so the soft tip misses the desk.
+    part(
+      [
+        [0, -269],
+        [12, -269],
+        [12.7, -268],
+        [12.15, -200],
+        [12.94, 44],
+        [12.61, 181],
+        [12.3, 198],
+        [0, 198],
+      ],
+      61,
+    )
+    part(
+      [
+        [0, -303],
+        [6, -302],
+        [10, -299],
+        [13.62, -296],
+        [14, -293],
+        [14, -268],
+        [13.4, -266],
+        [0, -266],
+      ],
+      63,
+    )
+    part(
+      [
+        [0, 192],
+        [13.1, 192],
+        [14, 194],
+        [14, 224],
+        [13.6, 225],
+        [12.84, 226],
+        [0, 226],
+      ],
+      63,
+    )
+    for (const t of [-280, -271, 197, 203, 217])
+      part(
+        [
+          [13.8, t],
+          [14.24, t + 0.5],
+          [14.24, t + 1.87],
+          [13.81, t + 2.25],
+        ],
+        65,
+      )
+    // Slightly hollow bundle behind an ink-stained fine point.
+    part(
+      [
+        [0, 225],
+        [11.63, 225],
+        [11.84, 234],
+        [11.87, 242],
+        [11.1, 255],
+        [10.7, 263],
+        [9.7, 274],
+        [8.27, 283],
+        [6.34, 293],
+        [3.61, 305],
+        [1.2, 318],
+        [0.4, 327],
+        [0, 328],
+      ],
+      62,
+    )
+    return work
   }
   const r = 14 / Math.cos(Math.PI / 6)
   part(
@@ -34,9 +106,9 @@ export function desktop({ pencil: [x, z, angle], cup }) {
     for (let j = 0; j < 20; j++) {
       const x = 14 * Math.tan(Math.PI / 6) * (j / 10 - 1),
         y = 14 * Math.tan(Math.PI / 6) * ((j + 1) / 10 - 1)
-      const line = v => 237 - 3.92 * Math.hypot(14, v) + Math.sin(v * 1.8 + i) * 0.67
-      const corner = v => point(v, line(v))
-      const end = v => {
+      const line = (v) => 237 - 3.92 * Math.hypot(14, v) + Math.sin(v * 1.8 + i) * 0.67
+      const corner = (v) => point(v, line(v))
+      const end = (v) => {
         const [u, w] = point(v, 0),
           k = 3.9 / Math.hypot(14, v)
         return [u * k, w * k, 221.7 + 0.48 * Math.sin(v * 1.4 + i)]

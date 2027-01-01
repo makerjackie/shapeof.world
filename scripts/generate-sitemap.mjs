@@ -43,6 +43,7 @@ if (
 const staticEntries = [
   ['/', 'daily', '1.0'],
   ['/worlds', 'daily', '0.9'],
+  ['/cabinet', 'monthly', '0.6'],
   ['/about', 'monthly', '0.6'],
   ['/collaborate', 'monthly', '0.5'],
   ['/feedback', 'monthly', '0.4'],

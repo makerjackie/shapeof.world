@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cabinetKey, specimen, unpack, type Slide } from '~/lib/cabinet'
 import { keep } from '~/lib/cabinet-storage'
 import { resetSiteBgmControllerForTests, SITE_BGM_MUTE_KEY } from '~/lib/site-bgm'
+import { handle } from './Handling'
 import { Header } from './Header'
 import { Exchange } from './Exchange'
 
@@ -61,6 +62,36 @@ describe('site controls on the cabinet', () => {
   })
 })
 
+it('does not send a drawer tap through to the newly mounted return button', () => {
+  const controller = new AbortController()
+  const noop = vi.fn()
+  const surface = document.createElement('div')
+  main.appendChild(surface)
+  handle(
+    surface,
+    {
+      hand: () => undefined,
+      wake: noop,
+      take: noop,
+      put: noop,
+      action: noop,
+      change: noop,
+      paint: noop,
+    },
+    controller.signal,
+  )
+  const touch = (kind: 'piece' | 'mark') => {
+    const target = document.createElement('button')
+    target.dataset[kind] = 'tshirt-world'
+    surface.appendChild(target)
+    return target.dispatchEvent(new Event('touchend', { bubbles: true, cancelable: true }))
+  }
+  expect(touch('piece')).toBe(false)
+  expect(touch('mark')).toBe(true)
+  controller.abort()
+  expect(touch('piece')).toBe(true)
+})
+
 describe('asking about a second crystal', () => {
   const original: Slide = { id: 'snowflake', sky: specimen, day: '2026-12-31' }
   const next: Slide = { id: 'snowflake', sky: 'cd'.repeat(30), day: '2027-01-01' }
@@ -83,7 +114,7 @@ describe('asking about a second crystal', () => {
     await keep(original)
     await keep(next)
   })
-  it.each([true, false])('leaves the old slide in place until the explicit answer (accept=%s)', async accept => {
+  it.each([true, false])('leaves the old slide in place until the explicit answer (accept=%s)', async (accept) => {
     const signal = await show(!accept)
     expect(main.querySelector('time')?.dateTime).toBe(next.day)
     expect(main.textContent).toContain(accept ? 'Keep original' : '留原片')

@@ -14,7 +14,7 @@ export function languageDiscoveryLinks(rawUrl: string, locale: Locale) {
   ]
 }
 
-export type LocalizedSeoRoute = 'home' | 'worlds' | 'about' | 'changelog' | 'routes' | 'sources' | 'failures' | 'making' | 'logo'
+export type LocalizedSeoRoute = 'home' | 'worlds' | 'about' | 'cabinet' | 'changelog' | 'routes' | 'sources' | 'failures' | 'making' | 'logo'
 
 type SeoCopy = {
   title: string
@@ -40,6 +40,16 @@ const routeSeo: Record<LocalizedSeoRoute, Record<Locale, SeoCopy>> = {
     en: {
       title: 'All Interactive Worlds — Shape of the World',
       description: 'Black holes, galaxies, paintings, where money goes, mathematics and AI: interactive worlds you can play with your own hands.',
+    },
+  },
+  cabinet: {
+    zh: {
+      title: '我的小箱子 · 世界的形状',
+      description: '亲手养出的雪花、打开锁的黄铜钥匙，都能带回窗边的小箱子。拿起来对着光看，或点一点空格子里的影子，去找下一样。箱子只保存在这台设备上。',
+    },
+    en: {
+      title: 'My cabinet · Shape of the World',
+      description: 'Keep the snowflake you grew and the brass key you turned. Hold each piece up to the light or follow a shadow to another world. Your cabinet stays on this device.',
     },
   },
   changelog: {

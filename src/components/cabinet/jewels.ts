@@ -1,10 +1,11 @@
+import { transmission } from './optics'
 import { common } from './material'
 
 export const itemVertex = /* glsl */ `
 attribute float wear,finish;
-varying vec3 vP,vRaw,vN,vFace,vOffset,vTangent;
+centroid varying vec3 vP,vRaw,vN,vFace,vOffset,vTangent,vUpright;
 varying float vKind,vWear,vUnit;
-uniform float uAngle;
+uniform float uAngle,uSwing,uState;
 void main(){
   vKind=finish;
   vWear=wear;
@@ -18,24 +19,48 @@ void main(){
     q.xy=rot*(position.xy+normalize(position.xy)*breathe);
     n.xy=rot*n.xy;
   }
+  if(finish>=40.&&finish<=48.) {
+    // The canopy and the lines lead the falling sonde. Cloth gives
+    // a little at the hem while the tube swings beneath the shroud.
+    float above=clamp((position.y+45.)/247.,0.,1.);
+    float skirt=above*(1.-smoothstep(202.,339.,position.y));
+    q.xz*=1.+.163*uState*skirt;
+    q.x+=uSwing*above*41.;
+    q.y+=uState*skirt*16.;
+  }
+  if(finish==721.) {
+    float s=clamp((uState-.371*wear)/.627,0.,1.);
+    q+=vec3(6.+13.41*wear,5.*sin(wear*234.)-4.*s,3.914*wear)*s;
+  }
+  if(finish==110.) {
+    // Deflection grows towards the free ends. The stem stays still.
+    float along=clamp((position.y+14.)/66.,0.,1.);
+    q.x+=sign(q.x)*uSwing*along*along*.79;
+    n.y-=n.x*sign(q.x)*uSwing*along*.024;
+  } else if(finish==125.) {
+    float fixedEnds=max(0.,1.-position.x*position.x/4.796);
+    q.y+=fixedEnds*uSwing*.574;
+    q.z+=fixedEnds*uSwing*.33;
+  }
   vec4 p=modelMatrix*vec4(q,1.);
   vP=p.xyz;
   vUnit=length(modelMatrix[0].xyz);
   vOffset=mat3(modelMatrix)*q/vUnit;
   vTangent=mat3(modelMatrix)[0]/vUnit;
+  vUpright=mat3(modelMatrix)[1]/vUnit;
   vN=normalize(mat3(modelMatrix)*n);
   gl_Position=projectionMatrix*viewMatrix*p;
 }
 `
 
-const jewel =
+export const jewel =
   common +
   /* glsl */ `
-varying vec3 vFace,vOffset,vTangent;
+centroid varying vec3 vFace,vOffset,vTangent,vUpright;
 varying float vUnit;
 uniform sampler2D uDetail;
 uniform mat4 uBeam;
-uniform float uClose;
+uniform float uClose,uSpan,uState,uSwing;
 uniform vec3 uFront;
 vec3 keyDir(){return normalize(mix(dir(),uFront,uHand));}
 float illumination(vec3 n){
@@ -87,7 +112,7 @@ vec3 surface(vec3 N,vec3 V,vec3 metal,float rough,float polish,float light,float
   float highlight=pow(sat(dot(R,L)),min(480.,2./pow(rough,4.)));
   vec3 lit=lightColor()*(light*max(.0,dot(N,L)));
   vec3 shade=mix(vec3(.179,.151,.124),vec3(.138,.157,.19),uHand);
-  float size=vKind<19.?196.:vKind<21.?60.:vKind<29.?9.8:vKind<39.?35.:vKind<50.?485.:76.;
+  float size=vKind>=100.?uSpan:vKind<19.?196.:vKind<21.?60.:vKind<29.?9.8:vKind<39.?35.:vKind<50.?485.:76.;
   vec3 env=reflected(R,rough,vOffset/size);
   env*=mix(.435,1.,sat(light+.156));
   vec3 spec=env+highlight*(1.56+1.18*polish)*lightColor()*light;
@@ -326,6 +351,7 @@ void main(){
 
 export const specimenGlass =
   jewel +
+  transmission +
   /* glsl */ `
 uniform sampler2D uInk, uSnow;
 // The emulsion stores separate cell coverage and ice mass. A thin shell
@@ -338,67 +364,94 @@ float iceHeight(vec2 p,float lod){
   float ridge=.39*sharp.g+.09*soft.g+.093*smoothstep(.423,.544,sharp.g);
   return .00175*(.613*sqrt(sharp.r)+.31*soft.r+ridge)+.00352*body+.00217*spine;
 }
+// Two faces of the same patch of ice, sampled at different points.
+// The far normal is not the negative of the first. In particular light
+// can end up trapped along the thin ledge of an arm.
+vec2 facets(vec2 at,float lod) {
+  float e=max(.00112,exp2(lod-.27)/1024.);
+  vec2 s=vec2(e,0.);
+  vec2 g=vec2(iceHeight(at-s,lod)-iceHeight(at+s,lod),
+    iceHeight(at-s.yx,lod)-iceHeight(at+s.yx,lod))/(2.*e);
+  vec2 p=at-.5;
+  float spoke=floor(atan(p.y,p.x)*3./PI+.5)*PI/3.;
+  vec2 uv=spin(p,-spoke);
+  float ridge=.42*exp(-sq(uv.y/.0021))-.134*exp(-sq((abs(uv.y)-.004)/.0023));
+  g+=spin(vec2(0.,sign(uv.y)*ridge),spoke);
+  return spin(g,-.165);
+}
+vec3 winter(vec3 d) {
+  vec3 tint=mix(vec3(.021,.023,.04),vec3(.108,.195,.348),smoothstep(-.52,.91,d.y));
+  float cold=exp((dot(d,normalize(vec3(-.41,.27,-.91)))-1.)*42.);
+  float warm=exp((dot(d,normalize(vec3(.31,-.14,-1.)))-1.)*52.);
+  tint+=vec3(.78,2.27,6.93)*cold+vec3(6.36,1.29,.814)*warm;
+  vec2 p=d.xy/max(abs(d.z),.096);
+  float frame=min(abs(p.x+.23),abs(p.y-.114));
+  tint*=.14+.86*smoothstep(.009,.076,frame);
+  tint+=vec3(1.8,1.98,2.25)*exp(-sq((p.x-.46)/.049))*smoothstep(-.41,.19,d.y);
+  return mix(tint,room(d,.088)*.87+.02,smoothstep(.09,.57,d.z));
+}
 vec3 crystal(vec3 N,vec3 V,out float opacity){
   vec2 p=spin(vRaw.xy,.165)/25.;
   float pixel=max(length(dFdx(p)),length(dFdy(p)));
-  float lod=clamp(log2(pixel*1024.),0.,5.8);
+  float lod=clamp(log2(pixel*1024.)-.27,0.,5.8);
   vec3 A=vTangent,B=cross(normalize(vN),A);
   vec2 slope=spin(vec2(dot(V,A),dot(V,B)),.165)/max(.14,dot(N,V));
   vec2 base=p+.5;
   vec2 at=base;
-  if(lod<3.4){
-    for(int i=0;i<8;i++){
-      float z=.00494-float(i)*.00137;
+  float h=0.;
+  if(lod<3.8){
+    for(int i=0;i<9;i++){
+      float z=.0058-float(i)*.00124;
       vec2 uv=base+slope*z;
-      if(iceHeight(uv,lod)>abs(z)){at=uv;break;}
+      if(iceHeight(uv,lod)>abs(z)){at=uv;h=z;break;}
     }
   }
   vec2 plate=textureLod(uSnow,at,lod).rg;
-  vec2 soft=textureLod(uSnow,at,lod+1.92).rg;
-  float e=max(.00142,exp2(lod+.11)/1024.);
-  vec2 s=vec2(e,0.);
-  vec2 gradient=vec2(iceHeight(at-s,lod)-iceHeight(at+s,lod),
-    iceHeight(at-s.yx,lod)-iceHeight(at+s.yx,lod))/(2.*e);
-  float spoke=floor(atan(p.y,p.x)*3./PI+.5)*PI/3.;
-  vec2 sector=spin(at,-spoke)-spin(vec2(.5),-spoke);
-  float central=exp(-sq(sector.y/.0033))*sat(plate.r);
-  float shoulder=exp(-sq((abs(sector.y)-.004)/.002));
-  gradient+=spin(vec2(0.,.52*sign(sector.y)*central),spoke);
-  vec2 g=spin(gradient,-.165);
-  vec3 face=normalize(N+1.95*(g.x*A+g.y*B));
-  float edge=length(g);
-  float ridge=smoothstep(.041,.317,edge);
-  vec3 through=refract(-V,face,1./1.311);
-  vec3 bounce=reflect(-V,face);
-  vec3 refraction=refract(through,N,1.311);
-  float inside=1.-smoothstep(.01,.16,length(refraction));
-  vec3 sky=reflected(bounce,.089,vOffset/24.);
-  float gloss=pow(sat(dot(bounce,keyDir())),31.);
-  float pane=pow(sat(dot(refraction,normalize(vec3(-.17,.28,-1.)))),6.);
-  float dark=pow(sat(dot(refraction,normalize(vec3(.61,.01,-.94)))),24.);
-  float rim=smoothstep(.73,.91,soft.r);
-  float edgeBand=smoothstep(.184,.62,soft.r)*(1.-smoothstep(.6,.85,soft.r));
-  float peak=pow(sat(dot(face,normalize(vec3(-.394,.166,.904)))),15.);
-  vec3 core=mix(vec3(.019,.068,.143),vec3(.418,.812,1.42),sat(.09*pane+.321*plate.g+.87*peak));
-  core+=vec3(.252,.411,.541)*rim*sat(.59+1.4*dot(g,vec2(-.41,.6)));
-  core+=vec3(.75,.92,1.32)*edgeBand;
-  core*=1.-.674*dark;
-  vec3 pearl=vec3(.792,.951,1.)*(.16*plate.g+.067*ridge+.87*inside+1.63*gloss);
-  vec3 colour=core+pearl+vec3(.696,.853,1.)*sky*(.193+ridge*.563);
-  colour+=vec3(.21,.252,.304)*(.42+.4*cos(29.*soft.g+3.87*bounce.y+vec3(0.,2.,4.)));
-  float facet=dot(face,normalize(vec3(-.615,.343,.68)));
-  float light=smoothstep(.52,.952,facet)+.67*smoothstep(.7,.956,-facet);
-  float edgeShine=pow(sat(1.-abs(facet-.651)),32.);
-  float thin=smoothstep(.43,.541,plate.g);
-  vec3 fringe=.52+.43*cos(36.*soft.g-2.*edge+vec3(0.,1.,3.1));
-  colour*=mix(vec3(.17,.191,.253),vec3(1.03,1.26,1.65),sat(light+.33*thin));
-  colour+=fringe*.24+vec3(.173,.288,.462)*(1.-thin);
-  colour*=1.-shoulder*.62;
-  colour+=vec3(.648,.949,1.3)*(1.33*central+1.85*edgeShine);
-  colour*=.69+.67*sat(.58+dot(vec2(-.57,-.73),at*2.-1.));
-  float scale=smoothstep(2.33,4.4,lod);
-  opacity=smoothstep(.083,.54,plate.r)*mix(.885+.114*ridge,1.,scale);
-  return mix(colour,vec3(1.046,1.497,2.06)*(.986+.342*soft.g),scale*.96);
+  vec2 soft=textureLod(uSnow,at,lod+1.5).rg;
+  opacity=smoothstep(.13,.688,max(plate.r,textureLod(uSnow,base,lod).r));
+  if (opacity<.006) return vec3(0.);
+  vec2 g=facets(at,lod);
+  vec3 face=normalize(N+(g.x*A+g.y*B)*1.326);
+  float cosine=sat(dot(face,V));
+  vec3 inside=refract(-V,face,1./1.311);
+  vec2 drift=spin(vec2(dot(inside,A),dot(inside,B)),.165)/max(.21,-dot(inside,N));
+  vec2 q=at+drift*(h+iceHeight(at,lod));
+  vec2 far=facets(q,lod+.24);
+  vec3 exitN=normalize(N-1.19*(far.x*A+far.y*B));
+  vec3 light=vec3(0.);
+  float fresnel=.018+.982*pow(1.-cosine,5.);
+  for(int j=0;j<3;j++) {
+    float n=1.295+.016*float(j);
+    vec3 d=refract(inside,exitN,n);
+    float through=1.;
+    if (dot(d,d)<.01) {
+      vec3 r=reflect(inside,exitN);
+      d=refract(r,-face,n);
+      if (dot(d,d)<.01) d=r;
+      through=.66;
+    }
+    vec2 shift=d.xy/max(-d.z,.23)+V.xy/max(.12,V.z);
+    vec3 incoming=mix(behind(shift*.33),winter(d),smoothstep(.018,.291,length(shift)));
+    light[j]=incoming[j]*through;
+  }
+  vec3 reflectance=winter(reflect(-V,face));
+  light=mix(light,reflectance,fresnel);
+  // A thin internal air gap colours two reflected paths. Let that
+  // difference, and the sky itself, change when the slide is turned.
+  float gap=.14+soft.g*.93+.16*plate.g+.07*length(g);
+  vec3 phase=gap*cosine*2./vec3(.61,.54,.46);
+  vec3 hue=1.-cos(phase*6.283)*exp(-.04*phase*phase);
+  float ridge=smoothstep(.038,.52,length(g));
+  light+=hue*(.008+reflectance*.142)*(.34+.66*ridge);
+  float rim=(1.-exp(-sq(length(g)/.25)))*(.3+.7*ridge);
+  light*=1.-.588*rim;
+  light+=rim*(hue*hue*.098+vec3(.51,.35,.683)*vec3(.5+.5*cos(vec3(1.4,.3,-1.7)+31.*soft.g+4.1*dot(g,vec2(.72,-.65)))));
+  light+=vec3(.625,.762,1.)*pow(sat(dot(reflect(-V,face),keyDir())),47.)*1.79;
+  float outline=smoothstep(.13,.44,plate.r)*(1.-smoothstep(.52,.974,plate.r));
+  light+=vec3(.62,.804,1.)*(.21*outline+.014*ridge);
+  light*=.89+.19*cos(39.*length(p)+8.1*soft.g);
+  float small=smoothstep(2.65,4.43,lod);
+  return mix(light,light*.76+vec3(.373,.462,.588)*(.49+1.11*soft.g),small);
 }
 void main(){
   vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.),V=normalize(cameraPosition-vP);

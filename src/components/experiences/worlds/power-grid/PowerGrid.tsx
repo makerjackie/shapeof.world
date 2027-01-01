@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { haptic } from '~/lib/app-bridge'
 import { useWorldSounds } from '~/lib/use-world-sounds'
 import { recordings } from './recordings'
@@ -20,7 +21,7 @@ import wholeWide from './art/still-whole-wide.webp'
 import { Beat, WHEEL_FACTS } from './Beat'
 import { Desk } from './Desk'
 import { Land } from './Land'
-import { HOUSE, currentOf, lineLoss, LINE, MAINS_HZ, shake, sliderAt, UNIT, voltsAt } from './model'
+import { HOUSE, lampCurrent, currentOf, lineLoss, LINE, MAINS_HZ, shake, sliderAt, UNIT, voltsAt } from './model'
 import { Plant, type PlaceName, SLOWER, type View } from './Plant'
 import { type Cast, type Shown, Stage } from './Stage'
 import { fieldAt, type Flow, WATTS, Wire } from './Wire'
@@ -70,7 +71,22 @@ export function PowerGrid({ controls }: { controls: ExperienceControls }) {
   useEffect(() => { if (mode === 'beat') cast.beat.strobe = strobe }, [cast, mode, strobe])
   useEffect(() => { if (import.meta.env.DEV) (window as unknown as { __grid: unknown }).__grid = cast }, [cast])
 
+  const collector = useCollector()
+  const magnet = useRef({ direction: 0, until: 0, pushed: false })
+  const strokeByHand = useCallback((inside: boolean) => {
+    const m = magnet.current
+    m.direction = collector.manual ? (inside ? 1 : -1) : 0
+    m.until = performance.now() + 650
+    if (!m.direction) m.pushed = false
+  }, [collector])
   shown.current.onFrame = (dt, showing, open) => {
+    const m = magnet.current
+    if (showing !== 'desk') m.direction = 0
+    if (m.direction && open && performance.now() < m.until && m.direction * lampCurrent(cast.desk.now.volts) > .0008) {
+      if (m.pushed && m.direction < 0) void collector.give({ id: 'power-grid' })
+      m.pushed = m.direction > 0
+      m.direction = 0
+    }
     clock.current += dt; warm.current += dt; blank.current = showing === place && open ? 0 : blank.current + dt
     // The big model starts loading once the desk has had time to appear.
     if (warm.current > 2.5 && showing === 'desk') cast.plant.ready()
@@ -105,11 +121,12 @@ export function PowerGrid({ controls }: { controls: ExperienceControls }) {
   const sounds = useWorldSounds(recordings)
   const push = useCallback((side: 'in' | 'out') => {
     if ((side === 'in') !== cast.desk.inside) {
+      strokeByHand(side === 'in')
       haptic('tap', .46)
       sounds.play('lever', .88, side === 'in' ? .96 : 1.08)
     }
     cast.desk.push(side)
-  }, [cast, sounds])
+  }, [cast, sounds, strokeByHand])
   const trip = () => {
     haptic('tap', .52)
     sounds.play('relay')
@@ -131,6 +148,7 @@ export function PowerGrid({ controls }: { controls: ExperienceControls }) {
       const wasInside = cast.desk.inside
       cast.desk.drag(y)
       if (cast.desk.inside !== wasInside) {
+        strokeByHand(cast.desk.inside)
         haptic('tap', .46)
         sounds.play('lever', .88, cast.desk.inside ? .96 : 1.08)
       }
@@ -148,10 +166,12 @@ export function PowerGrid({ controls }: { controls: ExperienceControls }) {
   const pump = useCallback(() => push(cast.desk.inside ? 'out' : 'in'), [push, cast])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (place !== 'desk' || (e.target as HTMLElement)?.closest('input,button,a,textarea,[role=dialog]')) return
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing || place !== 'desk') return
+      if ((e.target as HTMLElement)?.closest('input,button,a,textarea,[role=dialog],[role=menu],[contenteditable]') || document.querySelector('dialog[open]')) return
       if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { e.preventDefault(); halt(); push(e.code === 'ArrowDown' ? 'in' : 'out') }
     }
-    window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key)
+    // Keep the magnet's downstroke ahead of the shell's ArrowDown shortcut.
+    document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key)
   }, [push, place, halt])
 
   // ---------- things that move by themselves, for someone who would rather watch
@@ -162,10 +182,10 @@ export function PowerGrid({ controls }: { controls: ExperienceControls }) {
     const run = (t: number) => { const k = Math.min(1, (t - began) / 3600); setVolt(k < 1 ? from + (REAL - from) * k * k * (3 - 2 * k) : REAL); moving.current = k < 1 ? requestAnimationFrame(run) : 0 }
     moving.current = requestAnimationFrame(run)
   }
-  const strokes = () => { halt(); let n = 0; const stroke = () => { pump(); if (++n >= 12 || cast.desk.now.lit >= 4) clearInterval(timer.current) }; stroke(); timer.current = window.setInterval(stroke, 380) }
+  const strokes = () => { halt(); let n = 0; const stroke = () => { pump(); magnet.current.direction = 0; magnet.current.pushed = false; if (++n >= 12 || cast.desk.now.lit >= 4) clearInterval(timer.current) }; stroke(); timer.current = window.setInterval(stroke, 380) }
 
   // ---------- going places
-  const enter = (next: Mode) => { halt(); setFlying(false); setReal(false); cast.plant.trueSpeed = false; if (next === 'wire' && mode !== 'wire') { zoomed.current = false; setZoom(0); cast.wire.zoom = 0 } if (next === 'line') { cast.land.reset(); if (mode !== 'line') { setVolt(0); setBest(0) } } if (next === 'beat') { cast.beat.settle(); setStrobe(false) } setMode(next) }
+  const enter = (next: Mode) => { magnet.current.pushed = false; halt(); setFlying(false); setReal(false); cast.plant.trueSpeed = false; if (next === 'wire' && mode !== 'wire') { zoomed.current = false; setZoom(0); cast.wire.zoom = 0 } if (next === 'line') { cast.land.reset(); if (mode !== 'line') { setVolt(0); setBest(0) } } if (next === 'beat') { cast.beat.settle(); setStrobe(false) } setMode(next) }
   const travel = () => { halt(); cast.plant.ready(); cast.land.fly(); setMode('station'); setView('whole'); setGate(1); setFlying(true) }
   const look = (next: View) => { if (mode !== 'station' || flying) enter('station'); setReal(false); setView(next) }
   const pour = (next: Flow) => { if (mode !== 'wire') enter('wire'); zoomed.current = false; setFlow(next) }

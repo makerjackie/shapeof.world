@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowFatLinesDown, ArrowLineUp, Coffee, Flashlight, HandSwipeLeft, Lamp, Mountains, Sparkle, Waves, WaveSine } from '@phosphor-icons/react'
 
@@ -35,6 +36,20 @@ export function DeepDive({ controls }: { controls: ExperienceControls }) {
   const trial = deepest >= CUP_TRIAL || recovered
   const compared = step === 'compare'
   const home = phase === 'home'
+  const collector = useCollector(), arriving = useRef(false)
+  const push = useCallback((dive: Dive, depth: number) => {
+    const from = dive.depth
+    dive.drag(depth)
+    if (dive.depth < MAX_DEPTH) arriving.current = false
+    else if (from < MAX_DEPTH) arriving.current = collector.manual
+  }, [collector])
+  useEffect(() => {
+    if (phase === 'floor' && arriving.current) {
+      arriving.current = false
+      void collector.give({ id: 'deep-dive' })
+    }
+    if (phase !== 'landing') arriving.current = false
+  }, [collector, phase])
   const light = () => scene.current?.light(!lit)
   const go = (to: Stop) => { hand.current = null; scene.current?.enter(to) }
 
@@ -47,7 +62,7 @@ export function DeepDive({ controls }: { controls: ExperienceControls }) {
       if (e.ctrlKey || e.metaKey) return
       e.preventDefault()
       const dy = e.deltaY*(e.deltaMode === 0 ? .42 : e.deltaMode === 1 ? 14 : 210)
-      if (dy) dive.drag(pushed(dive.depth,dy,port.clientHeight))
+      if (dy) push(dive, pushed(dive.depth,dy,port.clientHeight))
     }
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.isComposing) return
@@ -61,7 +76,7 @@ export function DeepDive({ controls }: { controls: ExperienceControls }) {
       else if (key === 'End') dive.enter('bottom')
       else if (['ArrowUp','ArrowDown','PageUp','PageDown'].includes(key)) {
         const delta = (key.endsWith('Up') ? -1 : 1)*(key.startsWith('Page') ? .54 : .062)
-        dive.drag(pushed(dive.depth,delta*port.clientHeight,port.clientHeight))
+        push(dive, pushed(dive.depth,delta*port.clientHeight,port.clientHeight))
       } else return
       e.preventDefault()
     }
@@ -75,7 +90,7 @@ export function DeepDive({ controls }: { controls: ExperienceControls }) {
       dive.dispose()
       scene.current = null
     }
-  }, [initial])
+  }, [initial, push])
 
   const measure = (z === MAX_DEPTH ? z : Math.min(MAX_DEPTH-1,Math.round(z))).toLocaleString('en-US')+' '+tx('米')
   const gap = Math.round(GAP).toLocaleString('en-US')
@@ -145,7 +160,7 @@ export function DeepDive({ controls }: { controls: ExperienceControls }) {
     }
     if (grab.mode === 'wake') scene.current?.disturb(x,y)
     else if (grab.mode === 'aim') scene.current?.aim((x/port.clientWidth-.16)/.78)
-    else scene.current?.drag(pushed(grab.z,dy,port.clientHeight))
+    else if (scene.current) push(scene.current, pushed(grab.z,dy,port.clientHeight))
   }
 
   return (

@@ -1,3 +1,4 @@
+import { useCollector } from '~/components/cabinet/collect'
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { ArrowClockwise, ArrowCounterClockwise, CameraRotate, Crosshair, Eye, Moon, Parachute, Pause, Play, RocketLaunch, Stack, VideoCamera } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -55,6 +56,7 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
     live.current = { mode, detail, aided: mode === 'fly' && readBoolean(incoming, 'aid', false), tower: mode === 'ride' && (ride > 0 || readBoolean(incoming, 'go', false)) && ride * rideSeconds < 24 && readBoolean(incoming, 'tower', false), slowMotion: readBoolean(incoming, 'slow', false), tracking: readBoolean(incoming, 'track', false), open: mode === 'ride' && !ride && !readBoolean(incoming, 'go', false), ride, strip: readNumber(incoming, 'strip', 0, { min: 0, max: 1 }), hand, playing: mode !== 'fly' && !quiet && !arrived, still: quiet, flight: mode === 'fly' ? readFlight(incoming) : null, flying: false, demo: false }
   }
   const [ui, show] = useState<Live>(() => ({ ...live.current }))
+  const collector = useCollector(), piloted = useRef(false), assisted = useRef(ui.aided)
   const sound = useRef<VoyageSound | null>(null)
   const change = useCallback((patch: Partial<Live>) => {
     if (patch.playing === false || patch.flying === false || 'ride' in patch || 'strip' in patch || 'mode' in patch || 'flight' in patch) sound.current?.pause()
@@ -63,7 +65,8 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
       if (live.current.tower && !patch.hand) live.current.hand = still()
       live.current.tower = false
     }
-    if ('flight' in patch) told.current = 1
+    if ('flight' in patch) { told.current = 1; piloted.current = false; assisted.current = false }
+    if (patch.aided || patch.demo) assisted.current = true
     Object.assign(live.current, patch)
     show({ ...live.current })
   }, [])
@@ -158,6 +161,11 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
         l.demo = false
         show({ ...l })
       }
+      if (l.demo || l.aided) assisted.current = true
+      if (piloted.current && l.flight.state === 'down') {
+        piloted.current = false
+        if (!assisted.current) void collector.give({ id: 'moon-voyage' })
+      }
       t.steer(right, ahead, burn)
       if (l.flight.state !== 'flying' && reply.current < 0) releaseControls()
       if (l.flying) reply.current = l.flight.state === 'flying' ? -1 : reply.current < 0 ? 0 : reply.current + (s?.spokenStep(delta) ?? delta)
@@ -178,7 +186,7 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
     }
     told.current += delta
     if (told.current > (l.detail ? 1 / FPS : .1)) { told.current = parked ? -1 : 0; show(old => l.mode !== 'fly' && old.ride === l.ride && old.strip === l.strip && old.playing === l.playing ? old : { ...l }) }
-  }, [])
+  }, [collector])
   useEffect(() => {
     let t: Theatre
     try { t = theatre.current = new Theatre(canvas.current!, host.current!, { eagle, site, near, plain }, live.current) } catch (e) { console.error(e); setBroken(true); return }
@@ -204,6 +212,7 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
         if (control && !control.matches('.mv-burn')) return
       }
       e.preventDefault()
+      if (collector.manual && /^(Space|Shift)/.test(e.code)) piloted.current = true
       held.add(e.code)
     }
     const up = (e: KeyboardEvent) => { held.delete(e.code) }
@@ -222,7 +231,7 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
       document.removeEventListener('visibilitychange', drop)
       releaseControls()
     }
-  }, [ui.mode, change])
+  }, [ui.mode, change, collector])
 
   // Arrow keys on the range input already offer fine control. Off the controls,
   // use left/right to inspect one second at a time, or one frame with Shift.
@@ -528,6 +537,7 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
             if (engineTouch.current) return
             e.currentTarget.setPointerCapture(e.pointerId)
             engineTouch.current = { id: e.pointerId, node: e.currentTarget }
+            if (collector.manual) piloted.current = true
             hands.current.burn = true
           }} onPointerUp={releaseEngine} onPointerCancel={releaseEngine} onLostPointerCapture={releaseEngine}><RocketLaunch aria-hidden="true" weight="fill" /><span>{tx('推力')}</span></button>
         <p className="mv-keys" data-experience-overlay="true"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> {tx('挪地方')}<i /><kbd>{tx('空格')}</kbd> {tx('推力')}</p>

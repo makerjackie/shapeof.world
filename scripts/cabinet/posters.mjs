@@ -14,17 +14,23 @@ try {
     ['square', 1160, 1260, 0.238],
     ['upright', 580, 1480, 0.28],
   ]) {
-    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, timezoneId: 'Asia/Shanghai' })
+    const context = await browser.newContext({
+      viewport: { width, height },
+      deviceScaleFactor: 1,
+      timezoneId: 'Asia/Shanghai',
+    })
     try {
       await context.route(
-        u => /\/api\/(event|track)|cloudflareinsights|google-analytics|googletagmanager/.test(u.href),
-        r => r.abort(),
+        (u) => /\/api\/(event|track)|cloudflareinsights|google-analytics|googletagmanager/.test(u.href),
+        (r) => r.abort(),
       )
       const page = await context.newPage()
       await page.clock.setFixedTime(new Date('2027-01-01T08:30:00+08:00'))
       await page.goto('http://127.0.0.1:' + port + '/zh/cabinet?fill=0&qa=1', { waitUntil: 'domcontentloaded' })
-      await page.locator('canvas[data-ready]').waitFor({ timeout: 45000 })
-      await page.addStyleTag({ content: '.cabinet-walk, .cabinet-first, .experience-header {display: none !important;}' })
+      await page.locator('canvas[data-ready=true]').waitFor({ timeout: 45000 })
+      await page.addStyleTag({
+        content: '.cabinet-walk, .cabinet-first, .cabinet-switch, .experience-header {display: none !important;}',
+      })
       const frame = await page.locator('canvas').screenshot()
       const data = await page.evaluate(
         async ([png, scale]) => {
