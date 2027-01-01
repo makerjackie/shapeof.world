@@ -489,6 +489,44 @@
           ]
         ],
         "bytes": 14551
+      },
+      "mass": {
+        "file": "src/components/experiences/worlds/car-teardown/audio/mass.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close-microphone dry automotive workshop Foley. A very heavy cast-iron engine lowered the last couple of centimeters onto a rubber-lined steel dolly, one dense low thud with a little gritty metal chack and a very short rattle that dies instantly. Three isolated takes at 0.35, 1.95 and 3.65 seconds, brief dead quiet between, natural yet satisfying impacts, no running engine, no ambience, no speech or music."
+        ],
+        "edit": "Cut to the single deep seating impact and short metal echo.",
+        "cuts": [
+          [
+            0.075,
+            0.754
+          ]
+        ],
+        "bytes": 10306
+      },
+      "pane": {
+        "file": "src/components/experiences/worlds/car-teardown/audio/pane.m4a",
+        "kind": "action",
+        "prompt": [
+          "Quiet studio Foley, close objective microphone. A person very carefully sets down a large curved pane of thick automotive glass on two felt supports. A very short clear bright glassy contact with a soft muted second tap and a delicate dying ring. The pane stays entirely intact. Three separate gentle takes at 0.4, 1.9 and 3.5 seconds with dead air between them. No shattering, no scraping, no ambient sounds, no music, no voices."
+        ],
+        "edit": "Three separate padded contacts of an intact pane. High-pass below the glass contact, keep the short tail.",
+        "cuts": [
+          [
+            0.075,
+            0.334
+          ],
+          [
+            0.419,
+            0.673
+          ],
+          [
+            0.758,
+            1.025
+          ]
+        ],
+        "bytes": 14345
       }
     },
     "city-cutaway": {

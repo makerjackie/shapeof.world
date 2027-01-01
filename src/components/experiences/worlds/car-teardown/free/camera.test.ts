@@ -13,7 +13,7 @@ const screens: Format[] = [
 
 it('frames the whole layout, leaving room for the title, hint and bar', () => {
 	const floor: Layout = { floor: { nutsFR: [3.2, 4], wheelFR: [4.2, 3.7], hood: [-4.9, -3.7] }, arranged: false }
-	for (const screen of screens) for (const layout of [arranged(), floor]) {
+	for (const screen of screens) for (const layout of [arranged(screen.width < screen.height), floor]) {
 		const { width, height, top, bottom } = screen
 		const cam = new T.PerspectiveCamera()
 		const view = layout.arranged ? bestFrame(screen, layout) : compose(screen, layout, -.82, .48)
@@ -22,8 +22,8 @@ it('frames the whole layout, leaving room for the title, hint and bar', () => {
 			expect(view.yaw).toBe(width < height ? halfPi : 0)
 		}
 		frameAt(view, width, height, cam)
-		for (const [i, box] of obstacles(layout.floor).entries()) {
-			for (const dx of [-.5, .5]) for (const dz of [-.5, .5]) for (const y of [0, i ? .55 : 1.46]) {
+		for (const box of obstacles(layout.floor)) {
+			for (const dx of [-.5, .5]) for (const dz of [-.5, .5]) for (const y of [0, box.h]) {
 				const v = new T.Vector3(box.x + dx * box.w, y, box.z + dz * box.d).project(cam)
 				expect(Math.abs(v.x)).toBeLessThan(1)
 				expect(Math.abs(v.z)).toBeLessThan(1)

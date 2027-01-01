@@ -139,12 +139,15 @@ function returningFromBench(p: SceneProps) {
 		!p.captureMode && !Object.keys(p.session?.layout.floor ?? {}).length
 }
 function Contents(current: SceneProps) {
-	const { view: p, phase, rebase, pulling, seating } = useContinuity(returningFromBench(current) ? { ...current, place: 'restore' } : current)
+	const { view: prior, phase, rebase, pulling, seating } = useContinuity(returningFromBench(current) ? { ...current, place: 'restore' } : current, current.place === 'free' ? .215 : undefined)
+	// Hand the last half of the move directly to the prelit loose
+	// assemblies. Mounting another full Coupe between the two shots
+	// would rebuild all its geometry, buffers and materials for half a second.
+	const p = current.place === 'free' && !seating ? current : prior
 	const { gl, scene, size, camera } = useThree()
 	const motor = useMotorAudio()
 	const free = p.place === 'free'
 	useEffect(() => {
-		if (p.place === 'workshop') void loadFree()
 		if (!free) return
 		motor.sleep()
 		return () => motor.sync()
@@ -162,6 +165,16 @@ function Contents(current: SceneProps) {
 	const [car, setCar] = useState<GLTF | null>(null),
 		[engine, setEngine] = useState<GLTF | null>(null)
 	const [detailRequested, setDetailRequested] = useState(false)
+	const approaching = p.place === 'brake' || p.place === 'workshop' || current.place === 'free'
+	useEffect(() => {
+		if (!approaching || !car || !engine) return
+		let active = true
+		void loadFree().then(m => { if (active) m.prepare(scene,car,engine,gl) })
+		return () => { active = false }
+	}, [approaching, car, engine, scene, gl])
+	useEffect(() => () => {
+		if (scene.userData.releaseWorkshop) scene.userData.releaseWorkshop()
+	}, [scene])
 	const bankReady = useRef(false), chassisReady = useRef(false)
 	const shell = useRef<Element | null>(null)
 	const lostContext = useRef(false)
@@ -205,7 +218,7 @@ function Contents(current: SceneProps) {
 	if (p.selected === 'powertrain' || pulling) base[1] += 0.27 * T.MathUtils.smoothstep(p.partsExplode, 0.04, 0.7)
 	const needDetails = free || p.explode > 0.001 || p.selected !== null || p.place === 'layers'
 	// On the way down to the engine the bodywork keeps rising, clear of the lens and of the words.
-	const onFloor = overview || seating || p.place === 'bay'
+	const onFloor = overview || (seating && current.place !== 'free') || p.place === 'bay'
 	// The car stands on the paper. A part held up on its own only leaves a soft patch under it.
 	const shadowOverview = onFloor || p.place === 'descent' || p.place === 'shaft'
 	const contact = p.selected === 'body' || onFloor || p.place === 'descent' ? 0.55 : p.place === 'tyre' || p.place === 'spring' || p.place === 'turn' ? 0 : 0.26
@@ -474,6 +487,9 @@ function Contents(current: SceneProps) {
 				: [p.place, p.selected, p.engineView, p.assembly?.id, p.transmissionView, p.descentView, p.alternate,
 					p.cutaway, !!engine, !!car, bankReady.current, chassisReady.current].join('/')
 		}
+		// The engine collapses on the same inspection table. Keep its
+		// programs and instance buffer until the prepared car takes over.
+		if (current.place === 'free' && seating && groups.current) key = groups.current.key
 		if ((groups.current?.key ?? '') !== key) {
 			groups.current?.display.dispose()
 			groups.current = undefined
@@ -560,7 +576,7 @@ function Contents(current: SceneProps) {
 							: undefined
 		p.onOpenSystem(id, assembly)
 	}
-	if (free && p.session) return car ? (
+	if (free && p.session) return car && engine ? (
 		<Suspense fallback={null}>
 			<FreeStage asset={car} engine={engine} session={p.session} sceneProps={p} />
 		</Suspense>

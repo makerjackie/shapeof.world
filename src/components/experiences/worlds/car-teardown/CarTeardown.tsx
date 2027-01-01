@@ -6,7 +6,7 @@ import { Action, Hint, MoreSteps, StepBar, Tool, Tools, WorldStage, WorldTitle, 
 import { useExperienceI18n } from '~/i18n/experience'
 import { FreeControls } from './free/Controls'
 import { useFreeSession } from './free/session'
-import { publish } from './free/layout'
+import { publish } from './free/codec'
 import { initialAssets, trackAssets } from './asset-config'
 import { CarScene, type AnchorMap } from './Scene'
 import type { PartHit } from './part-hit'
@@ -336,7 +336,7 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 				{!capture && (
 					<>
 						{drive.descent && <DescentPanel drive={drive} title={title} text={text} pins={descentPins} />}
-						{free && <FreeControls session={session} moved={grabbed} reset={() => setGrabbed(false)} />}
+						{free && <FreeControls session={session} arriving={s.explode > .36} moved={grabbed} reset={() => setGrabbed(false)} />}
 						{!s.part && !drive.descent && !free && (
 							<WorldTitle
 								key={place}

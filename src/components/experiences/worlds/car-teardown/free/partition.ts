@@ -150,3 +150,88 @@ export function seatStruts(g: T.BufferGeometry) {
 	next.computeBoundingSphere()
 	return next
 }
+
+/** A monolithic mesh may contain hundreds of disconnected turned pieces.
+ * Weld coincident vertices for *classification* only. In particular the
+ * flat caps and the sides of a bolt must go to the same assembly. */
+function castings(g: T.BufferGeometry, decide: (x: number, y: number, z: number, span: T.Vector3) => Surface | undefined) {
+	const p = g.attributes.position
+	const ids = new Int32Array(p.count)
+	const joined = new Map<number,number>()
+	for (let i = 0; i < p.count; i++) {
+		const key = Math.round(1e4*p.getX(i)) + 65536 * (Math.round(1e4*p.getY(i)) + 65536*Math.round(1e4*p.getZ(i)))
+		ids[i] = joined.get(key) ?? i
+		joined.set(key, ids[i])
+	}
+	function root(i: number) {
+		while (ids[i] !== i) {
+			ids[i] = ids[ids[i]]
+			i = ids[i]
+		}
+		return i
+	}
+	const ix = g.index!.array
+	for (let i = 0; i < ix.length; i += 3) {
+		const a = root(ix[i])
+		ids[root(ix[i+1])] = ids[root(ix[i+2])] = a
+	}
+	const boxes = new Map<number,T.Box3>(), v = new T.Vector3()
+	for (let i = 0; i < p.count; i++) {
+		const j = root(i)
+		let box = boxes.get(j)
+		if (!box) boxes.set(j, box = new T.Box3())
+		box.expandByPoint(v.fromBufferAttribute(p,i))
+	}
+	const target = new Map<number, Surface | undefined>()
+	for (const [j,box] of boxes) {
+		box.getCenter(v)
+		target.set(j, decide(v.x, v.y, v.z, box.getSize(new T.Vector3())))
+	}
+	return split(g, (get,a,b,c) => {
+		const id = target.get(ids[a])
+		if (id) get(id).face(a,b,c)
+	})
+}
+
+export function mechanisms(name: string, g: T.BufferGeometry, mat: string): Split {
+	if (name === 'Transmission') return castings(g, (x, _y, z) =>
+		x > .5 ? 'gearbox' : x < -1.33 || Math.abs(z) > .2 || mat === 'Shaft' && x < -1 ? 'diff' : 'shaft')
+	if (name === 'Mounts') return castings(g, (_x,y) => y > .353 ? 'airbox' : 'body')
+	if (name === 'Electrical') return castings(g, (x,y,z) =>
+		x > 1.57 && x < 1.91 && z > .36 && y > .384 && !['Braid','Copper'].includes(mat) ? 'battery' : 'loom')
+	if (name === 'Suspension') return castings(g, (x,_y,z,extent) => {
+		// Crossmembers, anti-roll bar and the longitudinal rails stay on the frame.
+		if (extent.x > 1 || Math.abs(x) < .93 || Math.abs(z) < .32) return 'body'
+		return x > 0 ? z < 0 ? 'strutFL' : 'strutFR' : z < 0 ? 'strutRL' : 'strutRR'
+	})
+	const p = g.attributes.position
+	return split(g, (get,a,b,c) => {
+		const x = p.getX(a), z = p.getZ(a)
+		if (name === 'QuarterGlass') get(z < 0 ? 'quarterL' : 'quarterR').face(a,b,c)
+		else get(x > 0 ? z < 0 ? 'linerFL' : 'linerFR' : z < 0 ? 'linerRL' : 'linerRR').face(a,b,c)
+	})
+}
+
+export function brakes(g: T.BufferGeometry, mat: string, corner: 'FL'|'FR'|'RL'|'RR'): Split {
+	const rotor = `rotor${corner}` as const, fixed = `strut${corner}` as const, caliper = `caliper${corner}` as const
+	if (mat === 'Rotor') return { [rotor]: g }
+	if (mat === 'Iron' || mat === 'Machined') return castings(g,(x,y,z,span) => {
+		if (mat === 'Machined') return x < -.095 ? caliper : fixed
+		if (span.x > .16) return // solid hat is replaced by a pierced one
+		return x < -.105 && (z < -.057 || Math.abs(y) > .031 && span.z > .05) ? caliper : rotor
+	})
+	return { [caliper]: g }
+}
+
+export function sides(g: T.BufferGeometry) {
+	const p = g.attributes.position
+	return split(g,(get,a,b,c) => {
+		const d = [p.getZ(a), p.getZ(b), p.getZ(c)]
+		if (Math.min(...d) >= 0) get('flankR').face(a,b,c)
+		else if (Math.max(...d) <= 0) get('flankL').face(a,b,c)
+		else {
+			get('flankL').clip([a,b,c], d, -1)
+			get('flankR').clip([a,b,c], d, 1)
+		}
+	})
+}

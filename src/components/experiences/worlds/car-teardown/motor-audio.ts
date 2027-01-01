@@ -114,7 +114,7 @@ function blocked() {
 type Packet = { node: AudioBufferSourceNode; fade: GainNode; end: number }
 
 class MotorAudio {
-	private bank = new SoundBank(recordings, {}, 2)
+	private bank = new SoundBank({ gear: recordings.gear, clip: recordings.clip, latch: recordings.latch }, {}, 2)
 	private lastParts?: MotorFrame
 	private context?: AudioContext
 	private level?: GainNode

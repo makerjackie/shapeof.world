@@ -378,3 +378,28 @@
 		bottom: calc(var(--wk-rail) + 86px);
 	}
 }
+
+/* Let the elevated body pass the title column before the kit fades in. */
+.ct-world[data-step='free'][data-loose='0'] .wk-title.ct-roll-in {
+	visibility: hidden;
+	animation: none;
+}
+
+@container (aspect-ratio < 93/100) {
+	.ct-world[data-step='free'] .wk-title.ct-album:not(.is-opening) {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		width: 88cqw;
+		max-width: 88cqw;
+		justify-content: space-between;
+		column-gap: .6rem;
+		align-items: center;
+	}
+	.ct-world[data-step='free'] .ct-album .wk-actions {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+		margin: 0;
+	}
+	.ct-world[data-step='free'] .ct-album h2 { grid-column: 1; }
+	.ct-world[data-step='free'] .ct-album > p { grid-column: 1; }
+}

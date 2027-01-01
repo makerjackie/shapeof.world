@@ -3,20 +3,20 @@ import * as T from 'three'
 import { VEHICLE_SPEC } from '../vehicle-spec'
 import { halfPi } from './camera'
 import { angle, nut, pitch, positionNuts } from './hardware'
-import { NUT_PITCH, NUT_SCALE, portrait } from './layout'
+import { NUT_PITCH, portrait } from './layout'
 import type { Part } from './model'
 import { animate, flight, place, position, rollAngle, rollingHeight } from './motion'
 
 describe('Five-stud wheel', () => {
-	it('seats five nuts at the original v4 angles, opening into a row only off the hub', () => {
+	it('seats five nuts at the original v4 angles, scattering at native size until arranged', () => {
 		const row = new T.InstancedMesh(nut(), new T.MeshBasicMaterial(), 5)
 		const m = new T.Matrix4()
-		const centres = (spread: number) => {
-			positionNuts(row, spread)
+		const centres = (spread: number, tidy = 0) => {
+			positionNuts(row, spread, 0, tidy)
 			return Array.from({ length: 5 }, (_, i) => {
 				row.getMatrixAt(i, m)
 				const p = new T.Vector3().setFromMatrixPosition(m)
-				expect(new T.Vector3().setFromMatrixScale(m).x).toBeCloseTo(spread ? NUT_SCALE : 1, 6)
+				expect(new T.Vector3().setFromMatrixScale(m).x).toBeCloseTo(1, 6)
 				return p
 			})
 		}
@@ -26,7 +26,10 @@ describe('Five-stud wheel', () => {
 			expect(p.x).toBeCloseTo(pitch * Math.cos(angle(i)), 6)
 			expect(p.distanceTo(fitted[(i + 1) % 5])).toBeCloseTo(2 * pitch * Math.sin(Math.PI / 5), 6)
 		}
-		const line = centres(1).sort((a, b) => a.x - b.x)
+		const loose = centres(1)
+		expect(new Set(loose.map(p => p.y)).size).toBe(5)
+		for (const [i, p] of loose.entries()) for (const q of loose.slice(i + 1)) expect(p.distanceTo(q)).toBeGreaterThan(.026)
+		const line = centres(1, 1).sort((a, b) => a.x - b.x)
 		for (const [i, p] of line.entries()) {
 			expect(p.y).toBeCloseTo(0, 6)
 			expect(p.x).toBeCloseTo((i - 2) * NUT_PITCH, 6)

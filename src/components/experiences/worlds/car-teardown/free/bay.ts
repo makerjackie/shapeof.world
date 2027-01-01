@@ -8,13 +8,16 @@ type Vec = [number, number, number]
 
 /** Static fittings visible through the open bonnet. Their datum is the same
  * crank axis as the CAD. Keep the six finishes in a handful of draw calls. */
-export function bay(attach: (geometry: T.BufferGeometry, finish: string) => void) {
+type Unit = 'engine' | 'cooler' | 'body'
+export function bay(attach: (geometry: T.BufferGeometry, finish: string, assembly: Unit) => void) {
+	let assembly: Unit = 'body'
 	const bins = new Map<string, T.BufferGeometry[]>()
 	function add(finish: string, g: T.BufferGeometry) {
-		const bin = bins.get(finish) ?? []
+		const key = assembly + '/' + finish
+		const bin = bins.get(key) ?? []
 		bin.push(g.index ? g.toNonIndexed() : g)
 		if (g.index) g.dispose()
-		bins.set(finish, bin)
+		bins.set(key, bin)
 	}
 	function block(finish: string, centre: Vec, size: Vec, radius: number) {
 		add(finish, box(...size, radius).translate(...centre))
@@ -27,18 +30,13 @@ export function bay(attach: (geometry: T.BufferGeometry, finish: string) => void
 		add('Rubber', new T.TubeGeometry(curve, 21, radius, 10))
 	}
 
-	// Undertray and the continuation of the driveline tunnel, seen between
-	// the bulkhead and the head casting when the outer panel is taken away.
-	block('Liner', [1.407, .071, 0], [1.41, .016, 1.13], .006)
-	block('Panel', [.94, .535, 0], [.52, .027, .43], .013)
-	for (const z of [-.2, .2]) {
-		block('Panel', [.941, .419, z], [.516, .244, .023], .011)
-		for (const x of [.748, .977, 1.166]) cover('Stamp', x, .55, z, .013, .01)
+	// Two flanged longitudinal supports leave the powertrain visible
+	// from above. The central transmission tunnel comes out with the tub.
+	for (const sign of [-1,1]) {
+		block('Stamp', [1.46,.155,sign*.453], [1.175,.057,.115], .012)
+		block('Zinc', [1.46,.189,sign*.409], [1.14,.012,.019], .004)
 	}
-
-	for (let i = 0; i < 5; i++) {
-		block('Graphite', [.804 + i * .074, .551, 0], [.027, .016, .335], .007)
-	}
+	assembly = 'cooler'
 	// Cooler, fin ends, fan shroud and seals. The v4 upper cross tie limits
 	// the front face of the radiator and the rolled edge of the hood its top.
 	const [x, y] = spec.engine.radiatorPosition, [w, h, d] = chassis.radiatorSize
@@ -60,6 +58,7 @@ export function bay(attach: (geometry: T.BufferGeometry, finish: string) => void
 	}
 	hose(.022, [[rx, .69, .397], [1.853, .702, .372], [1.809, .713, .225], [1.746, .632, .111]])
 	hose(.025, [[rx, .423, -.397], [1.82, .46, -.401], [1.765, .457, -.28], [1.75, .42, -.22]])
+	assembly = 'engine'
 	// The four plug boots and the loom follow the actual cylinder spacing.
 	for (let i = 0; i < 4; i++) {
 		const a = spec.engine.cylinder1X - i * mount.cylinderSpacing
@@ -67,9 +66,8 @@ export function bay(attach: (geometry: T.BufferGeometry, finish: string) => void
 		block('Rubber', [a, .729, -.046], [.034, .015, .051], .006)
 		cover('Shaft', a + .021, .742, 0, .005, .004)
 	}
-	hose(.009, [[1.731, .732, -.068], [1.565, .732, -.068], [1.324, .73, -.068], [1.24, .565, -.08], [1.021, .53, -.25]])
-	for (const [finish, group] of bins) {
-		const g = mergeOwned(group).translate(-mount.engineCenterX, -mount.crankY, 0)
-		attach(g, finish)
+	for (const [key, group] of bins) {
+		const [unit,finish] = key.split('/')
+		attach(mergeOwned(group), finish, unit as Unit)
 	}
 }

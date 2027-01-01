@@ -3,7 +3,7 @@ import { planCamera } from '../camera-plan'
 import { obstacles, type Layout } from './layout'
 
 export type Frame = { yaw: number; pitch: number; fov: number; centre: T.Vector3; span: number; cx: number; cy: number }
-export type Format = { width: number; height: number; clean: boolean; card?: boolean; top?: number; bottom?: number }
+export type Format = { width: number; height: number; clean: boolean; compact?: boolean; card?: boolean; top?: number; bottom?: number }
 export const halfPi = Math.PI / 2
 export const smooth = (k: number) => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k)
 export const arc = (r: number) => Math.atan2(Math.sin(r), Math.cos(r))
@@ -59,7 +59,7 @@ export function compose(format: Format, layout: Layout, yaw: number, pitch: numb
 	const cx = card || clean || tall ? .5 : low ? .65 : album ? .595 : .55
 	const cy = card ? .448 : clean ? .5 : tall ? room?.centre ?? .555 : low ? .48 : .46
 	const width = card ? .91 : clean || tall ? .94 : low ? .622 : album ? .727 : .828
-	const height = card ? .74 : clean ? .90 : tall ? room?.height ?? .55 : low ? .604 : .735
+	const height = card ? .792 : clean ? .90 : tall ? room?.height ?? .55 : low ? .604 : .735
 	const fov = album ? 1.2 : 32
 	const tangent = Math.tan(fov * Math.PI / 360)
 	const sx = tangent * aspect * width, sy = tangent * height
@@ -67,8 +67,8 @@ export function compose(format: Format, layout: Layout, yaw: number, pitch: numb
 	const inverse = lens.clone().invert()
 	const v = new T.Vector3()
 	let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
-	for (const [i, box] of obstacles(layout.floor).entries()) {
-		for (const x of [-1, 1]) for (const z of [-1, 1]) for (const y of [0, i === 0 ? 1.46 : .55]) {
+	for (const box of obstacles(layout.floor)) {
+		for (const x of [-1, 1]) for (const z of [-1, 1]) for (const y of [0, box.h]) {
 			v.set(box.x + x * box.w / 2, y, box.z + z * box.d / 2).applyQuaternion(inverse)
 			minX = Math.min(minX, v.x - v.z * sx)
 			maxX = Math.max(maxX, v.x + v.z * sx)
@@ -81,8 +81,12 @@ export function compose(format: Format, layout: Layout, yaw: number, pitch: numb
 	return { yaw, pitch, cx, cy, span, centre, fov }
 }
 
+export function floorPitch(count: number, pitch: number) {
+	return count ? Math.max(pitch, .5 + .56 * smooth(count / 45)) : Math.min(pitch, .9)
+}
+
 export function bestFrame(format: Format, layout: Layout) {
 	const base = showroom(format)
 	return layout.arranged ? compose(format, layout, format.width / format.height < .93 ? halfPi : 0, halfPi)
-		: compose(format, layout, base.yaw, Object.keys(layout.floor).length ? Math.max(base.pitch, .62) : base.pitch)
+		: compose(format, layout, base.yaw, floorPitch(Object.keys(layout.floor).length, base.pitch))
 }

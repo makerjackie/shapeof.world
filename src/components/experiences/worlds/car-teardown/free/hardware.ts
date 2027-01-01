@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeOwned, radialGeometry } from '../repeated-geometry'
-import { NUT_PITCH, NUT_SCALE } from './layout'
+import { NUT_PITCH } from './layout'
 
 const pi = Math.PI
 export const pitch = .055
@@ -60,20 +60,44 @@ export function studs() {
 
 const byX = [0, 1, 2, 3, 4].sort((a,b) => Math.cos(angle(a)) - Math.cos(angle(b)))
 const euler = new T.Euler(), matrix = new T.Matrix4(), rotation = new T.Quaternion(), p = new T.Vector3(), scale = new T.Vector3()
-/** Stagger opposite nuts. Blend from bolt circle to a row as they leave the
- * wheel. The loose display scale is never applied to a stud or a wheel. */
-export function positionNuts(row: T.InstancedMesh, amount: number, turn = 0) {
+// The five little sockets stay at their machined size throughout. The
+// stagger is in contact time, not size. Only the photograph straightens them.
+const looseX = [-.098, -.054, .004, .059, .093]
+const looseZ = [.022, -.037, -.014, .043, -.025]
+export const taps = [.02, .147, .26, .09, .211]
+
+export function positionNuts(row: T.InstancedMesh, amount: number, turn = 0, tidy = 0, fall = 1) {
+	const corner = row.name.includes('R-five') ? -1 : 1
+	const back = row.name.includes('nutsR') ? -1 : 1
 	for (let i = 0; i < 5; i++) {
+		const j = byX.indexOf(i)
 		const t = T.MathUtils.smoothstep(amount, ((i * 3) % 5) * .069, .72 + ((i * 3) % 5) * .07)
-		p.set(T.MathUtils.lerp(pitch * Math.cos(angle(i)), NUT_PITCH * (byX.indexOf(i) - 2), t),
-			pitch * Math.sin(angle(i)) * (1 - t), .018 * Math.sin(pi * t))
-		rotation.setFromEuler(euler.set(0, 0, angle(i) + t * pi * 4 + turn))
-		scale.setScalar(1 + (NUT_SCALE - 1) * t)
-		row.setMatrixAt(i, matrix.compose(p, rotation, scale))
+		const rolling = T.MathUtils.smoothstep(fall, .36 + taps[i], .72 + taps[i])
+		const roll = (1 - rolling) * pi * corner
+		const x = T.MathUtils.lerp(looseX[j] - .032 * (1 - rolling) * back, NUT_PITCH * (j - 2), tidy)
+		const y = (1 - tidy) * (looseZ[j] * corner * back + .006 * Math.sin(i * 4 + corner + back))
+		const height = Math.max(0, .037 * (1 - T.MathUtils.smoothstep(fall, .29, .36 + taps[i])))
+		p.set(T.MathUtils.lerp(pitch * Math.cos(angle(i)), x, t),
+			T.MathUtils.lerp(pitch * Math.sin(angle(i)), y, t),
+			.018 * Math.sin(pi * t) + t * (height + .008 * Math.abs(Math.sin(roll))))
+		const twist = t * (pi * 4 + (1 - tidy) * (.87*j - 1.9) - tidy * angle(i))
+		rotation.setFromEuler(euler.set(0, roll, angle(i) + twist + turn, 'ZXY'))
+		row.setMatrixAt(i, matrix.compose(p, rotation, scale.setScalar(1)))
 	}
 	row.instanceMatrix.needsUpdate = true
 	row.boundingSphere = null
 	row.boundingBox = null
+}
+
+export function brakeHat() {
+	const shape = new T.Shape()
+	shape.absarc(0,0,.081,0,pi*2,false)
+	shape.holes.push(circle(.036))
+	for (let i = 0; i < 5; i++) shape.holes.push(circle(.0082,pitch*Math.cos(angle(i)),pitch*Math.sin(angle(i))))
+	const plate = new T.ExtrudeGeometry(shape,{ depth:.008, curveSegments:8, bevelSize:.0009, bevelSegments:1, bevelThickness:.001 })
+	const flange = new T.LatheGeometry([ [.081,-.013],[.083,-.016],[.083,-.05],[.078,-.052],[.076,-.049],[.076,-.019] ]
+		.map(([x,y]) => new T.Vector2(x,y)),36).rotateX(pi/2)
+	return mergeOwned([plate.translate(0,0,-.022),flange.toNonIndexed()])
 }
 
 /** A folded edge follows the actual clipped paint seam, right around the

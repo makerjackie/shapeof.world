@@ -1,141 +1,152 @@
-import { readBoolean, readPattern, type ShareState } from '~/lib/share-state'
+import { kind, pieces, type Floor, type Layout, type Piece, type Spot } from './inventory'
+import { wide, tall } from './photo'
 
-export const corners = ['FL', 'FR', 'RL', 'RR'] as const
-export type Corner = typeof corners[number]
-export const pieces = [
-	'nutsFL', 'nutsFR', 'nutsRL', 'nutsRR',
-	'wheelFL', 'wheelFR', 'wheelRL', 'wheelRR',
-	'hood', 'doorL', 'doorR', 'front', 'rear', 'seatL', 'seatR', 'driver', 'back',
-] as const
-export type Piece = typeof pieces[number]
-export type Kind = 'nuts' | 'wheel' | 'door' | 'seat' | 'bumper' | 'hood'
-export function kind(id: Piece): Kind {
-	if (id === 'hood') return id
-	if (id === 'front' || id === 'rear') return 'bumper'
-	if (id.startsWith('wheel')) return 'wheel'
-	if (id.startsWith('nuts')) return 'nuts'
-	return id.startsWith('door') ? 'door' : 'seat'
-}
+export * from './inventory'
+export { wide as portrait } from './photo'
 
-export type Spot = readonly [x: number, z: number]
-export type Floor = Partial<Record<Piece, Spot>>
-export type Layout = { floor: Floor; arranged: boolean }
-export const initial = (): Layout => ({ floor: {}, arranged: false })
+export const NUT_PITCH = .047
+export const arranged = (vertical = false): Layout => ({ floor: { ...(vertical ? tall : wide) }, arranged: true, tall: vertical })
 
-/** Any ONE of the listed removals clears a path. The two centre seats can
- * come out through either side. This is a clearance model, not a shop manual. */
-export const access: Partial<Record<Piece, readonly Piece[]>> = {
-	wheelFL: ['nutsFL'], wheelFR: ['nutsFR'], wheelRL: ['nutsRL'], wheelRR: ['nutsRR'],
-	seatL: ['doorL'], seatR: ['doorR'], driver: ['seatR', 'seatL'], back: ['seatR', 'seatL'],
+// Plan envelopes when laid face up, in metres. A door with its glass
+// still in the channel needs the extra height of the window.
+const size: Record<string, Spot> = {
+	wheel: [.768,.768], nuts: [.26,.15], door: [1.52,.805], hood: [1.76,1.5],
+	seat: [1.03,.4], driver: [1.05,.42], back: [.76,.3], front: [.43,1.86], rear: [.56,1.89],
+	handwheel: [.34,.34], gas: [.12,.064], pedal: [.1,.17], dash: [.57,1.37],
+	glass: [1.32,.392], quarterL: [.36,.24], quarterR: [.36,.24],
+	mirror: [.23,.23], lamp: [.37,.50], lampRL: [.22,.66], lampRR: [.22,.66],
+	hatch: [.44,1.48], wiperL: [.19,.61], wiperR: [.12,.6],
+	liner: [.85,.66], caliper: [.12,.21], rotor: [.32,.32],
+	strut: [.49,.59], strutRL: [.59,.72], strutRR: [.59,.72],
+	screen: [.86,1.36], backlight: [.92,1.12], steering: [1.39,1.50],
+	battery: [.29,.2], airbox: [.66,.37], cooler: [.48,1.41], loom: [1.50,.54],
+	gearbox: [.85,.39], engine: [.86,.54], diff: [.32,1.49], shaft: [1.83,.14],
+	flank: [4.75,.9], roof: [2.52,1.51], tub: [2.51,1.43],
 }
-
-function closed(floor: Floor, id: Piece, replacing?: Piece) {
-	return access[id]?.every(p => p === replacing || !floor[p])
+export function footprint(id: Piece, turn = 0, floor?: Floor): Spot {
+	const [w, d] = size[id] ?? size[kind(id)]
+	let depth = d
+	if (id === 'doorL' || id === 'doorR') {
+		const side = id === 'doorL' ? 'L' : 'R'
+		if (!floor?.[`glass${side}`]) depth = 1.40
+		else if (!floor[`mirror${side}`]) depth = .87
+	}
+	return turn % 2 ? [depth, w] : [w, depth]
 }
-
-/** Reverse moves are checked against all paths, including alternate exits. */
-export function blocker(floor: Floor, id: Piece, side = 1): Piece | undefined {
-	if (floor[id]) return pieces.find(p => p !== id && floor[p] && closed(floor, p, id))
-	if (!closed(floor, id)) return
-	const next = access[id]!.find(p => p.endsWith(side < 0 ? 'L' : 'R')) ?? access[id]![0]
-	return blocker(floor, next, side) ?? next
+// The upturned arches extend almost a metre above the floor. Include
+// their tops when framing a crowded floor at an oblique angle.
+const height: Record<string, number> = { flank: .97, tub: .74, bumper: .69, engine: .69, strut: .65 }
+export type Rect = { x: number; z: number; w: number; d: number; h: number }
+export const car: Rect = { x: .067, z: 0, w: 4.77, d: 2.12, h: 1.46 }
+export function rect(id: Piece, spot: Spot, floor?: Floor): Rect {
+	const [w, d] = footprint(id, spot[2], floor)
+	return { x: spot[0], z: spot[1], w, d, h: height[kind(id)] ?? .55 }
 }
-
-export const NUT_SCALE = 3
-export const NUT_PITCH = .096
-// Conservative plan-view envelopes in metres, measured with the parts resting
-// in their final poses. The mark in the middle is the centre of that envelope.
-const footprints: Record<Kind, Spot> = {
-	wheel: [.768, .768], nuts: [.5, .112], door: [1.515, 1.06],
-	hood: [1.76, 1.5], seat: [1.05, .425], bumper: [.56, 1.92],
-}
-export function footprint(id: Piece): Spot {
-	if (id === 'back') return [.76, .305]
-	if (id === 'front') return [.43, 1.92]
-	return footprints[kind(id)]
-}
-
-export type Rect = { x: number; z: number; w: number; d: number }
-export const car: Rect = { x: .067, z: 0, w: 4.77, d: 2.12 }
-export function rect(id: Piece, [x, z]: Spot): Rect {
-	const [w, d] = footprint(id)
-	return { x, z, w, d }
-}
-export const clearance = .055
+export const clearance = .05
 export function overlaps(a: Rect, b: Rect, gap = clearance) {
 	return Math.abs(a.x - b.x) < (a.w + b.w) / 2 + gap - 1e-6 && Math.abs(a.z - b.z) < (a.d + b.d) / 2 + gap - 1e-6
 }
 export function obstacles(floor: Floor, except?: Piece): Rect[] {
-	return [car, ...pieces.flatMap(p => p !== except && floor[p] ? [rect(p, floor[p])] : [])]
+	const out = [car]
+	for (const p of pieces) if (p !== except && floor[p]) out.push(rect(p, floor[p], floor))
+	return out
 }
-export const bounds = { x: 5.95, z: 5.4 }
+export const bounds = { x: 8.6, z: 7.35 }
 
-/** The closest legal point to a release is on an edge or at the intersection
- * of two expanded edges. Snap those edges OUT to centimetres so saving and
- * reopening a position cannot introduce an overlap. */
-export function settle(id: Piece, floor: Floor, at: Spot): Spot {
-	const [w, d] = footprint(id)
+/** The closest legal point lies on an expanded edge, or at the intersection
+ * of two such edges. Round OUT to centimetres, including the saved poses. */
+function slot(id: Piece, floor: Floor, at: Spot, lean = 0): Spot | undefined {
+	const turn = at[2] ?? 0
+	const [w, d] = footprint(id, turn, floor)
 	const walls = obstacles(floor, id)
 	const axis = (key: 'x' | 'z', size: number, aim: number) => {
 		const extent = Math.floor((bounds[key] - size / 2) * 100)
 		const goal = Math.round(Math.max(-extent, Math.min(extent, aim * 100)))
 		const points = new Set([goal, -extent, extent])
 		for (const box of walls) {
-			const reach = 100 * ((size + (key === 'x' ? box.w : box.d)) / 2 + clearance)
+			const reach = 100 * ((key === 'x' ? box.w : box.d) / 2 + size / 2 + clearance)
 			points.add(Math.floor(box[key] * 100 - reach))
 			points.add(Math.ceil(box[key] * 100 + reach))
 		}
 		return Array.from(points).filter(n => Math.abs(n) <= extent).map(n => n / 100)
+			.sort((a,b) => Math.abs(a-aim) - Math.abs(b-aim))
 	}
 	const xs = axis('x', w, at[0]), zs = axis('z', d, at[1])
-	let best = Infinity, spot: Spot = at
-	for (const x of xs) for (const z of zs) {
-		const score = (x - at[0]) ** 2 + (z - at[1]) ** 2
-		if (score >= best || walls.some(b => overlaps(b, { x, z, w, d }))) continue
-		best = score
-		spot = [x, z]
+	let best = Infinity, spot: Spot | undefined
+	for (const x of xs) {
+		const dx = (x - at[0]) ** 2
+		if (dx >= best) break
+		const near = walls.filter(b => Math.abs(x - b.x) < (w + b.w) / 2 + clearance - 1e-6)
+		for (const z of zs) {
+			const base = dx + (z - at[1]) ** 2
+			if (base >= best) break
+			const score = base + lean * (.47 * x * x + z * z)
+			if (score >= best || near.some(b => Math.abs(z - b.z) < (d + b.d) / 2 + clearance - 1e-6)) continue
+			best = score
+			spot = turn ? [x,z,turn] : [x,z]
+		}
 	}
 	return spot
 }
-
-// Vertical bumper covers, axle pairs and two pairs of seats. Rotating
-// the camera a quarter turn preserves the same photograph on a phone.
-export const portrait: Record<Piece, Spot> = {
-	rear: [-2.76, 0], front: [2.82, 0], hood: [4.06, 0],
-	driver: [-2.57, -1.43], seatL: [-2.57, -2.02], seatR: [-2.57, 1.43], back: [-2.57, 2.02],
-	doorL: [.07, -1.74], doorR: [.07, 1.74],
-	wheelRL: [-1.43, -1.63], wheelRR: [-1.43, 1.63],
-	wheelFL: [1.57, -1.63], wheelFR: [1.57, 1.63],
-	nutsRL: [-1.43, -2.2], nutsRR: [-1.43, 2.2],
-	nutsFL: [1.57, -2.2], nutsFR: [1.57, 2.2],
+export function inside(box: Rect) {
+	return Math.abs(box.x) + box.w / 2 <= bounds.x + 1e-6 && Math.abs(box.z) + box.d / 2 <= bounds.z + 1e-6
 }
-
-export const arranged = (): Layout => ({ floor: { ...portrait }, arranged: true })
-
-/** Stable piece order and 1 cm precision. Each entry is five base-36
- * characters, at most twelve per field (the share codec allows 64). */
-export function publish(layout: Layout): ShareState {
-	if (layout.arranged) return { step: 'free', laid: true }
-	const coord = (n: number) => (600 + Math.round(n * 100)).toString(36).padStart(2, '0')
-	const packed = pieces.map((p, i) => {
-		const pt = layout.floor[p]
-		return pt ? i.toString(36) + coord(pt[0]) + coord(pt[1]) : ''
-	}).join('')
-	return { step: 'free', loose: packed.slice(0, 60) || 'none', ...(packed.length > 60 ? { more: packed.slice(60) } : {}) }
+const small = (p: Piece) => {
+	const [w, d] = footprint(p)
+	return Math.max(w,d) < .65
 }
-
-export function readLayout(source: Record<string, string>): Layout {
-	if (readBoolean(source, 'laid', false)) return arranged()
-	const field = (key: string) => readPattern(source, key, /^(?:[0-9a-z]{5}){1,12}$/, '')
-	const data = field('loose') + field('more')
-	const wanted: Floor = {}, floor: Floor = {}
-	for (let i = 0; i < data.length; i += 5) {
-		const id = pieces[parseInt(data[i], 36)]
-		const n = (j: number) => (parseInt(data.slice(i + j, i + j + 2), 36) - 600) / 100
-		if (id) wanted[id] = [n(1), n(3)]
+/** Handle a drop as one transaction. Small loose fittings can make way
+ * for a large one. Never make a newly replaced window cut into a neighbour. */
+export function putDown(before: Floor, id: Piece, group: Piece[], aim: Spot | undefined, compact: boolean): Floor {
+	const floor = { ...before }
+	if (!aim) for (const key of group) delete floor[key]
+	const insert = (p: Piece, at: Spot, lean = 0) => {
+		const next = slot(p, floor, at, lean)
+		if (!next) return false
+		const prev = before[p]
+		floor[p] = prev && prev[0] === next[0] && prev[1] === next[1] && prev[2] === next[2] ? prev : next
+		return true
 	}
-	// Dependencies precede their children. A malformed link cannot take
-	// a wheel through its nuts or insert a seat behind two closed doors.
-	for (const p of pieces) if (wanted[p] && !blocker(floor, p)) floor[p] = settle(p, floor, wanted[p])
-	return { floor, arranged: false }
+	const repack = () => {
+		const full = compact ? tall : wide
+		const out: Floor = {}
+		for (const p of pieces) if (floor[p]) out[p] = full[p]
+		// The photographic rows assume detached glass. A complete door
+		// needs a deeper footprint, including on a partially shared floor.
+		for (const side of ['L', 'R'] as const) {
+			const door = `door${side}` as const
+			if (out[door] && (!out[`glass${side}`] || !out[`mirror${side}`])) out[door] = slot(door, out, full[door])!
+		}
+		return out
+	}
+	const pending: Piece[] = []
+	if (aim) {
+		const box = rect(id, aim, floor)
+		if (compact && !small(id)) for (const p of pieces) {
+			const pt = floor[p]
+			if (pt && small(p) && overlaps(box, rect(p, pt, floor))) {
+				delete floor[p]
+				pending.push(p)
+			}
+		}
+		for (const p of [id, ...group.filter(p => p !== id)]) {
+			const at: Spot = p === id ? aim : [aim[0], aim[1]]
+			floor[p] = at
+			if (!insert(p, at, compact && p !== id ? .16 : 0)) {
+				for (const k of group) floor[k] ??= aim
+				for (const k of pending) floor[k] = before[k]
+				return repack()
+			}
+		}
+		for (const p of pending) if (!insert(p, before[p]!, .09)) {
+			for (const q of pending) floor[q] ??= before[q]
+			return repack()
+		}
+	} else {
+		for (const p of ['doorL','doorR'] as const) {
+			const pt = floor[p]
+			if (pt && !insert(p, pt)) return repack()
+		}
+	}
+	return floor
 }

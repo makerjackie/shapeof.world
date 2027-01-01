@@ -18,14 +18,14 @@ const hold: Partial<Record<Place, Partial<Record<Place, number>>>> = {
 	turn: { brake: 0.65 },
 	spring: { workshop: 0.4 },
 }
-export function useContinuity(p: SceneProps) {
+export function useContinuity(p: SceneProps, seatAt = .57) {
 	const phase = useRef(1)
 	const [done, setDone] = useState(0)
 	const last = useRef(-1)
 	const from = p.previous
 	const pull = from === 'layers' && p.place === 'workshop' && p.selected === 'powertrain'
 	const seat = from === 'workshop' && p.departure.bench === 'powertrain' && p.place === 'restore'
-	const until = !p.reducedMotion && !p.captureMode && done !== p.shot && (pull ? 0.61 : seat ? 0.57 : hold[from]?.[p.place])
+	const until = !p.reducedMotion && !p.captureMode && done !== p.shot && (pull ? 0.61 : seat ? seatAt : hold[from]?.[p.place])
 	const pulling = !!until && pull
 	const seating = !!until && seat
 	let rebase: [number, number, number] | undefined

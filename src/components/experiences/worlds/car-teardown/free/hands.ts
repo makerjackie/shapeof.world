@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { halfPi, smooth } from './camera'
-import { blocker, bounds, footprint, kind, obstacles, settle, type Piece, type Spot } from './layout'
-import { blend, current, position, type Pose } from './motion'
+import { bounds, bundle, footprint, kind, obstacles, pieces, type Piece, type Spot } from './layout'
+import { blend, current, type Pose } from './motion'
 import { pick, project, rayFrom } from './pick'
 import type { Rig } from './rig'
 
@@ -16,13 +16,15 @@ const clamp = T.MathUtils.clamp
 function take(r: Rig, start: Point, touch: boolean): Grip | undefined {
 	const hit = pick(r, start, touch)
 	if (!hit) return
-	const { id, point } = hit
+	r.touch()
+	const point = hit.point
+	const id = r.layout.floor[hit.id] ? hit.id : bundle(r.layout.floor, hit.id, r.format.compact)[0]
 	const pose = current(r.model.parts[id])
 	const loose = !!r.layout.floor[id]
 	return {
 		id, loose, start: pose, near: false, roll: 0,
 		offset: point.sub(pose.p).applyQuaternion(pose.q.clone().invert()),
-		locked: loose ? undefined : blocker(r.layout.floor, id, r.camera.position.z),
+		locked: loose ? undefined : r.need(id),
 	}
 }
 
@@ -45,7 +47,7 @@ function move(r: Rig, grip: Grip, at: Point, stroke: Stroke) {
 		return
 	}
 	const wheel = type === 'wheel' && !loose
-	const home = position(part, undefined, r.lift)
+	const home = r.socket(id)
 	// Large panels are often picked up by a corner. Accept lining up
 	// that same corner as well as aiming for the centre of the socket.
 	const gap = loose ? Math.min(
@@ -54,7 +56,7 @@ function move(r: Rig, grip: Grip, at: Point, stroke: Stroke) {
 	) : Infinity
 	const radius = clamp((type === 'nuts' ? .12 : type === 'seat' ? .18 : .3) / unit, stroke.touch ? 26 : 18, 74)
 	const near = loose && gap < radius * (grip.near ? 1.25 : 1)
-	const need = near && blocker(r.layout.floor, id, r.camera.position.z)
+	const need = near && r.need(id)
 	if (need && !grip.near) r.highlight(need, true, true)
 	if (!near && grip.near) r.clearHint()
 	grip.near = near
@@ -73,7 +75,8 @@ function move(r: Rig, grip: Grip, at: Point, stroke: Stroke) {
 	// A shallow drag above the horizon has no floor intersection. Stop
 	// that ray at the far rim of the working area instead of flinging the
 	// part tens of metres into the distance.
-	const [w, d] = footprint(id)
+	const turn = r.layout.floor[id]?.[2]
+	const [w, d] = footprint(id, turn, r.layout.floor)
 	const rim = (key: 'x' | 'z', size: number) => {
 		const dir = ray.direction[key]
 		return Math.abs(dir) < 1e-6 ? Infinity :
@@ -91,15 +94,15 @@ function move(r: Rig, grip: Grip, at: Point, stroke: Stroke) {
 		const dx = p.x - box.x, dz = p.z - box.z
 		const a = (box.w + w) / 2 + .06, b = (box.d + d) / 2 + .06
 		if (Math.abs(dx) >= a || Math.abs(dz) >= b) continue
-		const height = i ? .91 : 1.64
+		const height = i ? Math.max(.91, box.h) : 1.64
 		const lift = Math.min((height + hold - p.y) / Math.max(.001, ahead.y),
 			(a - dx * Math.sign(ahead.x)) / Math.max(.001, Math.abs(ahead.x)),
 			(b - dz * Math.sign(ahead.z)) / Math.max(.001, Math.abs(ahead.z)))
 		if (lift > 0) p.addScaledVector(ahead, lift)
 	}
-	grip.slot = settle(id, r.layout.floor, [p.x, p.z])
+	grip.slot = turn ? [p.x, p.z, turn] : [p.x, p.z]
 	const reach = smooth(distance / clamp(.45 / unit, 40, 99))
-	const tug = { p, q, spread: 1 }
+	const tug = { p, q, spread: 1, fall: part.nuts || part.loom ? 0 : 1 }
 	const roll = (at.x - stroke.last.x) * Math.cos(r.view.yaw) - (at.y - stroke.last.y) * Math.sin(r.view.yaw)
 	if (Math.abs(roll) > .3) grip.roll = Math.sign(roll) * clamp(Math.abs(roll) * unit * 3.8, .11, .22)
 	const pose = blend(start, tug, reach)
@@ -150,6 +153,8 @@ export function listen(canvas: HTMLCanvasElement, r: Rig) {
 	}
 	const down = (e: PointerEvent) => {
 		if (e.button !== 0 || fingers.size >= 2) return
+		if (r.closing) return r.skip()
+		if (r.busy) return
 		const point = local(e), touch = e.pointerType !== 'mouse'
 		canvas.setPointerCapture(e.pointerId)
 		fingers.set(e.pointerId, point)
@@ -159,7 +164,7 @@ export function listen(canvas: HTMLCanvasElement, r: Rig) {
 			stroke = undefined
 			return
 		}
-		const grip = r.busy ? undefined : take(r, point, touch)
+		const grip = take(r, point, touch)
 		if (grip) r.moving = undefined
 		stroke = { from: point, last: point, touch, moving: false, grip }
 	}
@@ -201,7 +206,7 @@ export function listen(canvas: HTMLCanvasElement, r: Rig) {
 		stroke = undefined
 		if (!grip || r.held !== grip.id) return
 		const { id, locked, near, slot, roll } = grip
-		if (locked || near && blocker(r.layout.floor, id) || !grip.loose && short) r.resist(id)
+		if (locked || near && r.need(id) || !grip.loose && short) r.resist(id)
 		else r.release(id, near ? undefined : slot, roll)
 	}
 	const abort = (e?: PointerEvent) => {
@@ -212,10 +217,49 @@ export function listen(canvas: HTMLCanvasElement, r: Rig) {
 	}
 	const wheel = (e: WheelEvent) => {
 		e.preventDefault()
-		if (!fingers.size) orbit(r, 0, 0, Math.exp(clamp(e.deltaY * (e.deltaMode ? .024 : .0013), -.3, .3)), local(e))
+		if (!fingers.size && !r.busy) orbit(r, 0, 0, Math.exp(clamp(e.deltaY * (e.deltaMode ? .024 : .0013), -.3, .3)), local(e))
 	}
+	// Tab reaches the same physical parts as the pointer. Only intercept
+	// arrows while the canvas itself owns focus, never the chapter bar.
+	let focus: Piece = 'doorR'
+	const show = () => r.highlight(focus, true, !!r.layout.floor[focus], true)
+	const keydown = (e: KeyboardEvent) => {
+		if (e.ctrlKey || e.metaKey || e.altKey || !['Enter',' ','ArrowLeft','ArrowUp','ArrowRight','ArrowDown','Escape'].includes(e.key)) return
+		e.preventDefault()
+		e.stopPropagation()
+		if (r.closing) return r.skip()
+		if (e.key === 'Escape') { abort(); canvas.blur(); return }
+		if (fingers.size || r.busy || e.repeat && !e.key.startsWith('Arrow')) return
+		r.touch()
+		if (e.key.startsWith('Arrow')) {
+			const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1
+			const index = pieces.indexOf(focus)
+			for (let i = 1; i <= pieces.length; i++) {
+				const next = pieces[(index + step * i + pieces.length) % pieces.length]
+				if (next === bundle(r.layout.floor, next, r.format.compact)[0]) { focus = next; break }
+			}
+			show()
+			return
+		}
+		const input = r.need(focus)
+		if (input) { r.highlight(input, true, !!r.layout.floor[focus]); return }
+		if (r.layout.floor[focus]) r.release(focus)
+		else {
+			const part = r.model.parts[focus], at = part.home
+			r.sound.pick(focus)
+			const spot: Spot = [at.x, Math.sign(at.z || r.camera.position.z || 1) * (1.43 + part.half.z)]
+			r.held = focus
+			r.hold(focus, { ...current(part), p: at.clone().addScaledVector(part.outward, .18) })
+			r.release(focus, spot, .16)
+		}
+	}
+	const prev = canvas.getAttribute('tabindex')
+	canvas.tabIndex = 0
 	const controller = new AbortController()
 	const opt = { signal: controller.signal }
+	canvas.addEventListener('keydown', keydown, opt)
+	canvas.addEventListener('focus', () => { if (canvas.matches(':focus-visible') && !r.busy) show() }, opt)
+	canvas.addEventListener('blur', () => r.clearHint(), opt)
 	canvas.addEventListener('pointerdown', down, opt)
 	canvas.addEventListener('pointermove', onMove, opt)
 	canvas.addEventListener('pointerup', up, opt)
@@ -223,5 +267,9 @@ export function listen(canvas: HTMLCanvasElement, r: Rig) {
 	canvas.addEventListener('pointercancel', abort, opt)
 	canvas.addEventListener('wheel', wheel, { ...opt, passive: false })
 	window.addEventListener('blur', () => abort(), opt)
-	return () => controller.abort()
+	return () => {
+		controller.abort()
+		if (prev === null) canvas.removeAttribute('tabindex')
+		else canvas.setAttribute('tabindex', prev)
+	}
 }

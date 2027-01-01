@@ -25,7 +25,7 @@ function assembly(o: T.Object3D) {
 }
 
 /** Only the visible assembly wins. A ray between spokes may meet the
- * stationary rotor instead. A bare rotor is never a handle. */
+ * rotor. Once the wheel is off, the brake becomes a handle too. */
 export function pick(r: Rig, screen: T.Vector2, touch: boolean): Target | undefined {
 	const { parts, root } = r.model, floor = r.layout.floor
 	root.updateMatrixWorld(true)
@@ -37,9 +37,9 @@ export function pick(r: Rig, screen: T.Vector2, touch: boolean): Target | undefi
 		if (id === null) continue
 		if (!id && h.object.name === 'Glass') continue
 		depth = h.distance
-		const disc = /^Disc(Front|Rear)(L|R)$/.exec(h.object.parent?.name ?? '')
+		const disc = /^(?:rotor|caliper|strut)([FR])([LR])$/.exec(id ?? '')
 		if (disc) {
-			const wheel: Piece = `wheel${disc[1] === 'Front' ? 'F' : 'R'}${disc[2] === 'L' ? 'L' : 'R'}`
+			const wheel: Piece = `wheel${disc[1] === 'F' ? 'F' : 'R'}${disc[2] === 'L' ? 'L' : 'R'}`
 			if (!floor[wheel]) id = wheel
 		}
 		if (id) hit = { id, point: h.point }
@@ -53,18 +53,18 @@ export function pick(r: Rig, screen: T.Vector2, touch: boolean): Target | undefi
 		const anchor = parts[id].root.position
 		if (floor[id]) {
 			if (r.camera.position.distanceTo(anchor) > depth + .29) continue
-			const left = project(r, anchor.clone().setX(anchor.x - .2))
-			const right = project(r, anchor.clone().setX(anchor.x + .2)).sub(left)
+			const left = project(r, anchor.clone().setX(anchor.x - .10))
+			const right = project(r, anchor.clone().setX(anchor.x + .10)).sub(left)
 			const d = screen.clone().sub(left)
 			const distance = d.distanceTo(right.clone().multiplyScalar(T.MathUtils.clamp(d.dot(right) / Math.max(right.lengthSq(), .01), 0, 1)))
-			if (distance < (touch ? 13 : 8) && distance < best) {
+			if (distance < (touch ? 16 : 8) && distance < best) {
 				best = distance
 				hit = { id, point: anchor.clone() }
 			}
 		} else if (hit?.id === 'wheel' + c || !hit && r.camera.position.distanceTo(anchor) <= depth + .095) {
 			const centre = project(r, anchor)
 			const radius = project(r, anchor.clone().addScaledVector(new T.Vector3(1, 0, 0).applyQuaternion(r.camera.quaternion), .093)).distanceTo(centre)
-			if (centre.distanceTo(screen) < Math.max(touch ? 13 : 7, radius)) return { id, point: anchor.clone() }
+			if (centre.distanceTo(screen) < Math.max(touch ? 16 : 8, radius)) return { id, point: anchor.clone() }
 		}
 	}
 	return hit

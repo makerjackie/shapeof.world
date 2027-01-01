@@ -1,7 +1,8 @@
 import { SoundBank } from '~/lib/sound-bank'
 import { haptic } from '~/lib/app-bridge'
 import { recordings } from '../recordings'
-import { kind, type Piece } from './layout'
+import { taps } from './hardware'
+import { heavy, kind, type Piece } from './layout'
 
 // A short broadband strike excites several inharmonic modes. Rubber has
 // almost no tail. A loose sheet has two contacts and rings considerably longer.
@@ -30,25 +31,49 @@ export function workshopSounds() {
 		...recordings,
 		nut: impact([2671, 4968, 6192, 8248], .066, .85),
 		panel: impact([137, 205, 363, 587, 843, 1982], .109, .55),
+		chink: impact([1485, 2781, 4412, 6965], .061, .17),
 		soft: impact([72, 104, 205, 319], .053, .078),
 	})
 	return {
 		listen: () => bank.listen(),
 		pick(id: Piece) {
-			haptic('tick', .34)
 			if (kind(id) === 'nuts') {
+				haptic('tick', .57)
 				for (let j = 0; j < 5; j++) bank.play('clip', .52, 1.27 - .077 * j, j * .043)
-			} else bank.play('clip', .65, .88)
+			} else {
+				haptic('tick', .34)
+				bank.play('clip', .56, heavy(id) ? .59 : .88)
+			}
 		},
 		hold() { haptic('tap', .26); bank.play('clip', .39, .64) },
 		click(id: Piece) {
-			haptic('tap', .39)
-			bank.play(kind(id) === 'door' ? 'latch' : 'gear', .73, .94)
+			if (kind(id) === 'door') {
+				haptic('tap', .67)
+				bank.play('latch', .81, .87)
+				bank.play('soft', .64, .89)
+			} else {
+				haptic('tap', .39)
+				bank.play(kind(id) === 'glass' ? 'pane' : 'gear', .6, .94)
+			}
 		},
 		drop(id: Piece, k = 1) {
 			const surface = kind(id)
+			if (heavy(id)) {
+				if (id === 'engine') haptic('thud', .89)
+				else haptic('thud', .62)
+				bank.play('mass', (id === 'engine' ? 1 : .76) * k, id === 'engine' ? .89 : id === 'gearbox' ? 1.09 : 1.22)
+				return
+			}
 			if (surface === 'nuts') {
-				for (let i = 0; i < 5; i++) bank.play('nut', k * .52 / (1 + i * .32), .84 + i * .081, .033 * i)
+				for (const [i, delay] of taps.entries()) {
+					bank.play('nut', k * (.54 - .66 * delay), .82 + i * .087, (delay - .02) * .82)
+				}
+			} else if (surface === 'glass') {
+				bank.play('pane', .82 * k, 1.05)
+				bank.play('chink', .35 * k, id.startsWith('quarter') ? 1.22 : .86)
+			} else if (surface === 'loom') {
+				bank.play('soft', .45 * k, 1.12)
+				bank.play('soft', .29 * k, 1.44, .086)
 			} else if (surface === 'hood' || surface === 'door') {
 				bank.play('panel', .79 * k, surface === 'hood' ? 1.05 : .72)
 				bank.play('soft', .75 * k, 1.09, .031)
