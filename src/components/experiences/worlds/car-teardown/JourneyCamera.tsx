@@ -59,10 +59,12 @@ export function JourneyCamera(p: SceneProps & { phase: RefObject<number>; rebase
 			return
 		}
 		const top = host.querySelector<HTMLElement>('.wk-card, .wk-title')
-		const bottom = Array.from(host.querySelectorAll<HTMLElement>('.ct-systems, .ct-pickers, .ct-deck'))
+		const onFloor = p.place === 'free'
+		const bottom = Array.from(host.querySelectorAll<HTMLElement>(onFloor ? '.wk-hint' : '.ct-systems, .ct-pickers, .ct-deck'))
+		const gap = height < 710 ? 13 : 19
 		const measure = () => {
-			const first = top ? top.offsetTop + top.offsetHeight + 5 : height * 0.18
-			const last = Math.min(height, ...bottom.filter((el) => el.offsetHeight).map((el) => el.offsetTop)) - 7
+			const first = top ? top.offsetTop + top.offsetHeight + (onFloor ? gap : 5) : height * 0.18
+			const last = Math.min(height, ...bottom.filter((el) => el.offsetHeight).map((el) => el.offsetTop)) - (onFloor ? gap : 7)
 			const cy = T.MathUtils.clamp((first + last) / (2 * height), 0.32, 0.65)
 			const fraction = T.MathUtils.clamp((last - first) / height, 0.2, 0.62)
 			setRoom((old) => (old?.cy === cy && old.fraction === fraction ? old : { cy, fraction }))

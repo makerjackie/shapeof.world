@@ -175,8 +175,8 @@ describe('same-hill gasoline playback', () => {
 		}
 	})
 
-	it('makes every press advance along the 12-stop route, with each optional visit returning to the route', () => {
-		expect(sequence).toEqual(['whole', 'layers', 'spark', 'piston', 'bank', 'gear', 'shaft', 'tyre', 'turn', 'brake', 'workshop', 'restore'])
+	it('makes every press advance along the 13-stop route, with each optional visit returning to the route', () => {
+		expect(sequence).toEqual(['whole', 'layers', 'spark', 'piston', 'bank', 'gear', 'shaft', 'tyre', 'turn', 'brake', 'workshop', 'free', 'restore'])
 		const steps = (place: Parameters<typeof route>[0]) => route(place).map(id => ({
 			id, chapter: journey[id].chapter, show: offersDemo(id) ? () => {} : undefined,
 		}))

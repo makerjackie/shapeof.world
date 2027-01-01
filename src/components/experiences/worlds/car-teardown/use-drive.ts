@@ -98,6 +98,7 @@ export function useDrive() {
 			cancel()
 			const before = latest.current,
 				next = setup(place, bench)
+			const leaveBench = place === 'free' && before.place === 'workshop'
 			previous.current = before
 			next.assembly = assembly
 			next.paused ||= reduced || capture
@@ -133,7 +134,7 @@ export function useDrive() {
 			if (!reset && !next.paused) {
 				if (place === 'layers') next.explode = 0
 				if (place === 'workshop') next.parts = 0
-				if (place === 'restore') next.explode = 1
+				if (place === 'restore' || leaveBench) next.explode = 1
 			}
 			// Carry the running shaft through matching cuts. A fresh ignition shot
 			// is cued near BDC so the first spark lands just after the dolly in.
@@ -161,7 +162,7 @@ export function useDrive() {
 			// The first moving fastener supplies the click and haptic on the next frame.
 			if (place === 'layers' || place === 'restore' || place === 'workshop') markWorldContact()
 			if (place === 'layers') animate(1.6, (t) => ({ explode: t }), (t) => t)
-			if (place === 'restore') animate(1.6, (t) => ({ explode: 1 - t }), (t) => t)
+			if (place === 'restore' || leaveBench) animate(leaveBench ? 1.36 : 1.6, (t) => ({ explode: 1 - t }), (t) => t)
 			if (place === 'workshop') animate(1.6, (t) => ({ parts: t }))
 		},
 		[animate, cancel, capture, reduced, m.brakeRef, initial],
@@ -253,6 +254,7 @@ export function useDrive() {
 	return {
 		s,
 		cut,
+		source: initial.source,
 		previous: previous.current.place,
 		departure: previous.current,
 		requestedShot,

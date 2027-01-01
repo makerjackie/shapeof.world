@@ -334,3 +334,47 @@
 	.ct-world .ct-poster { transition: none; }
 	.ct-world .wk-title * { animation: none !important; }
 }
+
+/* The only annotation on the floor is a temporary hint next to a blocked part. */
+.ct-world[data-step='free'] .ct-free-tip {
+	position: absolute;
+	padding: 7px 13px;
+	transform: translate(-50%, -100%);
+	border-radius: 18px;
+	color: #fff;
+	background: #241e19eb;
+	box-shadow: 0 4px 12px #29160226;
+	font-size: 14px;
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+@container (min-width: 721px) and (min-aspect-ratio: 93/100) and (min-height: 511px) {
+	.ct-world[data-laid='true'] .wk-title:not(.is-opening) { max-width: max(145px, 16.5cqw); }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+	.ct-world[data-step='free'] .wk-title:not(.is-opening) { max-width: 27cqw; }
+	.ct-world[data-step='free'] .wk-actions { margin-top: 12px; }
+	.wk .ct-world[data-step='free']:not([data-loose='0']) .wk-hint {
+		display: block;
+		max-width: 26cqw;
+		bottom: 20cqh;
+		left: var(--wk-start);
+		font-size: 12px;
+		white-space: normal;
+	}
+}
+
+/* Keep the two original chapter marks on either side of this stop.
+   Next / Back still walk the complete route, including the new stop. */
+.ct-world[data-step='workshop'] .wk-steps[data-chapter='strip'] .wk-steps-marks button:nth-child(2):nth-last-child(2),
+.ct-world[data-step='restore'] .wk-steps[data-chapter='strip'] .wk-steps-marks button:nth-child(2):nth-last-child(2) {
+	display: none;
+}
+@container (min-width: 721px) and (max-width: 1280px) and (min-height: 511px) {
+	.wk .ct-world[data-step='free']:not([data-loose='0']) .wk-hint {
+		display: block;
+		max-width: 24cqw;
+		bottom: calc(var(--wk-rail) + 86px);
+	}
+}

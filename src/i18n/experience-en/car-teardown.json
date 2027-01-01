@@ -275,5 +275,19 @@
   "曲轴带着传动轴转，动力传到车尾，再拐向两侧的后轮。": "A shaft carries power to the back. Gears turn it sideways to drive the wheels.",
   "轮胎往后蹬地（白）。地面也用同样大的力往前推轮胎（红）。": "The white arrow shows the tire pushing back. The red one shows the road pushing forward just as hard.",
   "燃气推活塞，活塞转曲轴。动力传到后轮，轮胎蹬地，车就往前走。": "Hot gas drives the pistons, turning the crank. The rear tires push back on the road and the car moves forward.",
-  "换挡能改变转速，也能改变车轮上的扭矩。": "The gear you choose sets the speed and torque at the wheels."
+  "换挡能改变转速，也能改变车轮上的扭矩。": "The gear you choose sets the speed and torque at the wheels.",
+  "随便拆": "Take it apart by hand",
+  "把零件拖到地上。拖回原位，就装上了。": "Drag a part to the floor. Bring it back to snap it into place.",
+  "摆好它": "Lay it out",
+  "装回去": "Reassemble",
+  "一地零件": "All laid out",
+  "拖回原位，或一次装好。": "Drag parts back or fit them all.",
+  "拖空地转车 · 滚轮或双指缩放": "Drag the floor to orbit · Scroll or pinch to zoom",
+  "拆装示意 · 螺母落地放大 3 倍": "Illustration · Lug nuts at 3× on the floor",
+  "先装回车轮": "Fit the wheel first",
+  "先装回座椅": "Put the seat back first",
+  "先拖轮心，拧下五颗螺母": "Drag the center to undo all five nuts",
+  "先拿掉这扇门": "Take this door off first",
+  "先移开旁边的座椅": "Move the side seat first",
+  "镜头归位": "Recenter the view"
 }

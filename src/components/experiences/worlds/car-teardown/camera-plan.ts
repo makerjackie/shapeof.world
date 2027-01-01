@@ -47,6 +47,13 @@ export function planCamera(req: CameraRequest): Lens {
 		return { target: new T.Vector3(...target), offset: new T.Vector3(...direction).setLength(distance), cx: x, cy: room?.cy ?? y }
 	}
 	switch (place) {
+		case 'free': {
+			// Follow the elevated body during the return from the parts bench.
+			const up = T.MathUtils.smoothstep(t, 0, .43)
+			return set([.16, .58 + .85 * up, 0], tall ? [1.46, 1.13, 1] : [.83, .58, 1.3],
+				(tall ? 4.05 : 4.59) + 2.64 * up, (tall && room ? 3.18 : 2.8) + 1.56 * up, 5.8,
+				clean || tall ? .5 : side ? .64 : .57, clean ? .5 : tall ? .545 : .455)
+		}
 		case 'whole':
 			return set(
 				[tall ? 0.272 : side ? 0.135 : 0.204, tall ? 0.556 : 0.64, 0],
